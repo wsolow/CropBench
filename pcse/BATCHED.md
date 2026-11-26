@@ -1,0 +1,101 @@
+# Batched, device-agnostic, differentiable PCSE (WOFOST 8.1)
+
+This branch (`batched`) turns PCSE's WOFOST 8.1 stack into a tensor model. One `Engine`
+simulates **N fields at once**. Every parameter, state and rate is a `torch.Tensor` of shape
+`(N,)` (or `(N, L)` for soil layers, `(N, A, L)` for SNOMIN organic matter pools) on a chosen
+device and dtype. The whole simulation is differentiable: gradients reach crop and soil
+parameters (including AFGEN tables) and management actions.
+
+Verification: every golden scenario recorded from the frozen scalar oracle (`reference/pcse_ref`)
+is reproduced in float64 on CPU. Each comparison covers every state, rate and hidden variable of
+every component on every day, plus summary, terminal and daily outputs, at rtol = atol = 1e-9.
+See `CropBench/PLAN_batched_pcse.md` and `CropBench/tests/`.
+
+## Scope
+
+| Supported | Not supported (yet) |
+|---|---|
+| `Wofost81_PP`, `Wofost81_WLP_CWB`, `Wofost81_NWLP_CWB_CNB` (classic soil) | Other models (WOFOST 7.x, LINTUL, LINGRA, ALCEPAS, winterkill): set aside |
+| `Wofost81_WLP_MLWB`, `Wofost81_NWLP_MLWB_CNB`, `Wofost81_NWLP_MLWB_SNOMIN` (layered soil) | Crop rotations (one crop calendar per environment) |
+| Per-env parameters (crops, varieties, soils, sites) and management | Environments without a crop calendar (fallow-only) |
+| Timed events, state events (crossing detection), crop residues (SNOMIN) | Per-env calendars/weather locations (shared calendar for now) |
+| float32 (default) / float64, CPU / CUDA | Per-env `reset(mask)` (needs per-env clocks; full reset works) |
+
+## Quick start
+
+```python
+import torch
+from pcse.models import Wofost81_NWLP_CWB_CNB
+from pcse import signals
+
+# one ParameterProvider and one agromanagement definition per field (or a single one shared by
+# all), one weather provider shared by all fields (same calendar)
+eng = Wofost81_NWLP_CWB_CNB(parameterproviders, weatherdataprovider, agromanagements,
+                            device="cuda", dtype=torch.float32)
+eng.run_till_terminate()
+yield_ = eng.get_variable("TWSO")            # (N,), NaN where no crop is active
+summary = eng.get_summary_output()           # list of N lists (one record per finished crop)
+per_env = eng.get_output_env(0)              # scalar-PCSE-like output of field 0
+```
+
+### Gradients w.r.t. parameters
+
+```python
+tsum1 = torch.full((N,), 1100., dtype=torch.float64, requires_grad=True)
+slatb = (x_knots, y_values)                  # AFGEN table as (N, K) tensors; y may require grad
+eng = Wofost81_NWLP_CWB_CNB(pps, wdp, agros, dtype=torch.float64,
+                            param_overrides={"TSUM1": tsum1, "SLATB": slatb, "SMFCF": smfcf})
+eng.run_till_terminate()
+eng.get_variable("TWSO").sum().backward()   # tsum1.grad, ...
+```
+
+`eng.set_param(name, tensor)` replaces a parameter on a running engine.
+`eng.detach_states()` cuts the autograd graph (truncated BPTT).
+
+### Management actions (e.g. from an RL policy)
+
+```python
+eng.apply_action(signals.irrigate, amount=irr_cm, efficiency=eff)          # (N,) tensors
+eng.apply_action(signals.apply_n, N_amount=n_kg, N_recovery=rec)           # CNB
+eng.apply_action(signals.apply_n_snomin, amount=..., application_depth=..., cnratio=...,
+                 f_orgmat=..., f_NH4N=..., f_NO3N=..., initial_age=...)    # SNOMIN
+eng.run(days=1)
+```
+
+Actions are queued and dispatched in the next step after the AgroManager and before the rate
+calculation, the same as scheduled events. An amount of 0 is a no-op. Payload tensors may
+require gradients. An optional `mask=` restricts an action to some fields. `pcse_gym.WofostEnv`
+uses this API.
+
+## Design (short)
+
+* `pcse.batch`: `BatchContext` (N, device, dtype, activity masks, model-check register),
+  declaration types (`Float`, `Int`, `Bool`, `Date`, `Enum`, `Tensor`, `Afgen`), batch-safe ops
+  (`limit`, `tmin`, `tmax`, `where`, `safe_div`, ...) with the scalar code's exact branch
+  semantics, the differentiable `BatchAfgen`, and batched `astro`/`daylength`.
+* **Templates**: parameters, states and rates are tensors. Assigning publishes to the kiosk.
+  Hidden (non-template) state of each component is declared in `_hidden` and is masked, reset
+  and detached together with the states.
+* **Masks instead of control flow**: every component has an activity mask (`env`, `crop`,
+  `crop_growing`, `vernalisation`). `@prepare_rates` / `@prepare_states` merge results with
+  `where(mask, new, old)`. Inactive Float rates are 0, as if zerofied. Value-dependent branches
+  use `where`.
+* **Crop lifecycle**: the crop is built once for all fields and re-initialised per field on
+  CROP_START (`crop.reset(day, mask)`, in the scalar initialisation order). After CROP_FINISH the
+  field's crop is inactive rather than deleted. Soil modules use the explicit `crop` /
+  `crop_growing` masks instead of kiosk membership tests.
+* **Signals** carry tensor payloads and a `mask`. Lifecycle signals are sent only when some field
+  is affected.
+* **Model checks** (water, carbon and N balances, asserts) are recorded per field in
+  `eng.ctx.violations`. With `eng.ctx.debug = True` they raise.
+
+## Scalar-PCSE quirks reproduced on purpose
+
+* `WaterBalanceLayered`: `_RDold = _default_RD` binds both names to one traitlets slot, so after
+  harvest the "default" rooting depth is the last crop rooting depth.
+* `N_Demand_Uptake`: translocatable N is computed into `NTranslocatable*` (capital T), so the
+  declared `Ntranslocatable*` states stay 0.
+* `WaterBalanceLayered`: `AVAIL = RINPRE + RIRR - EVW` counts irrigation twice, and the
+  equal-potential bisection evaluates `SMfromPF` at soil moisture values.
+* `WaterBalanceLayered` with `IFUNRN != 0` fails in scalar PCSE (no `NINFTB`); the batched
+  version raises at initialisation.

@@ -1,0 +1,146 @@
+[
+ {
+  "device": "cpu",
+  "dtype": "float64",
+  "n_envs": 6,
+  "seconds": 4.21,
+  "ms_per_env_season": 701.19,
+  "speedup_vs_scalar": 0.5
+ },
+ {
+  "device": "cpu",
+  "dtype": "float64",
+  "n_envs": 48,
+  "seconds": 4.67,
+  "ms_per_env_season": 97.36,
+  "speedup_vs_scalar": 3.9
+ },
+ {
+  "device": "cpu",
+  "dtype": "float64",
+  "n_envs": 384,
+  "seconds": 6.91,
+  "ms_per_env_season": 17.98,
+  "speedup_vs_scalar": 21.1
+ },
+ {
+  "device": "cpu",
+  "dtype": "float64",
+  "n_envs": 3072,
+  "seconds": 34.22,
+  "ms_per_env_season": 11.14,
+  "speedup_vs_scalar": 34.1
+ },
+ {
+  "device": "cpu",
+  "dtype": "float32",
+  "n_envs": 6,
+  "seconds": 4.93,
+  "ms_per_env_season": 821.34,
+  "speedup_vs_scalar": 0.5
+ },
+ {
+  "device": "cpu",
+  "dtype": "float32",
+  "n_envs": 48,
+  "seconds": 4.77,
+  "ms_per_env_season": 99.28,
+  "speedup_vs_scalar": 3.8
+ },
+ {
+  "device": "cpu",
+  "dtype": "float32",
+  "n_envs": 384,
+  "seconds": 6.29,
+  "ms_per_env_season": 16.38,
+  "speedup_vs_scalar": 23.2
+ },
+ {
+  "device": "cpu",
+  "dtype": "float32",
+  "n_envs": 3072,
+  "seconds": 15.34,
+  "ms_per_env_season": 4.99,
+  "speedup_vs_scalar": 76.1
+ },
+ {
+  "device": "cuda",
+  "dtype": "float32",
+  "n_envs": 6,
+  "seconds": 15.33,
+  "ms_per_env_season": 2554.69,
+  "speedup_vs_scalar": 0.1
+ },
+ {
+  "device": "cuda",
+  "dtype": "float32",
+  "n_envs": 48,
+  "seconds": 15.37,
+  "ms_per_env_season": 320.27,
+  "speedup_vs_scalar": 1.2
+ },
+ {
+  "device": "cuda",
+  "dtype": "float32",
+  "n_envs": 384,
+  "seconds": 16.5,
+  "ms_per_env_season": 42.96,
+  "speedup_vs_scalar": 8.8
+ },
+ {
+  "device": "cuda",
+  "dtype": "float32",
+  "n_envs": 3072,
+  "seconds": 20.53,
+  "ms_per_env_season": 6.68,
+  "speedup_vs_scalar": 56.9
+ },
+ {
+  "device": "cuda",
+  "dtype": "float32",
+  "n_envs": 12288,
+  "seconds": 36.07,
+  "ms_per_env_season": 2.94,
+  "speedup_vs_scalar": 129.5
+ },
+ {
+  "device": "cuda",
+  "dtype": "float64",
+  "n_envs": 6,
+  "seconds": 15.46,
+  "ms_per_env_season": 2576.21,
+  "speedup_vs_scalar": 0.1
+ },
+ {
+  "device": "cuda",
+  "dtype": "float64",
+  "n_envs": 48,
+  "seconds": 15.34,
+  "ms_per_env_season": 319.56,
+  "speedup_vs_scalar": 1.2
+ },
+ {
+  "device": "cuda",
+  "dtype": "float64",
+  "n_envs": 384,
+  "seconds": 15.94,
+  "ms_per_env_season": 41.5,
+  "speedup_vs_scalar": 9.2
+ },
+ {
+  "device": "cuda",
+  "dtype": "float64",
+  "n_envs": 3072,
+  "seconds": 21.85,
+  "ms_per_env_season": 7.11,
+  "speedup_vs_scalar": 53.4
+ },
+ {
+  "device": "cuda",
+  "dtype": "float64",
+  "n_envs": 12288,
+  "seconds": 37.83,
+  "ms_per_env_season": 3.08,
+  "speedup_vs_scalar": 123.5
+ }
+]

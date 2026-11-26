@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcse-gym"
+version = "0.1.0"
+description = "Gymnasium wrapper around the batched (tensor, GPU) PCSE/WOFOST 8.1 engine"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+  { name = "Jared Wilber" },
+  { name = "William Solow" },
+]
+dependencies = [
+  "gymnasium>=1.0",
+  "torch>=2.0",
+  "numpy>=1.24",
+  "pcse",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+# src layout: keeps ./pcse_gym (this folder) from shadowing the installed package when
+# Python runs from the CropBench root (the problem the ./pcse checkout has).
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

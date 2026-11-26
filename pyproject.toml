@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = [crop_]
+
+[project]
+name = "pcse"
+version = "6.1.0"
+authors = [
+  { name="Jared Wilber", email="jwilber@nvidia.com" },
+  { name="William Solow", email="soloww@oregonstate.edu" },
+]
+maintainers = [
+  { name="Jared Wilber", email="jwilber@nvidia.com" },
+  { name="William Solow", email="soloww@oregonstate.edu" },
+]
+description = 'CropBench is a framework for evaluating LLM agents on agricultural tasks in WOFOST'
+readme = "README.rst"
+requires-python = ">=3.9"
+dependencies = [
+gpu_pcse
+]
+
+[dependency-groups]
+docs = [
+    "sphinx>=8.1",
+    "sphinx_rtd_theme>3.0.0",
+]
+
+license = "EUPL-1.2"
+license-files = [
+    "LICENSE",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Homepage = "https://github.com/ajwdewit/pcse"
+documentation = "https://pcse.readthedocs.io"
+repository = "https://github.com/ajwdewit/pcse.git"
+

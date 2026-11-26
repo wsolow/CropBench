@@ -1,0 +1,71 @@
+"""WofostEnv on the real batched PCSE engine (CropBench). Skipped if pcse/harness are unavailable."""
+import math
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests" / "_path"))
+harness = pytest.importorskip("harness")
+pytest.importorskip("pcse")
+
+from harness.inputs import build_inputs           # noqa: E402
+from harness.scenarios import batch_groups         # noqa: E402
+from pcse_gym import WofostEnv                     # noqa: E402
+from pcse_gym.config import (WofostEnvConfig, ActionConfig, IrrigationConfig,  # noqa: E402
+                             FertilizationConfig, ObservationConfig, ObsVar)
+
+
+def _factory(cfg):
+    scs = batch_groups()[(cfg.model_config, "NL_1976")][: cfg.n_envs]
+    built = [build_inputs(sc, "pcse") for sc in scs]
+    return built[0][0]([b[1] for b in built], built[0][2], [b[3] for b in built],
+                       dtype=cfg.dtype, device=cfg.device)
+
+
+def _cfg(mode="continuous"):
+    return WofostEnvConfig(
+        n_envs=3, model_config="Wofost81_NWLP_CWB_CNB", dtype=torch.float64,
+        observation=ObservationConfig(variables=[ObsVar("DVS", fill=-1.0), ObsVar("LAI", fill=0.0),
+                                                 ObsVar("SM"), ObsVar("NAVAIL"),
+                                                 ObsVar("TMAX", source="weather")]),
+        action=ActionConfig(mode=mode, irrigation=IrrigationConfig(enabled=True, max_amount=5.0),
+                            fertilization=FertilizationConfig(enabled=True, max_amount=100.0)))
+
+
+def test_env_runs_on_batched_pcse_and_is_differentiable():
+    env = WofostEnv(_cfg(), _factory)
+    obs, info = env.reset()
+    assert obs.shape == (3, 5) and torch.isfinite(obs).all()
+    total = torch.zeros(3, dtype=torch.float64)
+    acts = []
+    for t in range(200):
+        a = torch.full((3, 2), 0.0, dtype=torch.float64)
+        if 160 <= t < 170:          # June 1976 (dry): irrigation + N
+            a = torch.tensor([[1.0, 10.0]] * 3, dtype=torch.float64, requires_grad=True)
+            acts.append(a)
+        obs, r, term, trunc, info = env.step(a)
+        assert obs.shape == (3, 5) and torch.isfinite(obs).all()
+        assert r.shape == (3,) and torch.isfinite(r).all()
+        total = total + r
+    g = torch.autograd.grad(total.sum(), acts)
+    gsum = sum(x.abs().sum() for x in g)
+    assert all(torch.isfinite(x).all() for x in g) and gsum > 0
+
+
+def test_discrete_env_until_termination():
+    env = WofostEnv(_cfg("discrete"), _factory)
+    env.reset()
+    steps = 0
+    while True:
+        obs, r, term, trunc, info = env.step(torch.zeros(3, dtype=torch.long))
+        steps += 1
+        if bool(term.all()):
+            break
+    assert steps == 365       # 1976-01-01 .. 1976-12-31 (shared calendar)
+    with pytest.raises(NotImplementedError):
+        env.reset(options={"reset_mask": torch.tensor([True, False, False])})
+    obs, _ = env.reset()      # full reset works
+    assert obs.shape == (3, 5)
