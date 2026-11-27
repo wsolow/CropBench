@@ -5,3 +5,4 @@ cropbench.egg-info/
 **.egg-info/
 
 **.pytest_cache
+exp/
