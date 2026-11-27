@@ -1,10 +1,9 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 from pydispatch import dispatcher
 
 
-class DispatcherObject(object):
+class DispatcherObject:
     """Class only defines the _send_signal() and _connect_signal() methods.
 
     This class is only to be inherited from, not to be used directly.
@@ -18,7 +17,7 @@ class DispatcherObject(object):
         passed to dispatcher.send()
         """
 
-        self.logger.debug("Sent signal: %s" % signal)
+        self.logger.debug(f"Sent signal: {signal}")
         dispatcher.send(signal=signal, sender=self.kiosk, *args, **kwargs)
 
     def _connect_signal(self, handler, signal):
@@ -30,4 +29,4 @@ class DispatcherObject(object):
         """
 
         dispatcher.connect(handler, signal, sender=self.kiosk)
-        self.logger.debug("Connected handler '%s' to signal '%s'." % (handler, signal))
+        self.logger.debug(f"Connected handler '{handler}' to signal '{signal}'.")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 from pcse import exceptions as exc
@@ -86,6 +85,7 @@ class VariableKiosk(dict):
         dict.__init__(self)
         if ctx is None:
             from pcse.batch.context import BatchContext
+
             ctx = BatchContext(1)
         self.ctx = ctx  # batch context: n_envs, device, dtype, activity masks
         self.registered_states = {}
@@ -98,13 +98,11 @@ class VariableKiosk(dict):
         raise RuntimeError(msg)
 
     def __contains__(self, item):
-        """Checks if item is in self.registered_states or self.registered_rates.
-        """
+        """Checks if item is in self.registered_states or self.registered_rates."""
         return dict.__contains__(self, item)
 
     def __getattr__(self, item):
-        """Allow use of attribute notation (eg "kiosk.LAI") on published rates or states.
-        """
+        """Allow use of attribute notation (eg "kiosk.LAI") on published rates or states."""
         if item.startswith("__"):
             raise AttributeError(item)
         return dict.__getitem__(self, item)
@@ -118,7 +116,7 @@ class VariableKiosk(dict):
                 value = self[varname]
             else:
                 value = "undefined"
-            msg += "  - variable %s, value: %s\n" % (varname, value)
+            msg += f"  - variable {varname}, value: {value}\n"
         msg += " * Registered rate variables: %i\n" % len(self.registered_rates)
         msg += " * Published rate variables: %i with values:\n" % len(self.published_rates)
         for varname in self.published_rates:
@@ -126,7 +124,7 @@ class VariableKiosk(dict):
                 value = self[varname]
             else:
                 value = "undefined"
-            msg += "  - variable %s, value: %s\n" % (varname, value)
+            msg += f"  - variable {varname}, value: {value}\n"
         return msg
 
     def register_variable(self, oid, varname, type, publish=False):
@@ -164,8 +162,7 @@ class VariableKiosk(dict):
         if varname in self.registered_states:
             # print "Deregistering '%s'" % varname
             if oid != self.registered_states[varname]:
-                msg = "Wrong object tried to deregister variable '%s'." \
-                      % varname
+                msg = f"Wrong object tried to deregister variable '{varname}'."
                 raise exc.VariableKioskError(msg)
             else:
                 self.registered_states.pop(varname)
@@ -174,15 +171,14 @@ class VariableKiosk(dict):
         elif varname in self.registered_rates:
             # print "Deregistering '%s'" % varname
             if oid != self.registered_rates[varname]:
-                msg = "Wrong object tried to deregister variable '%s'." \
-                      % varname
+                msg = f"Wrong object tried to deregister variable '{varname}'."
                 raise exc.VariableKioskError(msg)
             else:
                 self.registered_rates.pop(varname)
             if varname in self.published_rates:
                 self.published_rates.pop(varname)
         else:
-            msg = "Failed to deregister variabe '%s'!" % varname
+            msg = f"Failed to deregister variabe '{varname}'!"
             raise exc.VariableKioskError(msg)
 
         # Finally remove the value from the internal dictionary
@@ -190,10 +186,8 @@ class VariableKiosk(dict):
             self.pop(varname)
 
     def _check_duplicate_variable(self, varname):
-        """Checks if variables are not registered twice.
-        """
-        if varname in self.registered_rates or \
-                varname in self.registered_states:
+        """Checks if variables are not registered twice."""
+        if varname in self.registered_rates or varname in self.registered_states:
             msg = "Duplicate state/rate variable '%s' encountered!"
             raise exc.VariableKioskError(msg % varname)
 
@@ -210,37 +204,29 @@ class VariableKiosk(dict):
             if self.published_rates[varname] == id:
                 dict.__setitem__(self, varname, value)
             else:
-                msg = "Unregistered object tried to set the value " + \
-                      "of variable '%s': access denied."
+                msg = "Unregistered object tried to set the value " + "of variable '%s': access denied."
                 raise exc.VariableKioskError(msg % varname)
         elif varname in self.published_states:
             if self.published_states[varname] == id:
                 dict.__setitem__(self, varname, value)
             else:
-                msg = "Unregistered object tried to set the value of variable " \
-                      "%s: access denied."
+                msg = "Unregistered object tried to set the value of variable %s: access denied."
                 raise exc.VariableKioskError(msg % varname)
         else:
             msg = "Variable '%s' not published in VariableKiosk."
             raise exc.VariableKioskError(msg % varname)
 
     def variable_exists(self, varname):
-        """ Returns True if the state/rate variable is registered in the kiosk.
+        """Returns True if the state/rate variable is registered in the kiosk.
 
         :param varname: Name of the variable to be checked for registration.
         """
 
-        if varname in self.registered_rates or \
-                varname in self.registered_states:
-            return True
-        else:
-            return False
+        return bool(varname in self.registered_rates or varname in self.registered_states)
 
     def flush_rates(self):
         """No-op in batched PCSE: the kiosk flush was dropped (plan §1). Values stay available;
         presence of crop variables is expressed through explicit masks (kiosk.ctx.masks)."""
-        pass
 
     def flush_states(self):
         """No-op in batched PCSE (see flush_rates)."""
-        pass

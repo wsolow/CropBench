@@ -1,37 +1,39 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), January 2024
-from pcse.traitlets import Instance
 import torch
-from pcse.batch.traits import Float as BFloat, Date as BDate, Enum as BEnum
-from pcse.batch.ops import tmin, tmax, where
-from pcse.crop.wofost.phenology import EMERGING
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+
 from pcse import signals
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import tmax, tmin, where
+from pcse.batch.traits import Date as BDate
+from pcse.batch.traits import Enum as BEnum
+from pcse.batch.traits import Float as BFloat
+from pcse.crop.wofost.assimilation import WOFOST81_Assimilation as Assimilation
+from pcse.crop.wofost.evapotranspiration import EvapotranspirationWrapper as Evapotranspiration
+from pcse.crop.wofost.leaf_dynamics import WOFOST_Leaf_Dynamics_N as Leaf_Dynamics
+from pcse.crop.wofost.n_dynamics import N_Crop_Dynamics as N_crop
+from pcse.crop.wofost.n_stress import N_Stress
+from pcse.crop.wofost.partitioning import DVS_Partitioning_N as Partitioning
+from pcse.crop.wofost.phenology import EMERGING
 from pcse.crop.wofost.phenology import DVS_Phenology as Phenology
 from pcse.crop.wofost.respiration import WOFOST_Maintenance_Respiration as MaintenanceRespiration
-from pcse.crop.wofost.stem_dynamics import WOFOST_Stem_Dynamics as Stem_Dynamics
 from pcse.crop.wofost.root_dynamics import WOFOST_Root_Dynamics as Root_Dynamics
-from pcse.crop.wofost.leaf_dynamics import WOFOST_Leaf_Dynamics_N as Leaf_Dynamics
+from pcse.crop.wofost.stem_dynamics import WOFOST_Stem_Dynamics as Stem_Dynamics
 from pcse.crop.wofost.storage_organ_dynamics import WOFOST_Storage_Organ_Dynamics as Storage_Organ_Dynamics
-from pcse.crop.wofost.assimilation import WOFOST81_Assimilation as Assimilation
-from pcse.crop.wofost.partitioning import DVS_Partitioning_N as Partitioning
-from pcse.crop.wofost.evapotranspiration import EvapotranspirationWrapper as Evapotranspiration
-from pcse.crop.wofost.n_dynamics import N_Crop_Dynamics as N_crop
-from pcse.crop.wofost.n_stress import N_Stress as N_Stress
+from pcse.decorators import prepare_rates, prepare_states
+from pcse.traitlets import Instance
 
 
 class Wofost81(SimulationObject):
     """Top level object organizing the different components of the WOFOST crop
     simulation. EvapotranspirationCO2Layered is used as the Evapotranspiration
-    to allow simulations with the layered soil water balance watfgdw.    
-            
+    to allow simulations with the layered soil water balance watfgdw.
+
     The CropSimulation object organizes the different processes of the crop
     simulation. Moreover, it contains the parameters, rate and state variables
     which are relevant at the level of the entire crop. The processes that are
     implemented as embedded simulation objects consist of:
-    
+
         1. Phenology (self.pheno)
         2. Partitioning (self.part)
         3. Assimilation (self.assim)
@@ -45,7 +47,7 @@ class Wofost81(SimulationObject):
         11. N stress (self.n_stress)
 
     **Simulation parameters:**
-    
+
     ======== =============================================== =======  ==========
      Name     Description                                     Type     Unit
     ======== =============================================== =======  ==========
@@ -55,8 +57,8 @@ class Wofost81(SimulationObject):
     CVR      Conversion factor for assimilates to roots        SCr     -
     CVS      Conversion factor for assimilates to stems        SCr     -
     ======== =============================================== =======  ==========
-    
-    
+
+
     **State variables:**
 
     ============  ================================================= ==== ===============
@@ -75,10 +77,10 @@ class Wofost81(SimulationObject):
                   simulation.
     FINISH_TYPE   String representing the reason for finishing the   N    -
                   simulation: maturity, harvest, leave death, etc.
-    REALLOC_<o>   Reallocation rate of organ o                      
+    REALLOC_<o>   Reallocation rate of organ o
     ============  ================================================= ==== ===============
 
- 
+
      **Rate variables:**
 
     ======================= ================================================= ==== =============
@@ -101,16 +103,28 @@ class Wofost81(SimulationObject):
     =======================  ================================================ ==== =============
 
     """
-   
+
     _hidden = ("_WLV_REALLOC", "_WST_REALLOC", "_REALLOC_SET")
-    _reset_order = ["pheno", "part", "assim", "mres", "evtra", "ro_dynamics", "st_dynamics",
-                    "so_dynamics", "lv_dynamics", "n_crop_dynamics", "n_stress", "self"]
+    _reset_order = [
+        "pheno",
+        "part",
+        "assim",
+        "mres",
+        "evtra",
+        "ro_dynamics",
+        "st_dynamics",
+        "so_dynamics",
+        "lv_dynamics",
+        "n_crop_dynamics",
+        "n_stress",
+        "self",
+    ]
 
     # sub-model components for crop simulation
     pheno = Instance(SimulationObject)
-    part  = Instance(SimulationObject)
+    part = Instance(SimulationObject)
     assim = Instance(SimulationObject)
-    mres  = Instance(SimulationObject)
+    mres = Instance(SimulationObject)
     evtra = Instance(SimulationObject)
     lv_dynamics = Instance(SimulationObject)
     st_dynamics = Instance(SimulationObject)
@@ -122,40 +136,40 @@ class Wofost81(SimulationObject):
     # Parameters, rates and states which are relevant at the main crop
     # simulation level
     class Parameters(ParamTemplate):
-        CVL = BFloat(-99.)
-        CVO = BFloat(-99.)
-        CVR = BFloat(-99.)
-        CVS = BFloat(-99.)
+        CVL = BFloat(-99.0)
+        CVO = BFloat(-99.0)
+        CVR = BFloat(-99.0)
+        CVS = BFloat(-99.0)
         REALLOC_DVS = BFloat(2.0)
-        REALLOC_STEM_FRACTION = BFloat(0.)
-        REALLOC_LEAF_FRACTION = BFloat(0.)
-        REALLOC_STEM_RATE = BFloat(0.)
-        REALLOC_LEAF_RATE = BFloat(0.)
-        REALLOC_EFFICIENCY = BFloat(0.)
+        REALLOC_STEM_FRACTION = BFloat(0.0)
+        REALLOC_LEAF_FRACTION = BFloat(0.0)
+        REALLOC_STEM_RATE = BFloat(0.0)
+        REALLOC_LEAF_RATE = BFloat(0.0)
+        REALLOC_EFFICIENCY = BFloat(0.0)
 
     class StateVariables(StatesTemplate):
-        TAGP  = BFloat(-99.)
-        GASST = BFloat(-99.)
-        MREST = BFloat(-99.)
-        CEVST = BFloat(-99.)
-        CTRAT = BFloat(-99.) # Crop total transpiration
-        HI    = BFloat(-99.)
+        TAGP = BFloat(-99.0)
+        GASST = BFloat(-99.0)
+        MREST = BFloat(-99.0)
+        CEVST = BFloat(-99.0)
+        CTRAT = BFloat(-99.0)  # Crop total transpiration
+        HI = BFloat(-99.0)
         DOF = BDate()
         FINISH_TYPE = BEnum(signals.FINISH_TYPES)
-        LV_REALLOCATED = BFloat(0.)
-        ST_REALLOCATED = BFloat(0.)
+        LV_REALLOCATED = BFloat(0.0)
+        ST_REALLOCATED = BFloat(0.0)
 
     class RateVariables(RatesTemplate):
-        GASS  = BFloat(-99.)
-        MRES  = BFloat(-99.)
-        ASRC  = BFloat(-99.)
-        DMI   = BFloat(-99.)
-        ADMI  = BFloat(-99.)
-        REALLOC_LV = BFloat(0.)
-        REALLOC_ST = BFloat(0.)
-        REALLOC_SO = BFloat(0.)
-        RLV_REALLOCATED = BFloat(0.)
-        RST_REALLOCATED = BFloat(0.)
+        GASS = BFloat(-99.0)
+        MRES = BFloat(-99.0)
+        ASRC = BFloat(-99.0)
+        DMI = BFloat(-99.0)
+        ADMI = BFloat(-99.0)
+        REALLOC_LV = BFloat(0.0)
+        REALLOC_ST = BFloat(0.0)
+        REALLOC_SO = BFloat(0.0)
+        RLV_REALLOCATED = BFloat(0.0)
+        RST_REALLOCATED = BFloat(0.0)
 
     def initialize(self, day, kiosk, parvalues):
         """
@@ -164,15 +178,15 @@ class Wofost81(SimulationObject):
         :param parvalues: `BatchParameterProvider` object providing parameters as tensors
         """
         self.params = self.Parameters(parvalues)
-        self.rates  = self.RateVariables(kiosk, publish=["DMI","ADMI", "REALLOC_LV", "REALLOC_ST", "REALLOC_SO"])
+        self.rates = self.RateVariables(kiosk, publish=["DMI", "ADMI", "REALLOC_LV", "REALLOC_ST", "REALLOC_SO"])
         self.kiosk = kiosk
         self._TDWI = parvalues.tensor("TDWI")
 
         # Initialize components of the crop
         self.pheno = Phenology(day, kiosk, parvalues)
-        self.part  = Partitioning(day, kiosk, parvalues)
+        self.part = Partitioning(day, kiosk, parvalues)
         self.assim = Assimilation(day, kiosk, parvalues)
-        self.mres  = MaintenanceRespiration(day, kiosk, parvalues)
+        self.mres = MaintenanceRespiration(day, kiosk, parvalues)
         self.evtra = Evapotranspiration(day, kiosk, parvalues)
         self.ro_dynamics = Root_Dynamics(day, kiosk, parvalues)
         self.st_dynamics = Stem_Dynamics(day, kiosk, parvalues)
@@ -203,9 +217,21 @@ class Wofost81(SimulationObject):
     def _init_states(self, day):
         # Initial total (living+dead) above-ground biomass of the crop
         TAGP = self.kiosk.TWLV + self.kiosk.TWST + self.kiosk.TWSO
-        return dict(TAGP=TAGP, GASST=0.0, MREST=0.0, CEVST=0.0, CTRAT=0.0, HI=0.0,
-                    LV_REALLOCATED=0., ST_REALLOCATED=0., DOF=None, FINISH_TYPE=None,
-                    _WLV_REALLOC=0., _WST_REALLOC=0., _REALLOC_SET=False)
+        return {
+            "TAGP": TAGP,
+            "GASST": 0.0,
+            "MREST": 0.0,
+            "CEVST": 0.0,
+            "CTRAT": 0.0,
+            "HI": 0.0,
+            "LV_REALLOCATED": 0.0,
+            "ST_REALLOCATED": 0.0,
+            "DOF": None,
+            "FINISH_TYPE": None,
+            "_WLV_REALLOC": 0.0,
+            "_WST_REALLOC": 0.0,
+            "_REALLOC_SET": False,
+        }
 
     def _check_TDWI(self, mask):
         checksum = self._TDWI - self.states.TAGP - self.kiosk["TWRT"]
@@ -215,14 +241,11 @@ class Wofost81(SimulationObject):
         SimulationObject.reset(self, day, mask)
         self._check_TDWI(mask)
 
-    #---------------------------------------------------------------------------
     def _check_carbon_balance(self, day, DMI, GASS, MRES, CVF, pf, mask):
         (FR, FL, FS, FO) = pf
-        checksum = (GASS - MRES - (FR+(FL+FS+FO)*(1.-FR)) * DMI/CVF) * \
-                    1./(tmax(0.0001, GASS))
+        checksum = (GASS - MRES - (FR + (FL + FS + FO) * (1.0 - FR)) * DMI / CVF) * 1.0 / (tmax(0.0001, GASS))
         self.ctx.check(~mask | (abs(checksum) < 0.0001), "Wofost81: carbon balance")
 
-    #---------------------------------------------------------------------------
     @prepare_rates
     def calc_rates(self, day, drv):
         p = self.params
@@ -248,30 +271,33 @@ class Wofost81(SimulationObject):
 
         # Respiration
         PMRES = self.mres(day, drv)
-        r.MRES  = tmin(r.GASS, PMRES)
+        r.MRES = tmin(r.GASS, PMRES)
 
         # Net available assimilates
-        r.ASRC  = r.GASS - r.MRES
+        r.ASRC = r.GASS - r.MRES
 
         # DM partitioning factors (pf), conversion factor (CVF),
         # dry matter increase (DMI) and check on carbon balance
         pf = self.part.calc_rates(day, drv)
-        CVF = 1./((pf.FL/p.CVL + pf.FS/p.CVS + pf.FO/p.CVO) *
-                  (1.-pf.FR) + pf.FR/p.CVR)
+        CVF = 1.0 / ((pf.FL / p.CVL + pf.FS / p.CVS + pf.FO / p.CVO) * (1.0 - pf.FR) + pf.FR / p.CVR)
         r.DMI = CVF * r.ASRC
         self._check_carbon_balance(day, r.DMI, r.GASS, r.MRES, CVF, pf, growing & ctx.masks["env"])
 
         # Reallocation from stems/leaves
         before = k.DVS < p.REALLOC_DVS
-        start = growing & ~before & ~self._REALLOC_SET   # start of reallocation (one-shot latch)
+        start = growing & ~before & ~self._REALLOC_SET  # start of reallocation (one-shot latch)
         self._WST_REALLOC = where(start, k.WST * p.REALLOC_STEM_FRACTION, self._WST_REALLOC)
         self._WLV_REALLOC = where(start, k.WLV * p.REALLOC_LEAF_FRACTION, self._WLV_REALLOC)
         self._REALLOC_SET = self._REALLOC_SET | start
         s = self.states
         lv_ok = s.LV_REALLOCATED < self._WLV_REALLOC
         st_ok = s.ST_REALLOCATED < self._WST_REALLOC
-        REALLOC_LV = where(lv_ok, tmin(self._WLV_REALLOC * p.REALLOC_LEAF_RATE, self._WLV_REALLOC - s.LV_REALLOCATED), 0.)
-        REALLOC_ST = where(st_ok, tmin(self._WST_REALLOC * p.REALLOC_STEM_RATE, self._WST_REALLOC - s.ST_REALLOCATED), 0.)
+        REALLOC_LV = where(
+            lv_ok, tmin(self._WLV_REALLOC * p.REALLOC_LEAF_RATE, self._WLV_REALLOC - s.LV_REALLOCATED), 0.0
+        )
+        REALLOC_ST = where(
+            st_ok, tmin(self._WST_REALLOC * p.REALLOC_STEM_RATE, self._WST_REALLOC - s.ST_REALLOCATED), 0.0
+        )
         r.REALLOC_LV = where(before, 0.0, REALLOC_LV)
         r.REALLOC_ST = where(before, 0.0, REALLOC_ST)
         r.REALLOC_SO = where(before, 0.0, (r.REALLOC_LV + r.REALLOC_ST) * p.REALLOC_EFFICIENCY)
@@ -283,7 +309,7 @@ class Wofost81(SimulationObject):
         self.ro_dynamics.calc_rates(day, drv)
         # Aboveground dry matter increase and distribution over stems,
         # leaves, organs
-        r.ADMI = (1. - pf.FR) * r.DMI
+        r.ADMI = (1.0 - pf.FR) * r.DMI
         self.st_dynamics.calc_rates(day, drv)
         self.so_dynamics.calc_rates(day, drv)
         self.lv_dynamics.calc_rates(day, drv)
@@ -292,9 +318,8 @@ class Wofost81(SimulationObject):
 
         # own rates are zero for envs that have not emerged yet
         for name in ("GASS", "MRES", "ASRC", "DMI", "ADMI", "REALLOC_LV", "REALLOC_ST", "REALLOC_SO"):
-            setattr(r, name, where(growing, getattr(r, name), 0.))
+            setattr(r, name, where(growing, getattr(r, name), 0.0))
 
-    #---------------------------------------------------------------------------
     @prepare_states
     def integrate(self, day, delt=1.0):
         rates = self.rates
@@ -334,22 +359,23 @@ class Wofost81(SimulationObject):
         states.CEVST = where(g, states.CEVST + k.EVS * delt, states.CEVST)
         states.CTRAT = where(g, states.CTRAT + k.TRA * delt, states.CTRAT)
 
-    #---------------------------------------------------------------------------
     def finalize(self, day, mask=None):
         mask = self.ctx.true() if mask is None else mask
         s = self.states
-        HI = where(s.TAGP > 0, self.kiosk.TWSO / where(s.TAGP > 0, s.TAGP, 1.), -1.)
+        HI = where(s.TAGP > 0, self.kiosk.TWSO / where(s.TAGP > 0, s.TAGP, 1.0), -1.0)
         s.HI = where(mask, HI, s.HI)
         SimulationObject.finalize(self, day, mask)
 
-    #---------------------------------------------------------------------------
     def _on_CROP_FINISH(self, day, mask=None, finish_type=None):
         """Day of finish (DOF) and reason for finishing (FINISH_TYPE) per environment."""
         if mask is None:
             return
         s = self.states
-        dord = day.ord if hasattr(day, "ord") else \
-            torch.full((self.ctx.n,), day.toordinal(), dtype=torch.int64, device=self.ctx.device)
+        dord = (
+            day.ord
+            if hasattr(day, "ord")
+            else torch.full((self.ctx.n,), day.toordinal(), dtype=torch.int64, device=self.ctx.device)
+        )
         s.DOF = torch.where(mask, dord, s.DOF)
         if finish_type is not None:
             s.FINISH_TYPE = torch.where(mask, finish_type, s.FINISH_TYPE)

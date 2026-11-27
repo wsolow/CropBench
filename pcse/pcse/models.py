@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), May 2024
 
@@ -10,6 +9,7 @@ class Wofost81_PP(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_PP.conf"
     __productionlevel__ = "PP"
     __cropmodel__ = "WOFOST"
@@ -24,6 +24,7 @@ class Wofost81_WLP_CWB(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_WLP_CWB.conf"
     __productionlevel__ = "WLP"
     __cropmodel__ = "WOFOST"
@@ -38,6 +39,7 @@ class Wofost81_WLP_MLWB(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_WLP_MLWB.conf"
     __productionlevel__ = "WLP"
     __cropmodel__ = "WOFOST"
@@ -52,6 +54,7 @@ class Wofost81_NWLP_CWB_CNB(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_NWLP_CWB_CNB.conf"
     __productionlevel__ = "NWLP"
     __cropmodel__ = "WOFOST"
@@ -66,6 +69,7 @@ class Wofost81_NWLP_MLWB_CNB(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_NWLP_MLWB_CNB.conf"
     __productionlevel__ = "NWLP"
     __cropmodel__ = "WOFOST"
@@ -80,10 +84,10 @@ class Wofost81_NWLP_MLWB_SNOMIN(Engine):
 
     see `pcse.engine.Engine` for description of arguments and keywords
     """
+
     config = "Wofost81_NWLP_MLWB_SNOMIN.conf"
     __productionlevel__ = "NWLP"
     __cropmodel__ = "WOFOST"
     __cropmodelversion__ = "8.1"
     __waterbalance__ = "MLWB"
     __nitrogenbalance__ = "SNOMIN"
-

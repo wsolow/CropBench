@@ -1,4 +1,5 @@
 """Batch context: number of environments, device, dtype and the named activity masks."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -28,8 +29,10 @@ class BatchContext:
         # the concrete device (e.g. cuda:0), so that comparisons with tensor.device hold
         self.device = torch.empty(0, device=device).device
         self.dtype = dtype
-        self.masks = {"env": torch.ones(self.n, dtype=torch.bool, device=self.device),
-                      "crop": torch.zeros(self.n, dtype=torch.bool, device=self.device)}
+        self.masks = {
+            "env": torch.ones(self.n, dtype=torch.bool, device=self.device),
+            "crop": torch.zeros(self.n, dtype=torch.bool, device=self.device),
+        }
         self.masks["crop_growing"] = self.masks["crop"].clone()
         self.day = None
         self.debug = False
@@ -46,10 +49,11 @@ class BatchContext:
         self.violations[name] = bad if prev is None else (prev | bad)
         if self.debug and bool(bad.any()):
             from pcse.exceptions import PCSEError
-            raise PCSEError("Model check '%s' failed for environments %s on %s" %
-                            (name, torch.nonzero(bad).flatten().tolist(), self.day))
 
-    # ------------------------------------------------------------------ helpers
+            raise PCSEError(
+                f"Model check '{name}' failed for environments {torch.nonzero(bad).flatten().tolist()} on {self.day}"
+            )
+
     def full(self, value, dtype=None):
         return torch.full((self.n,), value, dtype=dtype or self.dtype, device=self.device)
 
@@ -121,7 +125,7 @@ class BatchDate:
 
     def __init__(self, ords, calendar, host=None):
         self.ord = ords
-        self.host = host          # NumPy array of the same ordinals on the host (from the Timer)
+        self.host = host  # NumPy array of the same ordinals on the host (from the Timer)
         self._cal = calendar
         idx = (ords - calendar.base).clamp(0, calendar.doy.shape[0] - 1)
         self.doy = calendar.doy[idx]
@@ -139,4 +143,4 @@ class BatchDate:
 
     def __repr__(self):
         ds = self.dates()
-        return "BatchDate(%s .. %s, N=%i)" % (min(ds), max(ds), len(ds))
+        return f"BatchDate({min(ds)} .. {max(ds)}, N={len(ds)})"

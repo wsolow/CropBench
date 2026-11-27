@@ -1,14 +1,11 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-from pcse.traitlets import Float, Int
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.batch.ops import limit, tmin, tmax, where, safe_sqrt
-from pcse.batch.afgen import BatchAfgen
-from pcse.batch.traits import Float, Int
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse import signals
-
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.afgen import BatchAfgen
+from pcse.batch.ops import limit, safe_sqrt, tmax, tmin, where
+from pcse.batch.traits import Float, Int
+from pcse.decorators import prepare_rates, prepare_states
 
 """Python implementations of the WOFOST waterbalance modules for simulation
 of potential production (`WaterbalancePP`) and water-limited production
@@ -22,20 +19,21 @@ class WaterbalancePP(SimulationObject):
     Keeps soil moisture at field capacity and tracks crop transpiration and soil evaporation.
     "TRA in kiosk" (scalar) == crop growing this step (``ctx.masks['crop_growing']``).
     """
+
     _hidden = ("DSLR", "RAINold")
 
     class Parameters(ParamTemplate):
-        SMFCF = Float(-99.)
+        SMFCF = Float(-99.0)
 
     class StateVariables(StatesTemplate):
-        DSOS = Int(-99.)
-        SM = Float(-99.)
-        WTRAT = Float(-99.)
-        EVST = Float(-99.)
+        DSOS = Int(-99.0)
+        SM = Float(-99.0)
+        WTRAT = Float(-99.0)
+        EVST = Float(-99.0)
 
     class RateVariables(RatesTemplate):
-        EVS = Float(-99.)
-        WTRA = Float(-99.)
+        EVS = Float(-99.0)
+        WTRA = Float(-99.0)
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
@@ -46,18 +44,18 @@ class WaterbalancePP(SimulationObject):
         self.states = self.StateVariables(kiosk, publish=["SM", "DSOS"], **vals)
 
     def _init_states(self, day):
-        return dict(SM=self.params.SMFCF, DSOS=0, EVST=0, WTRAT=0, DSLR=1., RAINold=0.)
+        return dict(SM=self.params.SMFCF, DSOS=0, EVST=0, WTRAT=0, DSLR=1.0, RAINold=0.0)
 
     @prepare_rates
     def calc_rates(self, day, drv):
         r = self.rates
         k = self.kiosk
         tra = self.ctx.masks["crop_growing"]
-        r.WTRA = where(tra, k.TRA, 0.)
+        r.WTRA = where(tra, k.TRA, 0.0)
         EVSMX = where(tra, k.EVSMX, drv.ES0)
 
         wet = self.RAINold >= 1
-        DSLR = where(wet, 1., self.DSLR + 1)
+        DSLR = where(wet, 1.0, self.DSLR + 1)
         EVSMXT = EVSMX * (safe_sqrt(DSLR) - safe_sqrt(DSLR - 1))
         r.EVS = where(wet, EVSMX, tmin(EVSMX, EVSMXT + self.RAINold))
         self.DSLR = DSLR
@@ -82,70 +80,81 @@ class WaterbalanceFD(SimulationObject):
 
     Hidden state (scalar instance attributes) are registered tensors (``_hidden``).
     """
-    _hidden = ("RDold", "RDM", "DSLR", "RINold", "in_crop_cycle", "rooted_layer_needs_reset",
-               "_RIRR", "_RIRR_APPLIED", "DEFAULT_RD")
+
+    _hidden = (
+        "RDold",
+        "RDM",
+        "DSLR",
+        "RINold",
+        "in_crop_cycle",
+        "rooted_layer_needs_reset",
+        "_RIRR",
+        "_RIRR_APPLIED",
+        "DEFAULT_RD",
+    )
 
     class Parameters(ParamTemplate):
-        SMFCF  = Float(-99.)
-        SM0    = Float(-99.)
-        SMW    = Float(-99.)
-        CRAIRC = Float(-99.)
-        SOPE   = Float(-99.)
-        KSUB   = Float(-99.)
-        RDMSOL = Float(-99.)
-        IFUNRN = Float(-99.)
-        SSMAX  = Float(-99.)
-        SSI    = Float(-99.)
-        WAV    = Float(-99.)
-        NOTINF = Float(-99.)
+        SMFCF = Float(-99.0)
+        SM0 = Float(-99.0)
+        SMW = Float(-99.0)
+        CRAIRC = Float(-99.0)
+        SOPE = Float(-99.0)
+        KSUB = Float(-99.0)
+        RDMSOL = Float(-99.0)
+        IFUNRN = Float(-99.0)
+        SSMAX = Float(-99.0)
+        SSI = Float(-99.0)
+        WAV = Float(-99.0)
+        NOTINF = Float(-99.0)
 
     class StateVariables(StatesTemplate):
-        SM = Float(-99.)
-        SS = Float(-99.)
-        SSI = Float(-99.)
-        W  = Float(-99.)
-        WI = Float(-99.)
-        WLOW  = Float(-99.)
-        WLOWI = Float(-99.)
-        WWLOW = Float(-99.)
-        WTRAT  = Float(-99.)
-        EVST   = Float(-99.)
-        EVWT   = Float(-99.)
-        TSR    = Float(-99.)
-        RAINT  = Float(-99.)
-        WDRT   = Float(-99.)
-        TOTINF = Float(-99.)
-        TOTIRR = Float(-99.)
-        CTOTIRR = Float(-99.)
-        CTOTIRR_APPLIED = Float(-99.)
+        SM = Float(-99.0)
+        SS = Float(-99.0)
+        SSI = Float(-99.0)
+        W = Float(-99.0)
+        WI = Float(-99.0)
+        WLOW = Float(-99.0)
+        WLOWI = Float(-99.0)
+        WWLOW = Float(-99.0)
+        WTRAT = Float(-99.0)
+        EVST = Float(-99.0)
+        EVWT = Float(-99.0)
+        TSR = Float(-99.0)
+        RAINT = Float(-99.0)
+        WDRT = Float(-99.0)
+        TOTINF = Float(-99.0)
+        TOTIRR = Float(-99.0)
+        CTOTIRR = Float(-99.0)
+        CTOTIRR_APPLIED = Float(-99.0)
         CTOTIRR_EVENTS = Int()
-        PERCT  = Float(-99.)
-        LOSST  = Float(-99.)
-        WBALRT = Float(-99.)
-        WBALTT = Float(-99.)
+        PERCT = Float(-99.0)
+        LOSST = Float(-99.0)
+        WBALRT = Float(-99.0)
+        WBALTT = Float(-99.0)
         DSOS = Int(-99)
 
     class RateVariables(RatesTemplate):
-        EVS   = Float(-99.)
-        EVW   = Float(-99.)
-        WTRA  = Float(-99.)
-        RIN   = Float(-99.)
-        RIRR  = Float(-99.)
-        RIRR_APPLIED = Float(-99.)
-        PERC  = Float(-99.)
-        LOSS  = Float(-99.)
-        DW    = Float(-99.)
-        DWLOW = Float(-99.)
-        DTSR = Float(-99.)
-        DSS = Float(-99.)
-        DRAINT = Float(-99.)
+        EVS = Float(-99.0)
+        EVW = Float(-99.0)
+        WTRA = Float(-99.0)
+        RIN = Float(-99.0)
+        RIRR = Float(-99.0)
+        RIRR_APPLIED = Float(-99.0)
+        PERC = Float(-99.0)
+        LOSS = Float(-99.0)
+        DW = Float(-99.0)
+        DWLOW = Float(-99.0)
+        DTSR = Float(-99.0)
+        DSS = Float(-99.0)
+        DRAINT = Float(-99.0)
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
         self._SMLIM_par = parvalues.tensor("SMLIM")
         ctx = kiosk.ctx
-        self._NINFTB = BatchAfgen.from_tables([[0.0, 0.0, 0.5, 0.0, 1.5, 1.0]] * ctx.n,
-                                             dtype=ctx.dtype, device=ctx.device)
+        self._NINFTB = BatchAfgen.from_tables(
+            [[0.0, 0.0, 0.5, 0.0, 1.5, 1.0]] * ctx.n, dtype=ctx.dtype, device=ctx.device
+        )
         vals = self._init_states(day)
         for k in self._hidden:
             setattr(self, k, self._as_tensor(vals.pop(k)))
@@ -160,24 +169,51 @@ class WaterbalanceFD(SimulationObject):
         p = self.params
         SMLIM = limit(p.SMW, p.SM0, self._SMLIM_par)
 
-        RD = self._as_tensor(10.)
+        RD = self._as_tensor(10.0)
         RDM = tmax(RD, p.RDMSOL)
 
         SS = p.SSI
-        SM = limit(p.SMW, SMLIM, (p.SMW + p.WAV/RD))
+        SM = limit(p.SMW, SMLIM, (p.SMW + p.WAV / RD))
         W = SM * RD
         WI = W
-        WLOW = limit(0., p.SM0*(RDM - RD), (p.WAV + RDM*p.SMW - W))
+        WLOW = limit(0.0, p.SM0 * (RDM - RD), (p.WAV + RDM * p.SMW - W))
         WLOWI = WLOW
         WWLOW = W + WLOW
-        return dict(SM=SM, SS=SS, SSI=p.SSI, W=W, WI=WI, WLOW=WLOW, WLOWI=WLOWI,
-                    WWLOW=WWLOW, WTRAT=0., EVST=0., EVWT=0., TSR=0.,
-                    RAINT=0., WDRT=0., TOTINF=0., TOTIRR=0., CTOTIRR=0., CTOTIRR_APPLIED=0.,
-                    CTOTIRR_EVENTS=0, DSOS=0, PERCT=0., LOSST=0., WBALRT=-999., WBALTT=-999.,
-                    DEFAULT_RD=RD, RDold=RD, RDM=RDM,
-                    DSLR=where(SM >= (p.SMW + 0.5*(p.SMFCF-p.SMW)), 1., 5.),
-                    RINold=0., in_crop_cycle=False, rooted_layer_needs_reset=False,
-                    _RIRR=0., _RIRR_APPLIED=0.)
+        return {
+            "SM": SM,
+            "SS": SS,
+            "SSI": p.SSI,
+            "W": W,
+            "WI": WI,
+            "WLOW": WLOW,
+            "WLOWI": WLOWI,
+            "WWLOW": WWLOW,
+            "WTRAT": 0.0,
+            "EVST": 0.0,
+            "EVWT": 0.0,
+            "TSR": 0.0,
+            "RAINT": 0.0,
+            "WDRT": 0.0,
+            "TOTINF": 0.0,
+            "TOTIRR": 0.0,
+            "CTOTIRR": 0.0,
+            "CTOTIRR_APPLIED": 0.0,
+            "CTOTIRR_EVENTS": 0,
+            "DSOS": 0,
+            "PERCT": 0.0,
+            "LOSST": 0.0,
+            "WBALRT": -999.0,
+            "WBALTT": -999.0,
+            "DEFAULT_RD": RD,
+            "RDold": RD,
+            "RDM": RDM,
+            "DSLR": where(SM >= (p.SMW + 0.5 * (p.SMFCF - p.SMW)), 1.0, 5.0),
+            "RINold": 0.0,
+            "in_crop_cycle": False,
+            "rooted_layer_needs_reset": False,
+            "_RIRR": 0.0,
+            "_RIRR_APPLIED": 0.0,
+        }
 
     @prepare_rates
     def calc_rates(self, day, drv):
@@ -190,26 +226,25 @@ class WaterbalanceFD(SimulationObject):
         # Apply irrigation
         r.RIRR = self._RIRR
         r.RIRR_APPLIED = self._RIRR_APPLIED
-        self._RIRR = self._as_tensor(0.)
-        self._RIRR_APPLIED = self._as_tensor(0.)
+        self._RIRR = self._as_tensor(0.0)
+        self._RIRR_APPLIED = self._as_tensor(0.0)
 
         # Transpiration and maximum soil and surfacewater evaporation rates
         tra = ctx.masks["crop_growing"]
-        r.WTRA = where(tra, k.TRA, 0.)
+        r.WTRA = where(tra, k.TRA, 0.0)
         EVWMX = where(tra, k.EVWMX, drv.E0)
         EVSMX = where(tra, k.EVSMX, drv.ES0)
 
         # actual evaporation rates
-        ss_wet = s.SS > 1.
+        ss_wet = s.SS > 1.0
         rin_wet = self.RINold >= 1
         EVSMXT = EVSMX * (safe_sqrt(self.DSLR + 1) - safe_sqrt(self.DSLR))
-        r.EVW = where(ss_wet, EVWMX, 0.)
-        r.EVS = where(ss_wet, 0., where(rin_wet, EVSMX, tmin(EVSMX, EVSMXT + self.RINold)))
-        self.DSLR = where(ss_wet, self.DSLR, where(rin_wet, 1., self.DSLR + 1))
+        r.EVW = where(ss_wet, EVWMX, 0.0)
+        r.EVS = where(ss_wet, 0.0, where(rin_wet, EVSMX, tmin(EVSMX, EVSMXT + self.RINold)))
+        self.DSLR = where(ss_wet, self.DSLR, where(rin_wet, 1.0, self.DSLR + 1))
 
         # Preliminary infiltration rate
-        RINPRE = where(p.IFUNRN == 0, (1. - p.NOTINF) * drv.RAIN,
-                       (1. - p.NOTINF * self._NINFTB(drv.RAIN)) * drv.RAIN)
+        RINPRE = where(p.IFUNRN == 0, (1.0 - p.NOTINF) * drv.RAIN, (1.0 - p.NOTINF * self._NINFTB(drv.RAIN)) * drv.RAIN)
 
         # Second stage preliminary infiltration rate
         RINPRE = RINPRE + r.RIRR + s.SS
@@ -219,16 +254,16 @@ class WaterbalanceFD(SimulationObject):
         # maximum percolation and loss rates
         RD = self._determine_rooting_depth()
         WE = p.SMFCF * RD
-        PERC1 = limit(0., p.SOPE, (s.W - WE) - r.WTRA - r.EVS)
+        PERC1 = limit(0.0, p.SOPE, (s.W - WE) - r.WTRA - r.EVS)
 
         WELOW = p.SMFCF * (self.RDM - RD)
-        r.LOSS = limit(0., p.KSUB, (s.WLOW - WELOW + PERC1))
+        r.LOSS = limit(0.0, p.KSUB, (s.WLOW - WELOW + PERC1))
 
         PERC2 = ((self.RDM - RD) * p.SM0 - s.WLOW) + r.LOSS
         r.PERC = tmin(PERC1, PERC2)
 
         # adjustment of infiltration rate
-        r.RIN = tmin(RINPRE, (p.SM0 - s.SM)*RD + r.WTRA + r.EVS + r.PERC)
+        r.RIN = tmin(RINPRE, (p.SM0 - s.SM) * RD + r.WTRA + r.EVS + r.PERC)
         self.RINold = r.RIN
 
         # rates of change in amounts of moisture W and WLOW
@@ -239,7 +274,7 @@ class WaterbalanceFD(SimulationObject):
         Wtmp = s.W + r.DW
         neg = Wtmp < 0.0
         r.EVS = where(neg, r.EVS + Wtmp, r.EVS)
-        ctx.check(r.EVS >= 0., "WaterbalanceFD: negative soil evaporation")
+        ctx.check(r.EVS >= 0.0, "WaterbalanceFD: negative soil evaporation")
         r.DW = where(neg, -s.W, r.DW)
 
         # Computation of rate of change in surface storage and surface runoff
@@ -268,7 +303,7 @@ class WaterbalanceFD(SimulationObject):
         s.TSR = s.TSR + r.DTSR * delt
 
         s.W = s.W + r.DW * delt
-        self.ctx.check(s.W >= 0., "WaterbalanceFD: negative water in root zone")
+        self.ctx.check(s.W >= 0.0, "WaterbalanceFD: negative water in root zone")
 
         s.PERCT = s.PERCT + r.PERC * delt
         s.LOSST = s.LOSST + r.LOSS * delt
@@ -280,16 +315,29 @@ class WaterbalanceFD(SimulationObject):
         RDchange = RD - self.RDold
         self._redistribute_water(RDchange)
 
-        s.SM = s.W/RD
-        s.DSOS = where(s.SM >= (p.SM0 - p.CRAIRC), s.DSOS + 1, 0.)
+        s.SM = s.W / RD
+        s.DSOS = where(s.SM >= (p.SM0 - p.CRAIRC), s.DSOS + 1, 0.0)
         self.RDold = RD
 
     def finalize(self, day, mask=None):
         s = self.states
         mask = self.ctx.true() if mask is None else mask
         WBALRT = s.TOTINF + s.WI + s.WDRT - s.EVST - s.WTRAT - s.PERCT - s.W
-        WBALTT = (s.SSI + s.RAINT + s.TOTIRR + s.WI - s.W +
-                  s.WLOWI - s.WLOW - s.WTRAT - s.EVWT - s.EVST - s.TSR - s.LOSST - s.SS)
+        WBALTT = (
+            s.SSI
+            + s.RAINT
+            + s.TOTIRR
+            + s.WI
+            - s.W
+            + s.WLOWI
+            - s.WLOW
+            - s.WTRAT
+            - s.EVWT
+            - s.EVST
+            - s.TSR
+            - s.LOSST
+            - s.SS
+        )
         s.WBALRT = where(mask, WBALRT, s.WBALRT)
         s.WBALTT = where(mask, WBALTT, s.WBALTT)
         self.ctx.check(~mask | (abs(s.WBALRT) <= 0.0001), "WaterbalanceFD: root zone balance")
@@ -304,10 +352,10 @@ class WaterbalanceFD(SimulationObject):
         s = self.states
         p = self.params
         grow = RDchange > 0.001
-        WDR_grow = tmin(s.WLOW, s.WLOW * RDchange / where(grow, p.RDMSOL - self.RDold, 1.))
+        WDR_grow = tmin(s.WLOW, s.WLOW * RDchange / where(grow, p.RDMSOL - self.RDold, 1.0))
         WDR_shrink = s.W * RDchange / self.RDold
         WDR = where(grow, WDR_grow, WDR_shrink)
-        nz = abs(WDR) > 0.
+        nz = abs(WDR) > 0.0
         s.WLOW = where(nz, s.WLOW - WDR, s.WLOW)
         s.W = where(nz, s.W + WDR, s.W)
         s.WDRT = where(nz, s.WDRT + WDR, s.WDRT)
@@ -326,7 +374,7 @@ class WaterbalanceFD(SimulationObject):
         self.in_crop_cycle = self.in_crop_cycle & ~mask
         self.rooted_layer_needs_reset = self.rooted_layer_needs_reset | mask
 
-    def _on_IRRIGATE(self, amount, efficiency, mask=None, total_irrigation_max=1E6):
+    def _on_IRRIGATE(self, amount, efficiency, mask=None, total_irrigation_max=1e6):
         """Irrigation (amount [cm], efficiency [-]) for the envs in ``mask``. The amount may be a
         tensor requiring gradients (action)."""
         mask = self.ctx.true() if mask is None else mask

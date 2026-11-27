@@ -1,21 +1,21 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-"""A weather data provider reading its data from Excel files.
-"""
+"""A weather data provider reading its data from Excel files."""
+
 import os
+
 import openpyxl
 
 from pcse.base import WeatherDataContainer, WeatherDataProvider
-from pcse.util import reference_ET, angstrom, check_angstromAB
 from pcse.exceptions import PCSEError
 from pcse.settings import settings
+from pcse.util import angstrom, check_angstromAB, reference_ET
 
 # Conversion functions
 NoConversion = lambda x: x
-kJ_to_J = lambda x: x*1000.
-kPa_to_hPa = lambda x: x*10.
-mm_to_cm = lambda x: x/10.
+kJ_to_J = lambda x: x * 1000.0
+kPa_to_hPa = lambda x: x * 10.0
+mm_to_cm = lambda x: x / 10.0
 
 
 def determine_true_false(value):
@@ -75,6 +75,7 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
     accomplished in Excel itself. Only SNOW_DEPTH is allowed to be missing
     as this parameter is usually not provided outside the winter season.
     """
+
     obs_conversions = {
         "TMAX": NoConversion,
         "TMIN": NoConversion,
@@ -82,13 +83,13 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         "VAP": kPa_to_hPa,
         "WIND": NoConversion,
         "RAIN": mm_to_cm,
-        "SNOWDEPTH": NoConversion
+        "SNOWDEPTH": NoConversion,
     }
     # Maximum number of rows to read, assuming max 250 years of weather data.
     # This is needed because in some Excel files the sheet.max_row attribute is
     # set to the maximum number of rows an Excel sheet can contain, which leads
     # to reading a million empty rows.
-    max_rows = int(250*365.35)
+    max_rows = int(250 * 365.35)
 
     # row numbers where values start. Note that the row numbers are
     # zero-based, so add 1 to find the corresponding row in Excel.
@@ -102,7 +103,7 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         self.fp_xls_fname = os.path.abspath(xls_fname)
         self.missing_snow_depth = missing_snow_depth
         if not os.path.exists(self.fp_xls_fname):
-            msg = "Cannot find weather file at: %s" % self.fp_xls_fname
+            msg = f"Cannot find weather file at: {self.fp_xls_fname}"
             raise PCSEError(msg)
 
         if force_reload or not self._load_cache_file(self.fp_xls_fname):
@@ -123,12 +124,14 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         src = sheet["B5"].value
         contact = sheet["B6"].value
         self.nodata_value = float(sheet["B7"].value)
-        self.description = [u"Weather data for:",
-                            u"Country: %s" % country,
-                            u"Station: %s" % station,
-                            u"Description: %s" % desc,
-                            u"Source: %s" % src,
-                            u"Contact: %s" % contact]
+        self.description = [
+            "Weather data for:",
+            f"Country: {country}",
+            f"Station: {station}",
+            f"Description: {desc}",
+            f"Source: {src}",
+            f"Contact: {contact}",
+        ]
 
     def _read_site_characteristics(self, sheet):
 
@@ -144,7 +147,6 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         except ValueError as e:
             raise PCSEError(f"Cannot determine if sheet as radiation or sunshine hours: {e}")
 
-
     def _read_observations(self, sheet):
 
         # First get the column labels
@@ -152,7 +154,7 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
 
         # Start reading all rows with data
         max_row = min(sheet.max_row, self.max_rows)
-        for rownum, row in enumerate(sheet[self.data_start_row:max_row]):
+        for rownum, row in enumerate(sheet[self.data_start_row : max_row]):
             try:
                 d = {}
                 for cell, label in zip(row, labels):
@@ -178,40 +180,42 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
                         if 0 <= value <= 24:
                             # Use Angstrom equation to convert sunshine duration to radiation in J/m2/day
                             value = angstrom(d["DAY"], self.latitude, value, self.angstA, self.angstB)
-                            value /= 1000.  # convert to kJ/m2/day for compatibility with obs_conversion function
+                            value /= 1000.0  # convert to kJ/m2/day for compatibility with obs_conversion function
                         else:
-                            msg = "Sunshine duration not within 0-24 interval for row %i" % \
-                                  (rownum + self.data_start_row)
+                            msg = f"Sunshine duration not within 0-24 interval for row {rownum + self.data_start_row}"
                             raise ValueError(msg)
 
                     func = self.obs_conversions[label]
                     d[label] = func(value)
 
                 # Reference ET in mm/day
-                e0, es0, et0 = reference_ET(LAT=self.latitude, ELEV=self.elevation, ANGSTA=self.angstA,
-                                            ANGSTB=self.angstB, **d)
+                e0, es0, et0 = reference_ET(
+                    LAT=self.latitude, ELEV=self.elevation, ANGSTA=self.angstA, ANGSTB=self.angstB, **d
+                )
                 # convert to cm/day
-                d["E0"] = e0/10.; d["ES0"] = es0/10.; d["ET0"] = et0/10.
+                d["E0"] = e0 / 10.0
+                d["ES0"] = es0 / 10.0
+                d["ET0"] = et0 / 10.0
 
                 wdc = WeatherDataContainer(LAT=self.latitude, LON=self.longitude, ELEV=self.elevation, **d)
                 self._store_WeatherDataContainer(wdc, d["DAY"])
 
-            except ValueError as e:  # strange value in cell
-                msg = "Failed reading row: %i. Skipping..." % (rownum + self.data_start_row)
+            except ValueError:  # strange value in cell
+                msg = f"Failed reading row: {rownum + self.data_start_row}. Skipping..."
                 self.logger.warning(msg)
                 print(msg)
 
     def _load_cache_file(self, xls_fname):
 
-         cache_filename = self._find_cache_file(xls_fname)
-         if cache_filename is None:
-             return False
-         else:
-             try:
-                 self._load(cache_filename)
-                 return True
-             except:
-                 return False
+        cache_filename = self._find_cache_file(xls_fname)
+        if cache_filename is None:
+            return False
+        else:
+            try:
+                self._load(cache_filename)
+                return True
+            except:
+                return False
 
     def _find_cache_file(self, xls_fname):
         """Try to find a cache file for file name
@@ -229,12 +233,11 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         return None
 
     def _get_cache_filename(self, xls_fname):
-        """Constructs the filename used for cache files given xls_fname
-        """
+        """Constructs the filename used for cache files given xls_fname"""
         basename = os.path.basename(xls_fname)
-        filename, ext = os.path.splitext(basename)
+        filename, _ = os.path.splitext(basename)
 
-        tmp = "%s_%s.cache" % (self.__class__.__name__, filename)
+        tmp = f"{self.__class__.__name__}_{filename}.cache"
         cache_filename = os.path.join(settings.METEO_CACHE_DIR, tmp)
         return cache_filename
 
@@ -243,8 +246,8 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         cache_filename = self._get_cache_filename(xls_fname)
         try:
             self._dump(cache_filename)
-        except (IOError, EnvironmentError) as e:
-            msg = "Failed to write cache to file '%s' due to: %s" % (cache_filename, e)
+        except OSError as e:
+            msg = f"Failed to write cache to file '{cache_filename}' due to: {e}"
             self.logger.warning(msg)
 
     def _is_missing_value(self, value):
@@ -253,7 +256,4 @@ class ExcelWeatherDataProvider(WeatherDataProvider):
         :return: True|False
         """
         eps = 0.0001
-        if abs(value - self.nodata_value) < eps:
-            return True
-        else:
-            return False
+        return abs(value - self.nodata_value) < eps

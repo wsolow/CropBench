@@ -1,9 +1,9 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), April 2024
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
 
 
 class WOFOST_Stem_Dynamics(SimulationObject):
@@ -11,41 +11,40 @@ class WOFOST_Stem_Dynamics(SimulationObject):
 
     class Parameters(ParamTemplate):
         RDRSTB = BAfgen()
-        SSATB  = BAfgen()
-        TDWI   = BFloat(-99.)
+        SSATB = BAfgen()
+        TDWI = BFloat(-99.0)
 
     class StateVariables(StatesTemplate):
-        WST  = BFloat(-99.)
-        DWST = BFloat(-99.)
-        TWST = BFloat(-99.)
-        SAI  = BFloat(-99.) # Stem Area Index
+        WST = BFloat(-99.0)
+        DWST = BFloat(-99.0)
+        TWST = BFloat(-99.0)
+        SAI = BFloat(-99.0)  # Stem Area Index
 
     class RateVariables(RatesTemplate):
-        GRST = BFloat(-99.)
-        DRST = BFloat(-99.)
-        GWST = BFloat(-99.)
+        GRST = BFloat(-99.0)
+        DRST = BFloat(-99.0)
+        GWST = BFloat(-99.0)
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
-        self.rates  = self.RateVariables(kiosk, publish=["DRST", "GRST"])
-        self.kiosk  = kiosk
-        self.states = self.StateVariables(kiosk, publish=["TWST","WST","SAI"],
-                                          **self._init_states(day))
+        self.rates = self.RateVariables(kiosk, publish=["DRST", "GRST"])
+        self.kiosk = kiosk
+        self.states = self.StateVariables(kiosk, publish=["TWST", "WST", "SAI"], **self._init_states(day))
 
     def _init_states(self, day):
         params = self.params
         FS = self.kiosk["FS"]
         FR = self.kiosk["FR"]
-        WST  = (params.TDWI * (1-FR)) * FS
-        DWST = 0.
+        WST = (params.TDWI * (1 - FR)) * FS
+        DWST = 0.0
         TWST = WST + DWST
         DVS = self.kiosk["DVS"]
         SAI = WST * params.SSATB(DVS)
-        return dict(WST=WST, DWST=DWST, TWST=TWST, SAI=SAI)
+        return {"WST": WST, "DWST": DWST, "TWST": TWST, "SAI": SAI}
 
     @prepare_rates
     def calc_rates(self, day, drv):
-        rates  = self.rates
+        rates = self.rates
         states = self.states
         params = self.params
         k = self.kiosk

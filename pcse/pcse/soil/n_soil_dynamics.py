@@ -1,13 +1,11 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched/tensor version for CropBench (2026).
-from pcse.batch.traits import Float
-from pcse.batch.ops import where, tmax, tmin
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-    SimulationObject
 from pcse import signals
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import tmax, tmin, where
+from pcse.batch.traits import Float
+from pcse.decorators import prepare_rates, prepare_states
 
 
 class N_PotentialProduction(SimulationObject):
@@ -17,10 +15,10 @@ class N_PotentialProduction(SimulationObject):
     """
 
     class StateVariables(StatesTemplate):
-        NAVAIL = Float(-99.)  # total mineral N from soil and fertiliser  kg N ha-1
+        NAVAIL = Float(-99.0)  # total mineral N from soil and fertiliser  kg N ha-1
 
     def initialize(self, day, kiosk, parvalues):
-        self.states = self.StateVariables(kiosk, publish=["NAVAIL"], NAVAIL=100.)
+        self.states = self.StateVariables(kiosk, publish=["NAVAIL"], NAVAIL=100.0)
 
     def calc_rates(self, day, drv):
         pass
@@ -36,21 +34,22 @@ class N_Soil_Dynamics(SimulationObject):
     "RNuptake in kiosk" (scalar) == crop growing this step (``ctx.masks['crop_growing']``).
     ``_on_APPLY_N`` accepts tensor amounts (actions) and a mask.
     """
+
     _hidden = ("NSOILI",)
 
     class Parameters(ParamTemplate):
-        NSOILBASE = Float(-99.)  # total mineral soil N available at start of growth period [kg N/ha]
-        NSOILBASE_FR = Float(-99.)  # fraction of soil mineral N coming available per day [day-1]
+        NSOILBASE = Float(-99.0)  # total mineral soil N available at start of growth period [kg N/ha]
+        NSOILBASE_FR = Float(-99.0)  # fraction of soil mineral N coming available per day [day-1]
         NAVAILI = Float()
         BG_N_SUPPLY = Float()
 
     class StateVariables(StatesTemplate):
-        NSOIL = Float(-99.)  # mineral N available from soil for crop    kg N ha-1
-        NAVAIL = Float(-99.)  # total mineral N from soil and fertiliser  kg N ha-1
+        NSOIL = Float(-99.0)  # mineral N available from soil for crop    kg N ha-1
+        NAVAIL = Float(-99.0)  # total mineral N from soil and fertiliser  kg N ha-1
 
     class RateVariables(RatesTemplate):
-        RNSOIL = Float(-99.)
-        RNAVAIL = Float(-99.)
+        RNSOIL = Float(-99.0)
+        RNAVAIL = Float(-99.0)
         # Rate of fertilizer supply for N [kg/ha/day]
         FERT_N_SUPPLY = Float()
 
@@ -62,8 +61,7 @@ class N_Soil_Dynamics(SimulationObject):
         # INITIAL STATES
         p = self.params
         self.NSOILI = p.NSOILBASE
-        self.states = self.StateVariables(kiosk,
-            publish=["NAVAIL"], NSOIL=p.NSOILBASE, NAVAIL=p.NAVAILI)
+        self.states = self.StateVariables(kiosk, publish=["NAVAIL"], NSOIL=p.NSOILBASE, NAVAIL=p.NAVAILI)
         self._connect_signal(self._on_APPLY_N, signals.apply_n)
 
     @prepare_rates
@@ -73,10 +71,10 @@ class N_Soil_Dynamics(SimulationObject):
         p = self.params
         k = self.kiosk
 
-        r.RNSOIL = -tmax(0., tmin(p.NSOILBASE_FR * self.NSOILI, s.NSOIL))
+        r.RNSOIL = -tmax(0.0, tmin(p.NSOILBASE_FR * self.NSOILI, s.NSOIL))
 
         # Check uptake rates from crop, if a crop is actually growing
-        RNuptake = where(self.ctx.masks["crop_growing"], k.RNuptake, 0.)
+        RNuptake = where(self.ctx.masks["crop_growing"], k.RNuptake, 0.0)
         r.RNAVAIL = r.FERT_N_SUPPLY + p.BG_N_SUPPLY - RNuptake - r.RNSOIL
 
     @prepare_states

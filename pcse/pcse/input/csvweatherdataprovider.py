@@ -1,20 +1,18 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl)
 # and Zacharias Steinmetz (stei4785@uni-landau.de), Aug 2015
-"""A weather data provider reading its data from CSV files.
-"""
-import os
-import datetime as dt
-import csv
-import math
+"""A weather data provider reading its data from CSV files."""
 
+import csv
+import datetime as dt
+import math
+import os
 from ast import literal_eval
 
 from pcse.base import WeatherDataContainer, WeatherDataProvider
-from pcse.util import reference_ET, angstrom, check_angstromAB
 from pcse.exceptions import PCSEError
 from pcse.settings import settings
+from pcse.util import angstrom, check_angstromAB, reference_ET
 
 
 class ParseError(PCSEError):
@@ -26,11 +24,9 @@ class OutOfRange(PCSEError):
 
 
 class IRRADFromSunshineDuration:
-
     def __init__(self, latitude, angstA, angstB):
 
-        assert -90 < latitude < 90, \
-            "Invalid latitude value (%s) encountered" % latitude
+        assert -90 < latitude < 90, f"Invalid latitude value ({latitude}) encountered"
         check_angstromAB(angstA, angstB)
         self.latitude = latitude
         self.angstA = angstA
@@ -43,8 +39,7 @@ class IRRADFromSunshineDuration:
         :param day: the day
         :return: irradiance in J/m2/day
         """
-        assert 0 <= value <= 24, \
-            "Invalid sunshine duration value (%s) encountered at day %s" % (value, day)
+        assert 0 <= value <= 24, f"Invalid sunshine duration value ({value}) encountered at day {day}"
         irrad = angstrom(day, self.latitude, value, self.angstA, self.angstB)
 
         return irrad
@@ -66,15 +61,15 @@ def NoConversion(x, d):
 
 
 def kJ_to_J(x, d):
-    return float(x)*1000.
+    return float(x) * 1000.0
 
 
 def mm_to_cm(x, d):
-    return float(x)/10.
+    return float(x) / 10.0
 
 
 def kPa_to_hPa(x, d):
-    return float(x)*10.
+    return float(x) * 10.0
 
 
 class CSVWeatherDataProvider(WeatherDataProvider):
@@ -136,22 +131,21 @@ class CSVWeatherDataProvider(WeatherDataProvider):
         "VAP": kPa_to_hPa,
         "WIND": NoConversion,
         "RAIN": mm_to_cm,
-        "SNOWDEPTH": NoConversion
+        "SNOWDEPTH": NoConversion,
     }
 
-    def __init__(self, csv_fname, delimiter=',', dateformat='%Y%m%d',
-                 ETmodel='PM', force_reload=False):
+    def __init__(self, csv_fname, delimiter=",", dateformat="%Y%m%d", ETmodel="PM", force_reload=False):
         WeatherDataProvider.__init__(self)
 
         self.fp_csv_fname = os.path.abspath(csv_fname)
         self.dateformat = dateformat
         self.ETmodel = ETmodel
         if not os.path.exists(self.fp_csv_fname):
-            msg = "Cannot find weather file at: %s" % self.fp_csv_fname
+            msg = f"Cannot find weather file at: {self.fp_csv_fname}"
             raise PCSEError(msg)
 
         if force_reload or not self._load_cache_file(self.fp_csv_fname):
-            with open(csv_fname, 'r') as csv_file:
+            with open(csv_fname, "r") as csv_file:
                 csv_file.readline()  # Skip first line
                 self._read_meta(csv_file)
                 self._read_observations(csv_file, delimiter)
@@ -160,43 +154,44 @@ class CSVWeatherDataProvider(WeatherDataProvider):
     def _read_meta(self, csv_file):
         header = {}
         for line in csv_file:
-            if line.startswith('## Daily weather observations'):
+            if line.startswith("## Daily weather observations"):
                 break
-            statements = line.split(';')
+            statements = line.split(";")
             for stmt in statements:
-                key, val = stmt.split('=')
+                key, val = stmt.split("=")
                 header[key.strip()] = literal_eval(val.strip())
 
         self.nodata_value = -99
-        self.description = [u"Weather data for:",
-                            u"Country: %s" % header['Country'],
-                            u"Station: %s" % header['Station'],
-                            u"Description: %s" % header['Description'],
-                            u"Source: %s" % header['Source'],
-                            u"Contact: %s" % header['Contact']]
+        self.description = [
+            "Weather data for:",
+            "Country: {}".format(header["Country"]),
+            "Station: {}".format(header["Station"]),
+            "Description: {}".format(header["Description"]),
+            "Source: {}".format(header["Source"]),
+            "Contact: {}".format(header["Contact"]),
+        ]
 
-        self.longitude = float(header['Longitude'])
-        self.latitude = float(header['Latitude'])
-        self.elevation = float(header['Elevation'])
-        angstA = float(header['AngstromA'])
-        angstB = float(header['AngstromB'])
+        self.longitude = float(header["Longitude"])
+        self.latitude = float(header["Latitude"])
+        self.elevation = float(header["Elevation"])
+        angstA = float(header["AngstromA"])
+        angstB = float(header["AngstromB"])
         self.angstA, self.angstB = check_angstromAB(angstA, angstB)
-        self.has_sunshine = bool(header['HasSunshine'])
+        self.has_sunshine = bool(header["HasSunshine"])
 
         # If the file has sunshine duration, we replace the convertor with the angstrom module
         if self.has_sunshine:
             self.obs_conversions["IRRAD"] = IRRADFromSunshineDuration(self.latitude, self.angstA, self.angstB)
 
     def _read_observations(self, csv_file, delimiter):
-        """Processes the rows with meteo data and converts into the correct units.
-        """
+        """Processes the rows with meteo data and converts into the correct units."""
         obs = csv.DictReader(csv_file, delimiter=delimiter, quotechar='"')
         for i, d in enumerate(obs):
             try:
                 day = None
                 day = csvdate_to_date(d.pop("DAY"), self.dateformat)
-                row = {"DAY":  day}
-                for label in self.obs_conversions.keys():
+                row = {"DAY": day}
+                for label in self.obs_conversions:
                     func = self.obs_conversions[label]
                     value = float(d[label])
                     r = func(value, day)
@@ -207,22 +202,27 @@ class CSVWeatherDataProvider(WeatherDataProvider):
                     row[label] = r
 
                 # Reference ET in mm/day
-                e0, es0, et0 = reference_ET(LAT=self.latitude, ELEV=self.elevation,
-                                            ANGSTA=self.angstA, ANGSTB=self.angstB,
-                                            ETMODEL=self.ETmodel, **row)
+                e0, es0, et0 = reference_ET(
+                    LAT=self.latitude,
+                    ELEV=self.elevation,
+                    ANGSTA=self.angstA,
+                    ANGSTB=self.angstB,
+                    ETMODEL=self.ETmodel,
+                    **row,
+                )
                 # convert to cm/day
-                row["E0"] = e0/10.
-                row["ES0"] = es0/10.
-                row["ET0"] = et0/10.
+                row["E0"] = e0 / 10.0
+                row["ES0"] = es0 / 10.0
+                row["ET0"] = et0 / 10.0
 
                 wdc = WeatherDataContainer(LAT=self.latitude, LON=self.longitude, ELEV=self.elevation, **row)
                 self._store_WeatherDataContainer(wdc, day)
             except (ParseError, KeyError):
-                msg = "Failed reading element '%s' for day '%s' at line %i. Skipping ..." % (label, day, i)
-                self.logger.warn(msg)
-            except ValueError as e:  # strange value in cell
-                msg = "Failed computing a value for day '%s' at row %i" % (day, i)
-                self.logger.warn(msg)
+                msg = f"Failed reading element '{label}' for day '{day}' at line {i}. Skipping ..."
+                self.logger.warning(msg)
+            except ValueError:  # strange value in cell
+                msg = f"Failed computing a value for day '{day}' at row {i}"
+                self.logger.warning(msg)
 
     def _load_cache_file(self, csv_fname):
 
@@ -249,12 +249,11 @@ class CSVWeatherDataProvider(WeatherDataProvider):
         return None
 
     def _get_cache_filename(self, csv_fname):
-        """Constructs the filename used for cache files given csv_fname
-        """
+        """Constructs the filename used for cache files given csv_fname"""
         basename = os.path.basename(csv_fname)
-        filename, ext = os.path.splitext(basename)
+        filename, _ = os.path.splitext(basename)
 
-        tmp = "%s_%s.cache" % (self.__class__.__name__, filename)
+        tmp = f"{self.__class__.__name__}_{filename}.cache"
         cache_filename = os.path.join(settings.METEO_CACHE_DIR, tmp)
         return cache_filename
 
@@ -263,6 +262,6 @@ class CSVWeatherDataProvider(WeatherDataProvider):
         cache_filename = self._get_cache_filename(csv_fname)
         try:
             self._dump(cache_filename)
-        except (IOError, EnvironmentError) as e:
-            msg = "Failed to write cache to file '%s' due to: %s" % (cache_filename, e)
+        except OSError as e:
+            msg = f"Failed to write cache to file '{cache_filename}' due to: {e}"
             self.logger.warning(msg)

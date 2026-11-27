@@ -18,6 +18,7 @@ SimulationObject: extra traits (``_WLV_REALLOC``), plain instance attributes (``
 ``_TMNSAV``), and so on. These are exactly the things the batched version must turn into
 registered tensors (PLAN §2, item 7).
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -34,15 +35,21 @@ from . import CROP_PARAM_DIR
 
 LIB = "pcse_ref"
 SKIP = object()
-_TRAIT_INTERNALS = {"_trait_values", "_trait_notifiers", "_trait_validators",
-                    "_cross_validation_lock", "_trait_dyn_inits", "_static_immutable_initial_values"}
+_TRAIT_INTERNALS = {
+    "_trait_values",
+    "_trait_notifiers",
+    "_trait_validators",
+    "_cross_validation_lock",
+    "_trait_dyn_inits",
+    "_static_immutable_initial_values",
+}
 _WRAP_METHODS = ("initialize", "calc_rates", "integrate", "__call__", "finalize")
 
 
 class Recorder:
     def __init__(self):
         self.day = None
-        self.frames: list[dict] = []   # call stack
+        self.frames: list[dict] = []  # call stack
         self.calls: list[dict] = []
         self.signals: list[dict] = []
         self.kiosk_contains: list[dict] = []
@@ -59,7 +66,6 @@ REC = Recorder()
 _INSTRUMENTED = False
 
 
-# ----------------------------------------------------------------------------- serialization
 def to_plain(v, _lib=None):
     """Convert a value to plain JSON-able Python data. Model objects are skipped."""
     lib = _lib or _libmods()
@@ -71,8 +77,10 @@ def to_plain(v, _lib=None):
         return v.isoformat()
     if isinstance(v, np.ndarray):
         return v.tolist()
-    if isinstance(v, (lib["SimulationObject"], lib["VariableKiosk"], lib["ParameterProvider"],
-                      lib["Afgen"], lib["AncillaryObject"])):
+    if isinstance(
+        v,
+        (lib["SimulationObject"], lib["VariableKiosk"], lib["ParameterProvider"], lib["Afgen"], lib["AncillaryObject"]),
+    ):
         return SKIP
     if isinstance(v, dict):
         out = {str(k): to_plain(x, lib) for k, x in v.items()}
@@ -80,7 +88,7 @@ def to_plain(v, _lib=None):
     if isinstance(v, (list, tuple, deque)):
         out = [to_plain(x, lib) for x in v]
         return [x for x in out if x is not SKIP]
-    if isinstance(v, lib["HasTraits"]):   # e.g. SoilLayer
+    if isinstance(v, lib["HasTraits"]):  # e.g. SoilLayer
         d = {}
         for k, x in v._trait_values.items():
             px = to_plain(x, lib)
@@ -100,7 +108,6 @@ def to_plain(v, _lib=None):
     return f"<{type(v).__name__}>"
 
 
-
 def snap(v, _lib=None):
     """Typed deep snapshot for call records: keeps numpy arrays, dates and containers;
     replaces model objects (SimulationObject, kiosk, ParameterProvider, Afgen) by SKIP and
@@ -110,8 +117,10 @@ def snap(v, _lib=None):
         return v
     if isinstance(v, np.ndarray):
         return v.copy()
-    if isinstance(v, (lib["SimulationObject"], lib["VariableKiosk"], lib["ParameterProvider"],
-                      lib["Afgen"], lib["AncillaryObject"])):
+    if isinstance(
+        v,
+        (lib["SimulationObject"], lib["VariableKiosk"], lib["ParameterProvider"], lib["Afgen"], lib["AncillaryObject"]),
+    ):
         return SKIP
     if isinstance(v, dict):
         out = {k: snap(x, lib) for k, x in v.items()}
@@ -169,6 +178,7 @@ def hidden_snap(obj):
             out[k] = pv
     return out
 
+
 _LIBMODS = None
 
 
@@ -178,9 +188,14 @@ def _libmods():
         base = importlib.import_module(f"{LIB}.base")
         util = importlib.import_module(f"{LIB}.util")
         tr = importlib.import_module(f"{LIB}.traitlets")
-        _LIBMODS = dict(SimulationObject=base.SimulationObject, AncillaryObject=base.AncillaryObject,
-                        VariableKiosk=base.VariableKiosk, ParameterProvider=base.ParameterProvider,
-                        Afgen=util.Afgen, HasTraits=tr.HasTraits)
+        _LIBMODS = dict(
+            SimulationObject=base.SimulationObject,
+            AncillaryObject=base.AncillaryObject,
+            VariableKiosk=base.VariableKiosk,
+            ParameterProvider=base.ParameterProvider,
+            Afgen=util.Afgen,
+            HasTraits=tr.HasTraits,
+        )
     return _LIBMODS
 
 
@@ -212,7 +227,6 @@ def hidden_values(obj):
     return out
 
 
-# ----------------------------------------------------------------------------- tree walking
 def walk(engine):
     """Yield (path, SimulationObject) for the soil and crop trees of an engine."""
     lib = _libmods()
@@ -234,7 +248,6 @@ def refresh_paths(engine):
         REC.id2path[id(obj)] = path
 
 
-# ----------------------------------------------------------------------------- instrumentation
 def _all_subclasses(cls):
     out, todo = set(), [cls]
     while todo:
@@ -283,10 +296,19 @@ def _wrap(fn, meth):
         if not REC.active:
             return fn(self, *args, **kwargs)
         REC.seq += 1
-        frame = {"seq": REC.seq, "parent_seq": REC.frames[-1]["seq"] if REC.frames else None,
-                 "oid": id(self), "cls": type(self).__name__, "module": type(self).__module__,
-                 "meth": meth, "day": REC.day, "args": _plain_args(args), "kwargs": snap(kwargs),
-                 "reads": {}, "contains": {}}
+        frame = {
+            "seq": REC.seq,
+            "parent_seq": REC.frames[-1]["seq"] if REC.frames else None,
+            "oid": id(self),
+            "cls": type(self).__name__,
+            "module": type(self).__module__,
+            "meth": meth,
+            "day": REC.day,
+            "args": _plain_args(args),
+            "kwargs": snap(kwargs),
+            "reads": {},
+            "contains": {},
+        }
         # the SoilProfile created by the layered water balance is shared (mutable) between
         # WaterBalanceLayered.soil_profile, EvapotranspirationCO2Layered.soil_profile and
         # SNOMIN.soiln_profile
@@ -387,8 +409,14 @@ def instrument():
 
     def send(self, signal, *args, **kwargs):
         if REC.active:
-            REC.signals.append({"day": REC.day, "sender": type(self).__name__, "signal": signal,
-                                "kwargs": to_plain({k: v for k, v in kwargs.items()})})
+            REC.signals.append(
+                {
+                    "day": REC.day,
+                    "sender": type(self).__name__,
+                    "signal": signal,
+                    "kwargs": to_plain({k: v for k, v in kwargs.items()}),
+                }
+            )
         return orig_send(self, signal, *args, **kwargs)
 
     disp.DispatcherObject._send_signal = send
@@ -407,7 +435,6 @@ def instrument():
     _INSTRUMENTED = True
 
 
-# ----------------------------------------------------------------------------- running
 def _snapshot_row(engine):
     row = {"day": engine.day.isoformat()}
     for path, obj in walk(engine):
@@ -421,8 +448,14 @@ def _snapshot_row(engine):
     names = [k for k in drv.__slots__ if hasattr(drv, k)] + sorted(getattr(drv, "__dict__", {}))
     for k in names:  # slots plus derived variables added via add_variable (TEMP/DTEMP)
         row[f"drv|{k}"] = to_plain(getattr(drv, k))
-    for f in ("flag_terminate", "flag_crop_finish", "flag_crop_start", "flag_crop_delete",
-              "flag_output", "flag_summary_output"):
+    for f in (
+        "flag_terminate",
+        "flag_crop_finish",
+        "flag_crop_start",
+        "flag_crop_delete",
+        "flag_output",
+        "flag_summary_output",
+    ):
         row[f"engine|{f}"] = getattr(engine, f)
     return row
 
@@ -456,13 +489,17 @@ def run_scenario(sc):
         "output_vars": to_plain(engine.get_output()),
         "signals": REC.signals,
         "kiosk_contains": _dedupe_contains(REC.kiosk_contains),
-        "versions": {"pcse_ref": pcse_ref.__version__, "numpy": np.__version__,
-                     "crop_params": (CROP_PARAM_DIR / "SOURCE.txt").read_text().splitlines()[1]},
+        "versions": {
+            "pcse_ref": pcse_ref.__version__,
+            "numpy": np.__version__,
+            "crop_params": (CROP_PARAM_DIR / "SOURCE.txt").read_text().splitlines()[1],
+        },
         "n_days": len(rows),
     }
     calls = list(REC.calls)
     del engine
     import gc
+
     gc.collect()
     return rows, calls, meta
 
@@ -481,11 +518,11 @@ def _dedupe_contains(entries):
     return out
 
 
-# ----------------------------------------------------------------------------- storage
 def _encode_trace(rows):
     """Rows -> DataFrame. Non-scalar columns (lists/dicts) are JSON-encoded strings and their
     names listed in df.attrs['json_cols'] (also stored in meta)."""
     import pandas as pd
+
     df = pd.DataFrame(rows)
     json_cols = []
     for c in df.columns:
@@ -498,6 +535,7 @@ def _encode_trace(rows):
 def save_golden(sc, rows, calls, meta, golden_dir):
     import gzip
     import pickle
+
     d = golden_dir / sc.name
     d.mkdir(parents=True, exist_ok=True)
     df, json_cols = _encode_trace(rows)
@@ -513,7 +551,9 @@ def load_golden(name, golden_dir, calls=False):
     """Return (trace DataFrame with JSON columns decoded, meta, calls|None)."""
     import gzip
     import pickle
+
     import pandas as pd
+
     d = golden_dir / name
     meta = json.loads((d / "meta.json").read_text())
     df = pd.read_parquet(d / "trace.parquet")

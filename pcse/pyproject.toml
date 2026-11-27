@@ -20,9 +20,10 @@ maintainers = [
   { name="Allard de Wit", email="allard.dewit@wur.nl" },
   { name="Herman Berghuijs", email="herman.berghuijs@wur.nl" },
 ]
-description = 'PCSE is a framework for developing and runnning crop simulation models, it includes an implementation of the WOFOST and LINTUL crop simulation models and the LINGRA grassland simulation model.'
+description = 'PCSE is a framework for developing and runnning crop simulation models, it includes an implementation of the WOFOST and LINTUL crop simulation models and the LINGRA grassland simulation model.
+Modified by Will Solow and Jared Wilber (NVIDIA) to support GPU acceleration and autodifferentiation.'
 readme = "README.rst"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
     'pydispatcher>=2.0.7',
    'PyYAML>=5.1',

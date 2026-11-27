@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2014 Alterra, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), April 2014
 import copy
-import os, sys
 import inspect
+import os
 import textwrap
+
 
 class PCSEFileReader(dict):
     """Reader for parameter files in the PCSE format.
@@ -84,11 +84,11 @@ class PCSEFileReader(dict):
         cwd = os.getcwd()
         self.fname_fp = os.path.normpath(os.path.join(cwd, fname))
         if not os.path.exists(self.fname_fp):
-            msg = "Could not find parameter file '%s'" % self.fname_fp
+            msg = f"Could not find parameter file '{self.fname_fp}'"
             raise RuntimeError(msg)
 
         # compile and execute the contents of the file
-        bytecode = compile(open(self.fname_fp).read(), self.fname_fp, 'exec')
+        bytecode = compile(open(self.fname_fp).read(), self.fname_fp, "exec")
         exec(bytecode, {}, self)
 
         # Remove any members in self that are python modules
@@ -109,12 +109,12 @@ class PCSEFileReader(dict):
 
     def __str__(self):
         printstr = "PCSE parameter file contents loaded from:\n"
-        printstr += "%s\n\n" % self.fname_fp
+        printstr += f"{self.fname_fp}\n\n"
         if self.header is not None:
             printstr += self.header
         for k in self:
-             r = "%s: %s (%s)" % (k, self[k], type(self[k]))
-             printstr += (textwrap.fill(r, subsequent_indent="  ") + "\n")
+            r = f"{k}: {self[k]} ({type(self[k])})"
+            printstr += textwrap.fill(r, subsequent_indent="  ") + "\n"
         return printstr
 
     def copy(self):

@@ -1,19 +1,18 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2022 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), August 2022
 import logging
-import os, sys
+import os
 import pickle
 import posixpath
 import time
 
-import yaml
 import requests
+import yaml
 
-from pcse.models import Wofost81_PP
-from pcse.base import MultiCropDataProvider
 from pcse import exceptions as exc
 from pcse import settings
+from pcse.base import MultiCropDataProvider
+from pcse.models import Wofost81_PP
 from pcse.util import version_tuple
 
 
@@ -86,7 +85,8 @@ class YAMLCropDataProvider(MultiCropDataProvider):
     cache file will be recreated after 7 days, but in order to force an update
     use `force_reload=True` to force loading the parameters from the URL.
     """
-    model_version_branches = yaml.safe_load(f"""
+
+    model_version_branches = yaml.safe_load("""
     WOFOST:
         "7.2": https://raw.githubusercontent.com/ajwdewit/WOFOST_crop_parameters/wofost72
         "7.3": https://raw.githubusercontent.com/ajwdewit/WOFOST_crop_parameters/wofost73
@@ -106,7 +106,6 @@ class YAMLCropDataProvider(MultiCropDataProvider):
         MultiCropDataProvider.__init__(self)
 
         if force_reload is True or self._load_cache(fpath, model) is False:  # either force a reload or load cache fails
-
             if fpath is not None:
                 self.repository = os.path.abspath(fpath)
                 self.read_local_repository(fpath)
@@ -118,14 +117,20 @@ class YAMLCropDataProvider(MultiCropDataProvider):
             else:
                 try:
                     self.repository = self.model_version_branches[model.__cropmodel__][model.__cropmodelversion__]
-                    self.logger.info("Using crop parameter repository defined for %s",  self.repository)
+                    self.logger.info("Using crop parameter repository defined for %s", self.repository)
                     self.read_remote_repository(self.repository)
                 except Exception as e:
                     msg = f"Error reading crop parameter repository for {model.__cropmodel__} version {model.__cropmodelversion__}: {e}"
                     raise exc.PCSEError(msg)
 
             with open(self._get_cache_fname(fpath), "wb") as fp:
-                dmp = (model.__cropmodel__, model.__cropmodelversion__, self.repository, self.compatible_version, self._store)
+                dmp = (
+                    model.__cropmodel__,
+                    model.__cropmodelversion__,
+                    self.repository,
+                    self.compatible_version,
+                    self._store,
+                )
                 pickle.dump(dmp, fp, pickle.HIGHEST_PROTOCOL)
 
     def read_local_repository(self, fpath):
@@ -160,9 +165,8 @@ class YAMLCropDataProvider(MultiCropDataProvider):
             self._add_crop(crop_name, parameters)
 
     def _get_cache_fname(self, fpath):
-        """Returns the name of the cache file for the CropDataProvider.
-        """
-        cache_fname = "%s.pkl" % self.__class__.__name__
+        """Returns the name of the cache file for the CropDataProvider."""
+        cache_fname = f"{self.__class__.__name__}.pkl"
         if fpath is None:
             cache_fname_fp = os.path.join(settings.METEO_CACHE_DIR, cache_fname)
         else:
@@ -170,8 +174,7 @@ class YAMLCropDataProvider(MultiCropDataProvider):
         return cache_fname_fp
 
     def _load_cache(self, fpath, model):
-        """Loads the cache file if possible and returns True, else False.
-        """
+        """Loads the cache file if possible and returns True, else False."""
         try:
             cache_fname_fp = self._get_cache_fname(fpath)
             if not os.path.exists(cache_fname_fp):
@@ -187,22 +190,25 @@ class YAMLCropDataProvider(MultiCropDataProvider):
             # This only works for files not for github repos
             if fpath is not None:
                 yaml_file_names = self._get_yaml_files(fpath)
-                yaml_file_dates = [os.stat(fn).st_mtime for crop,fn in yaml_file_names.items()]
+                yaml_file_dates = [os.stat(fn).st_mtime for crop, fn in yaml_file_names.items()]
                 # Ensure cache file is more recent then any of the YAML files
-                if any([d > cache_date for d in yaml_file_dates]):
+                if any(d > cache_date for d in yaml_file_dates):
                     return False
 
             # Now start loading the cache file
             with open(cache_fname_fp, "rb") as fp:
                 cropmodel, cropmodelversion, self.repository, version, store = pickle.load(fp)
 
-            if cropmodel == model.__cropmodel__ and cropmodelversion == model.__cropmodelversion__ and \
-                version_tuple(version) == version_tuple(self.compatible_version):
+            if (
+                cropmodel == model.__cropmodel__
+                and cropmodelversion == model.__cropmodelversion__
+                and version_tuple(version) == version_tuple(self.compatible_version)
+            ):
                 self._store = store
                 self.clear()
                 return True
 
-        except Exception as e:
+        except Exception:
             pass
 
         return False
@@ -215,23 +221,21 @@ class YAMLCropDataProvider(MultiCropDataProvider):
         :param parameters: The parameter set loaded by YAML
         """
         try:
-            v = parameters['Version']
+            v = parameters["Version"]
             if version_tuple(v) != version_tuple(self.compatible_version):
                 msg = "Version supported by %s is %s, while parameter set version is %s!"
-                raise exc.PCSEError(msg % (self.__class__.__name__, self.compatible_version, parameters['Version']))
-        except Exception as e:
+                raise exc.PCSEError(msg % (self.__class__.__name__, self.compatible_version, parameters["Version"]))
+        except Exception:
             msg = f"Version check failed on crop parameter file: {crop_fname}"
             raise exc.PCSEError(msg)
 
     def _add_crop(self, crop_name, parameters):
-        """Store the parameter sets for the different varieties for the given crop.
-        """
+        """Store the parameter sets for the different varieties for the given crop."""
         variety_sets = parameters["CropParameters"]["Varieties"]
         self._store[crop_name] = variety_sets
 
     def _get_yaml_files(self, fpath):
-        """Returns all the files ending on *.yaml in the given path.
-        """
+        """Returns all the files ending on *.yaml in the given path."""
         fname = os.path.join(fpath, "crops.yaml")
         if not os.path.exists(fname):
             msg = f"Cannot find 'crops.yaml' at {fname}"
@@ -278,8 +282,7 @@ class YAMLCropDataProvider(MultiCropDataProvider):
         return {k: v.keys() for k, v in self._store.items()}
 
     def print_crops_varieties(self):
-        """Gives a printed list of crops and varieties on screen.
-        """
+        """Gives a printed list of crops and varieties on screen."""
         msg = ""
         for crop, varieties in self.get_crops_varieties().items():
             msg += f"crop '{crop}', available varieties:\n"
@@ -289,18 +292,18 @@ class YAMLCropDataProvider(MultiCropDataProvider):
 
     def __str__(self):
         if not self:
-            msg = f"Crop parameters loaded from: {self.repository}\n" \
-                  f"Crop and variety not set: no active crop parameter set!\n"
+            msg = (
+                f"Crop parameters loaded from: {self.repository}\n"
+                f"Crop and variety not set: no active crop parameter set!\n"
+            )
             return msg
         else:
             msg = f"Crop parameters loaded from: {self.repository}\n"
-            msg += "%s - current active crop '%s' with variety '%s'\n" % \
-                   (self.__class__.__name__, self.current_crop_name, self.current_variety_name)
-            msg += "Available crop parameters:\n %s" % str(dict.__str__(self))
+            msg += f"{self.__class__.__name__} - current active crop '{self.current_crop_name}' with variety '{self.current_variety_name}'\n"
+            msg += f"Available crop parameters:\n {dict.__str__(self)!s}"
             return msg
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)

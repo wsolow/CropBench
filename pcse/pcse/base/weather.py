@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 """Base classes for creating PCSE simulation units.
@@ -6,15 +5,16 @@
 In general these classes are not to be used directly, but are to be subclassed
 when creating PCSE simulation units.
 """
+
+import datetime as dt
 import logging
 import pickle
-import datetime as dt
 
 from pcse import exceptions as exc
 from pcse.settings import settings
 
 
-class SlotPickleMixin(object):
+class SlotPickleMixin:
     """This mixin makes it possible to pickle/unpickle objects with __slots__ defined.
 
     In many programs, one or a few classes have a very large number of instances.
@@ -29,11 +29,7 @@ class SlotPickleMixin(object):
     """
 
     def __getstate__(self):
-        return dict(
-            (slot, getattr(self, slot))
-            for slot in self.__slots__
-            if hasattr(self, slot)
-        )
+        return {slot: getattr(self, slot) for slot in self.__slots__ if hasattr(self, slot)}
 
     def __setstate__(self, state):
         for slot, value in state.items():
@@ -70,6 +66,7 @@ class WeatherDataContainer(SlotPickleMixin):
                    derived from (TMAX+TMIN)/2.
     :keyword SNOWDEPTH: Depth of snow cover (cm)
     """
+
     sitevar = ["LAT", "LON", "ELEV"]
     required = ["IRRAD", "TMIN", "TMAX", "VAP", "RAIN", "E0", "ES0", "ET0", "WIND"]
     optional = ["SNOWDEPTH", "TEMP", "TMINRA"]
@@ -77,34 +74,51 @@ class WeatherDataContainer(SlotPickleMixin):
     # by add '__dict__' to __slots__.
     __slots__ = sitevar + required + optional + ["DAY"]
 
-    units = {"IRRAD": "J/m2/day", "TMIN": "Celsius", "TMAX": "Celsius", "VAP": "hPa",
-             "RAIN": "cm/day", "E0": "cm/day", "ES0": "cm/day", "ET0": "cm/day",
-             "LAT": "Degrees", "LON": "Degrees", "ELEV": "m", "SNOWDEPTH": "cm",
-             "TEMP": "Celsius", "TMINRA": "Celsius", "WIND": "m/sec"}
+    units = {
+        "IRRAD": "J/m2/day",
+        "TMIN": "Celsius",
+        "TMAX": "Celsius",
+        "VAP": "hPa",
+        "RAIN": "cm/day",
+        "E0": "cm/day",
+        "ES0": "cm/day",
+        "ET0": "cm/day",
+        "LAT": "Degrees",
+        "LON": "Degrees",
+        "ELEV": "m",
+        "SNOWDEPTH": "cm",
+        "TEMP": "Celsius",
+        "TMINRA": "Celsius",
+        "WIND": "m/sec",
+    }
 
     # ranges for meteorological variables
-    ranges = {"LAT": (-90., 90.),
-              "LON": (-180., 180.),
-              "ELEV": (-300, 6000),
-              "IRRAD": (0., 40e6),
-              "TMIN": (-50., 60.),
-              "TMAX": (-50., 60.),
-              "VAP": (0.06, 199.3),  # hPa, computed as sat. vapour pressure at -50, 60 Celsius
-              "RAIN": (0, 25),
-              "E0": (0., 2.5),
-              "ES0": (0., 2.5),
-              "ET0": (0., 2.5),
-              "WIND": (0., 100.),
-              "SNOWDEPTH": (0., 250.),
-              "TEMP": (-50., 60.),
-              "TMINRA": (-50., 60.)}
+    ranges = {
+        "LAT": (-90.0, 90.0),
+        "LON": (-180.0, 180.0),
+        "ELEV": (-300, 6000),
+        "IRRAD": (0.0, 40e6),
+        "TMIN": (-50.0, 60.0),
+        "TMAX": (-50.0, 60.0),
+        "VAP": (0.06, 199.3),  # hPa, computed as sat. vapour pressure at -50, 60 Celsius
+        "RAIN": (0, 25),
+        "E0": (0.0, 2.5),
+        "ES0": (0.0, 2.5),
+        "ET0": (0.0, 2.5),
+        "WIND": (0.0, 100.0),
+        "SNOWDEPTH": (0.0, 250.0),
+        "TEMP": (-50.0, 60.0),
+        "TMINRA": (-50.0, 60.0),
+    }
 
     def __init__(self, *args, **kwargs):
 
         # only keyword parameters should be used for weather data container
         if len(args) > 0:
-            msg = ("WeatherDataContainer should be initialized by providing weather " +
-                   "variables through keywords only. Got '%s' instead.")
+            msg = (
+                "WeatherDataContainer should be initialized by providing weather "
+                + "variables through keywords only. Got '%s' instead."
+            )
             raise exc.PCSEError(msg % args)
 
         # First assign site variables
@@ -126,7 +140,7 @@ class WeatherDataContainer(SlotPickleMixin):
             value = kwargs.pop(varname, None)
             try:
                 setattr(self, varname, float(value))
-            except (KeyError, ValueError, TypeError) as e:
+            except (KeyError, ValueError, TypeError):
                 msg = "%s: Weather attribute '%s' missing or invalid numerical value: %s"
                 logging.warning(msg, self.DAY, varname, value)
 
@@ -138,7 +152,7 @@ class WeatherDataContainer(SlotPickleMixin):
             else:
                 try:
                     setattr(self, varname, float(value))
-                except (KeyError, ValueError, TypeError) as e:
+                except (KeyError, ValueError, TypeError):
                     msg = "%s: Weather attribute '%s' missing or invalid numerical value: %s"
                     logging.warning(msg, self.DAY, varname, value)
 
@@ -151,17 +165,17 @@ class WeatherDataContainer(SlotPickleMixin):
         # Override to allow range checking on known meteo variables.
 
         # Skip range checking if disabled by user
-        if settings.METEO_RANGE_CHECKS:
-            if key in self.ranges:
-                vmin, vmax = self.ranges[key]
-                if not vmin <= value <= vmax:
-                    msg = "Value (%s) for meteo variable '%s' on %s outside allowed range (%s, %s)." % (
-                    value, key, self.DAY, vmin, vmax)
-                    raise exc.PCSEError(msg)
+        if settings.METEO_RANGE_CHECKS and key in self.ranges:
+            vmin, vmax = self.ranges[key]
+            if not vmin <= value <= vmax:
+                msg = (
+                    f"Value ({value}) for meteo variable '{key}' on {self.DAY} outside allowed range ({vmin}, {vmax})."
+                )
+                raise exc.PCSEError(msg)
         SlotPickleMixin.__setattr__(self, key, value)
 
     def __str__(self):
-        msg = "Weather data for %s (DAY)\n" % self.DAY
+        msg = f"Weather data for {self.DAY} (DAY)\n"
         for v in self.required:
             value = getattr(self, v, None)
             if value is None:
@@ -176,9 +190,9 @@ class WeatherDataContainer(SlotPickleMixin):
             else:
                 unit = self.units[v]
                 msg += "%5s: %12.2f %9s\n" % (v, value, unit)
-        msg += ("Latitude  (LAT): %8.2f degr.\n" % self.LAT)
-        msg += ("Longitude (LON): %8.2f degr.\n" % self.LON)
-        msg += ("Elevation (ELEV): %6.1f m.\n" % self.ELEV)
+        msg += f"Latitude  (LAT): {self.LAT:8.2f} degr.\n"
+        msg += f"Longitude (LON): {self.LON:8.2f} degr.\n"
+        msg += f"Elevation (ELEV): {self.ELEV:6.1f} m.\n"
         return msg
 
     def add_variable(self, varname, value, unit):
@@ -194,7 +208,7 @@ class WeatherDataContainer(SlotPickleMixin):
         setattr(self, varname, value)
 
 
-class WeatherDataProvider(object):
+class WeatherDataProvider:
     """Base class for all weather data providers.
 
     Support for weather ensembles in a WeatherDataProvider has to be indicated
@@ -210,6 +224,7 @@ class WeatherDataProvider(object):
 
                 # remaining initialization stuff goes here.
     """
+
     supports_ensembles = False
 
     # Descriptive items for a WeatherDataProvider
@@ -229,8 +244,7 @@ class WeatherDataProvider(object):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
     def _dump(self, cache_fname):
@@ -271,7 +285,7 @@ class WeatherDataProvider(object):
             # We have to include the member_id in each dict with weather data
             pass
         else:
-            days = sorted([r[0] for r in self.store.keys()])
+            days = sorted([r[0] for r in self.store])
             for day in days:
                 wdc = self(day)
                 r = {key: getattr(wdc, key) for key in wdc.__slots__ if hasattr(wdc, key)}
@@ -304,7 +318,7 @@ class WeatherDataProvider(object):
     def missing_days(self):
         numdays = (self.last_date - self.first_date).days
         all_days = {self.first_date + dt.timedelta(days=i) for i in range(numdays)}
-        avail_days = {t[0] for t in self.store.keys()}
+        avail_days = {t[0] for t in self.store}
         return sorted(all_days - avail_days)
 
     def check_keydate(self, key):
@@ -321,6 +335,7 @@ class WeatherDataProvider(object):
         """
 
         import datetime as dt
+
         if isinstance(key, dt.datetime):
             return key.date()
         elif isinstance(key, dt.date):
@@ -340,8 +355,7 @@ class WeatherDataProvider(object):
             raise KeyError(msg % key)
 
     def _store_WeatherDataContainer(self, wdc, keydate, member_id=0):
-        """Stores the WDC under given keydate and member_id.
-        """
+        """Stores the WDC under given keydate and member_id."""
 
         if member_id != 0 and self.supports_ensembles is False:
             msg = "Storing ensemble weather is not supported."
@@ -349,7 +363,7 @@ class WeatherDataProvider(object):
 
         kd = self.check_keydate(keydate)
         if not (isinstance(member_id, int) and member_id >= 0):
-            msg = "Member id should be a positive integer, found %s" % member_id
+            msg = f"Member id should be a positive integer, found {member_id}"
             raise exc.WeatherDataProviderError(msg)
 
         self.store[(kd, member_id)] = wdc
@@ -357,21 +371,20 @@ class WeatherDataProvider(object):
     def __call__(self, day, member_id=0):
 
         if self.supports_ensembles is False and member_id != 0:
-            msg = "Retrieving ensemble weather is not supported by %s" % self.__class__.__name__
+            msg = f"Retrieving ensemble weather is not supported by {self.__class__.__name__}"
             raise exc.WeatherDataProviderError(msg)
 
         keydate = self.check_keydate(day)
         if self.supports_ensembles is False:
-            msg = "Retrieving weather data for day %s" % keydate
+            msg = f"Retrieving weather data for day {keydate}"
             self.logger.debug(msg)
             try:
                 return self.store[(keydate, 0)]
-            except KeyError as e:
-                msg = "No weather data for %s." % keydate
+            except KeyError:
+                msg = f"No weather data for {keydate}."
                 raise exc.WeatherDataProviderError(msg)
         else:
-            msg = "Retrieving ensemble weather data for day %s member %i" % \
-                  (keydate, member_id)
+            msg = "Retrieving ensemble weather data for day %s member %i" % (keydate, member_id)
             self.logger.debug(msg)
             try:
                 return self.store[(keydate, member_id)]
@@ -381,30 +394,30 @@ class WeatherDataProvider(object):
 
     def __str__(self):
 
-        msg = "Weather data provided by: %s\n" % self.__class__.__name__
+        msg = f"Weather data provided by: {self.__class__.__name__}\n"
         msg += "--------Description---------\n"
         if isinstance(self.description, str):
-            msg += ("%s\n" % self.description)
+            msg += f"{self.description}\n"
         else:
             for l in self.description:
-                msg += ("%s\n" % str(l))
+                msg += f"{l!s}\n"
         msg += "----Site characteristics----\n"
-        msg += "Elevation: %6.1f\n" % self.elevation
-        msg += "Latitude:  %6.3f\n" % self.latitude
-        msg += "Longitude: %6.3f\n" % self.longitude
-        msg += "Data available for %s - %s\n" % (self.first_date, self.last_date)
+        msg += f"Elevation: {self.elevation:6.1f}\n"
+        msg += f"Latitude:  {self.latitude:6.3f}\n"
+        msg += f"Longitude: {self.longitude:6.3f}\n"
+        msg += f"Data available for {self.first_date} - {self.last_date}\n"
         msg += "Number of missing days: %i\n" % self.missing
         return msg
-
 
 
 def _is_num(v):
     """Real number (Python or NumPy scalar, not bool / NaN-free check left to the table)."""
     import numbers
+
     return isinstance(v, numbers.Real) and not isinstance(v, bool)
 
 
-class BatchDrivingVariables(object):
+class BatchDrivingVariables:
     """Daily driving variables for a batch: every numeric field is a tensor of shape (N,).
 
     One persistent object per engine; ``DAY`` is the per-environment ``BatchDate``.
@@ -422,7 +435,7 @@ class BatchDrivingVariables(object):
         return {k: v for k, v in vars(self).items() if k != "DAY"}
 
 
-class BatchWeatherDataProvider(object):
+class BatchWeatherDataProvider:
     """Batched weather from one location, with a different date (year) per environment.
 
     At construction every available day of the (cached) scalar ``provider`` is loaded once into
@@ -436,19 +449,25 @@ class BatchWeatherDataProvider(object):
     Works with every scalar provider that fills ``provider.store`` (CABO, CSV, Excel, NASA POWER,
     AgERA5, Open-Meteo); their on-disk caches are unchanged.
     """
+
     fields = WeatherDataContainer.sitevar + WeatherDataContainer.required + WeatherDataContainer.optional
     ASTRO = ("DAYL", "DAYLP", "SINLD", "COSLD", "DIFPP", "ATMTR", "DSINBE", "ANGOT")
 
     def __init__(self, provider, ctx):
+        from types import SimpleNamespace
+
         import numpy as np
         import torch
-        from types import SimpleNamespace
+
         from pcse.batch.astro import astro
+
         if isinstance(provider, (list, tuple)):
             uniq = {id(p) for p in provider}
             if len(uniq) != 1:
-                raise NotImplementedError("Per-environment weather providers (different locations) are not "
-                                          "supported yet; use one provider (one location, different years).")
+                raise NotImplementedError(
+                    "Per-environment weather providers (different locations) are not "
+                    "supported yet; use one provider (one location, different years)."
+                )
             provider = provider[0]
         self.provider = provider
         self.ctx = ctx
@@ -476,21 +495,23 @@ class BatchWeatherDataProvider(object):
         col = {k: t[i] for i, k in enumerate(names)}
         # derived drivers (same formulas and operation order as the former per-day code)
         if "TEMP" not in col:
-            col["TEMP"] = (col["TMIN"] + col["TMAX"]) / 2.
-        col["DTEMP"] = (col["TEMP"] + col["TMAX"]) / 2.
-        doy = torch.tensor([(self.first + dt.timedelta(days=i)).timetuple().tm_yday for i in range(D)],
-                           dtype=torch.int64, device=ctx.device)
+            col["TEMP"] = (col["TMIN"] + col["TMAX"]) / 2.0
+        col["DTEMP"] = (col["TEMP"] + col["TMAX"]) / 2.0
+        doy = torch.tensor(
+            [(self.first + dt.timedelta(days=i)).timetuple().tm_yday for i in range(D)],
+            dtype=torch.int64,
+            device=ctx.device,
+        )
         a = astro(SimpleNamespace(doy=doy), col["LAT"], col["IRRAD"])
         for k in self.ASTRO:
             col[k] = getattr(a, k)
         self.names = sorted(col)
         self._col = {k: i for i, k in enumerate(self.names)}
-        self.table = torch.stack([col[k] for k in self.names]).contiguous()     # (V, D)
+        self.table = torch.stack([col[k] for k in self.names]).contiguous()  # (V, D)
         self._valid_host = valid
         self._valid_cum = np.concatenate([[0], np.cumsum(valid)])
         self._drv = BatchDrivingVariables()
 
-    # ------------------------------------------------------------------ queries
     def available(self, start, end):
         """True if every day of [start, end] has weather (O(1), host only)."""
         a, b = start.toordinal() - self.base, end.toordinal() - self.base
@@ -500,6 +521,7 @@ class BatchWeatherDataProvider(object):
         """Whole-year shifts dy such that the season [start, end] moved by dy years has complete
         weather (dy = 0 included if available). Used to pick new seasons on reset."""
         from pcse.agromanager import _shift_date
+
         out = []
         for y in range(self.first.year - end.year, self.last.year - start.year + 1):
             if self.available(_shift_date(start, y), _shift_date(end, y)):
@@ -509,13 +531,13 @@ class BatchWeatherDataProvider(object):
     def sample_year_shifts(self, start, end, n, generator=None):
         """n random valid whole-year shifts of the season [start, end] (repeats allowed)."""
         import torch
+
         cands = self.valid_year_shifts(start, end)
         if not cands:
             raise exc.PCSEError("No year with a complete season of weather data")
         idx = torch.randint(len(cands), (n,), generator=generator).tolist()
         return [cands[i] for i in idx]
 
-    # ------------------------------------------------------------------ daily call
     def __call__(self, day):
         """Drivers of every environment's date: one gather; ``drv`` is a persistent object whose
         fields are the rows of the gathered (V, N) block."""
@@ -528,4 +550,4 @@ class BatchWeatherDataProvider(object):
         return drv
 
     def __str__(self):
-        return "BatchWeatherDataProvider(%s, %s..%s)" % (type(self.provider).__name__, self.first, self.last)
+        return f"BatchWeatherDataProvider({type(self.provider).__name__}, {self.first}..{self.last})"

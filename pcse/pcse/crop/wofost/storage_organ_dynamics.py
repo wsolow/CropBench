@@ -1,49 +1,47 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs, January 2024
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
 from pcse.batch.traits import Float as BFloat
+from pcse.decorators import prepare_rates, prepare_states
 
 
 class WOFOST_Storage_Organ_Dynamics(SimulationObject):
     """Implementation of storage organ dynamics (batched)."""
 
     class Parameters(ParamTemplate):
-        SPA  = BFloat(-99.)
-        TDWI = BFloat(-99.)
+        SPA = BFloat(-99.0)
+        TDWI = BFloat(-99.0)
 
     class StateVariables(StatesTemplate):
-        WSO  = BFloat(-99.) # Weight living storage organs
-        DWSO = BFloat(-99.) # Weight dead storage organs
-        TWSO = BFloat(-99.) # Total weight storage organs
-        PAI  = BFloat(-99.) # Pod Area Index
+        WSO = BFloat(-99.0)  # Weight living storage organs
+        DWSO = BFloat(-99.0)  # Weight dead storage organs
+        TWSO = BFloat(-99.0)  # Total weight storage organs
+        PAI = BFloat(-99.0)  # Pod Area Index
 
     class RateVariables(RatesTemplate):
-        GRSO = BFloat(-99.)
-        DRSO = BFloat(-99.)
-        GWSO = BFloat(-99.)
+        GRSO = BFloat(-99.0)
+        DRSO = BFloat(-99.0)
+        GWSO = BFloat(-99.0)
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
-        self.rates  = self.RateVariables(kiosk, publish = ["GRSO"])
+        self.rates = self.RateVariables(kiosk, publish=["GRSO"])
         self.kiosk = kiosk
-        self.states = self.StateVariables(kiosk, publish=["TWSO","WSO","PAI"],
-                                          **self._init_states(day))
+        self.states = self.StateVariables(kiosk, publish=["TWSO", "WSO", "PAI"], **self._init_states(day))
 
     def _init_states(self, day):
         params = self.params
         FO = self.kiosk["FO"]
         FR = self.kiosk["FR"]
-        WSO  = (params.TDWI * (1-FR)) * FO
-        DWSO = 0.
+        WSO = (params.TDWI * (1 - FR)) * FO
+        DWSO = 0.0
         TWSO = WSO + DWSO
         PAI = WSO * params.SPA
-        return dict(WSO=WSO, DWSO=DWSO, TWSO=TWSO, PAI=PAI)
+        return {"WSO": WSO, "DWSO": DWSO, "TWSO": TWSO, "PAI": PAI}
 
     @prepare_rates
     def calc_rates(self, day, drv):
-        rates  = self.rates
+        rates = self.rates
         k = self.kiosk
 
         FO = self.kiosk["FO"]

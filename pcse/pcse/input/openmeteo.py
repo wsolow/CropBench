@@ -1,24 +1,19 @@
-# -*- coding: utf-8 -*-
 # Artificial Intelligence Group, WUR
 # Hilmy Baja (hilmy.baja@wur.nl), February 2025
 # A lot of code borrowed from nasapower.py by Allard de Wit
 
-import os
-import math
 import datetime
-import time
+import math
+import os
 
-from typing import Union
-
+import numpy as np
+import pandas as pd
 import requests
 
-import pandas as pd
-import numpy as np
-
-from pcse.base import WeatherDataProvider, WeatherDataContainer
-from pcse.util import reference_ET, wind10to2, check_angstromAB
+from pcse.base import WeatherDataContainer, WeatherDataProvider
 from pcse.exceptions import PCSEError
 from pcse.settings import settings
+from pcse.util import check_angstromAB, reference_ET, wind10to2
 
 
 class OpenMeteoWeatherDataProvider(WeatherDataProvider):
@@ -74,7 +69,7 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
     }
 
     dict_historical_models = {
-        "best_match": datetime.date(1951, 1, 1), # global, 0.25deg
+        "best_match": datetime.date(1951, 1, 1),  # global, 0.25deg
         "era5": datetime.date(1941, 1, 1),  # global, 0.25deg
         "era5_land": datetime.date(1951, 1, 1),  # global, 0.1deg
         "ecmwf_ifs": datetime.date(2017, 1, 1),  # global, 9km
@@ -95,7 +90,7 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         longitude: float,
         timezone: str = "UTC",
         openmeteo_model: str = "best_match",
-        start_date: Union[str, datetime.date] = None,
+        start_date: str | datetime.date = None,
         ETmodel: str = "PM",
         forecast: bool = False,
         force_update: bool = False,
@@ -141,7 +136,7 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         cache_file_date = datetime.date.fromtimestamp(r.st_mtime)
         age = (datetime.date.today() - cache_file_date).days
         if age < 90:
-            msg = "Start loading weather data from cache file: %s" % cache_file
+            msg = f"Start loading weather data from cache file: {cache_file}"
             self.logger.debug(msg)
 
             status = self._load_cache_file()
@@ -156,9 +151,8 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
                 msg = "Cache file older then 90 days, reloading data from OpenMeteo."
                 self.logger.debug(msg)
                 self._fetch_data(self.start_date)
-            except Exception as e:
-                msg = ("Reloading data from OpenMeteo failed, reverting to (outdated) " +
-                       "cache file")
+            except Exception:
+                msg = "Reloading data from OpenMeteo failed, reverting to (outdated) " + "cache file"
                 self.logger.debug(msg)
                 status = self._load_cache_file()
                 if status is not True:
@@ -185,13 +179,13 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
 
         response_json = self._get_response(url, params)
 
-        self.elevation = response_json.get('elevation', 0)
+        self.elevation = response_json.get("elevation", 0)
 
         # raw_data = self._extract_weather_data(weather_api_object, params)
 
         df = self._prepare_weather_dataframe(response_json)
 
-        self._make_WeatherDataContainers(df.to_dict(orient='records'))
+        self._make_WeatherDataContainers(df.to_dict(orient="records"))
 
         cache_filename = self._get_cache_filename(self.latitude, self.longitude)
         self._dump(cache_filename)
@@ -210,8 +204,10 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
 
     def _check_response_status(self, response):
         if response.status_code != self.HTTP_OK:
-            msg = ("Failed retrieving OpenMeteo data, server returned HTTP " +
-                   "code: %i on following URL %s") % (response.status_code, response.url)
+            msg = ("Failed retrieving OpenMeteo data, server returned HTTP " + "code: %i on following URL %s") % (
+                response.status_code,
+                response.url,
+            )
             raise PCSEError(msg)
 
     def _find_cache_file(self, latitude, longitude):
@@ -238,29 +234,25 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         "knmi_seamless" model will be: OpenMeteoWeatherDataProvider_LAT00525_LON-1248_knmi_.cache
         """
 
-        fname = "%s_LAT%05i_LON%05i_%s.cache" % (self.__class__.__name__,
-                                                 math.floor(latitude * 10), math.floor(longitude * 10),
-                                                 self.model[:5])
+        fname = f"{self.__class__.__name__}_LAT{math.floor(latitude * 10):05d}_LON{math.floor(longitude * 10):05d}_{self.model[:5]}.cache"
         cache_filename = os.path.join(settings.METEO_CACHE_DIR, fname)
         return cache_filename
 
     def _load_cache_file(self):
-        """Loads the data from the cache file. Return True if successful.
-        """
+        """Loads the data from the cache file. Return True if successful."""
         cache_filename = self._get_cache_filename(self.latitude, self.longitude)
         try:
             self._load(cache_filename)
             msg = "Cache file successfully loaded."
             self.logger.debug(msg)
             return True
-        except (IOError, EnvironmentError, EOFError) as e:
-            msg = "Failed to load cache from file '%s' due to: %s" % (cache_filename, e)
+        except (OSError, EOFError) as e:
+            msg = f"Failed to load cache from file '{cache_filename}' due to: {e}"
             self.logger.warning(msg)
             return False
 
     def _make_WeatherDataContainers(self, recs):
-        """Create a WeatherDataContainers from recs, compute ET and store the WDC's.
-        """
+        """Create a WeatherDataContainers from recs, compute ET and store the WDC's."""
 
         for rec in recs:
             # Build weather data container from dict 't'
@@ -278,81 +270,93 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
             DataFrame: Daily weather data with dates as index.
         """
         #  Process daily data
-        daily = weather_data.get('daily', {})
+        daily = weather_data.get("daily", {})
         df_daily = pd.DataFrame(daily)
         # Convert the 'time' column to datetime objects and set as index
-        df_daily['date'] = pd.to_datetime(df_daily['time'])
-        df_daily.set_index('date', inplace=True)
+        df_daily["date"] = pd.to_datetime(df_daily["time"])
+        df_daily.set_index("date", inplace=True)
 
         # Rename daily columns for clarity
-        df_daily.rename(columns={
-            'temperature_2m_min': 'TMIN',
-            'temperature_2m_max': 'TMAX',
-            'precipitation_sum': 'RAIN',  # in mm/day
-            'shortwave_radiation_sum': 'IRRAD'  # in MJ/m²/day
-        }, inplace=True)
+        df_daily.rename(
+            columns={
+                "temperature_2m_min": "TMIN",
+                "temperature_2m_max": "TMAX",
+                "precipitation_sum": "RAIN",  # in mm/day
+                "shortwave_radiation_sum": "IRRAD",  # in MJ/m²/day
+            },
+            inplace=True,
+        )
 
         #  Process hourly data
-        hourly = weather_data.get('hourly', {})
+        hourly = weather_data.get("hourly", {})
         df_hourly = pd.DataFrame(hourly)
         # Convert hourly time to datetime objects
-        df_hourly['date'] = pd.to_datetime(df_hourly['time'])
+        df_hourly["date"] = pd.to_datetime(df_hourly["time"])
         # Set time as the DataFrame index
-        df_hourly.set_index('date', inplace=True)
+        df_hourly.set_index("date", inplace=True)
 
         # Compute daily averages from hourly data:
-        df_hourly.drop(columns=['time'], inplace=True)
+        df_hourly.drop(columns=["time"], inplace=True)
         df_hourly_daily = df_hourly.groupby(df_hourly.index.date).mean()
         # Convert the index back to datetime
         df_hourly_daily.index = pd.to_datetime(df_hourly_daily.index)
-        df_hourly_daily.rename(columns={
-            'temperature_2m': 'TEMP',
-            "wind_speed_10m": 'WIND',
-            'dewpoint_2m': 'dewpoint'
-        }, inplace=True)
+        df_hourly_daily.rename(
+            columns={"temperature_2m": "TEMP", "wind_speed_10m": "WIND", "dewpoint_2m": "dewpoint"}, inplace=True
+        )
 
         # Merge on the date index (inner join to keep only days that exist in both)
-        df_openmeteo = pd.merge(df_daily, df_hourly_daily, left_index=True, right_index=True, how='inner')
+        df_openmeteo = pd.merge(df_daily, df_hourly_daily, left_index=True, right_index=True, how="inner")
 
         # Convert irradiation from MJ/m²/day to W/m²/day.
-        df_openmeteo['IRRAD'] = df_openmeteo['IRRAD'] * 1e6
+        df_openmeteo["IRRAD"] = df_openmeteo["IRRAD"] * 1e6
 
         # Convert precipitation from mm/day to cm/day.
-        df_openmeteo['RAIN'] = df_openmeteo['RAIN'] * 0.1
+        df_openmeteo["RAIN"] = df_openmeteo["RAIN"] * 0.1
 
         # Convert wind from 10m to 2m
-        df_openmeteo['WIND'] = wind10to2(df_openmeteo['WIND'])
+        df_openmeteo["WIND"] = wind10to2(df_openmeteo["WIND"])
 
         # Calculate vapor pressure (in hPa) from dewpoint (°C) using the formula:
         # e = 6.108 * exp((17.27 * T_d) / (T_d + 237.3))
-        df_openmeteo['VAP'] = (6.108 * np.exp((17.27 * df_openmeteo['dewpoint']) / (df_openmeteo['dewpoint'] + 237.3)))
+        df_openmeteo["VAP"] = 6.108 * np.exp((17.27 * df_openmeteo["dewpoint"]) / (df_openmeteo["dewpoint"] + 237.3))
 
-        df_openmeteo.drop(columns=['dewpoint'], inplace=True)
+        df_openmeteo.drop(columns=["dewpoint"], inplace=True)
 
-        df_openmeteo['DAY'] = df_openmeteo.index.date
+        df_openmeteo["DAY"] = df_openmeteo.index.date
 
-        df_openmeteo['LAT'] = self.latitude
-        df_openmeteo['LON'] = self.longitude
-        df_openmeteo['ELEV'] = self.elevation
+        df_openmeteo["LAT"] = self.latitude
+        df_openmeteo["LON"] = self.longitude
+        df_openmeteo["ELEV"] = self.elevation
 
         self.angstA, self.angstB = self._estimate_AngstAB(df_openmeteo)
 
-        df_openmeteo = df_openmeteo[['TMIN', 'TMAX', 'TEMP', 'IRRAD', 'RAIN', 'WIND', 'VAP', 'DAY', 'LAT', 'LON', 'ELEV']]
+        df_openmeteo = df_openmeteo[
+            ["TMIN", "TMAX", "TEMP", "IRRAD", "RAIN", "WIND", "VAP", "DAY", "LAT", "LON", "ELEV"]
+        ]
 
         E0_list = []
         ES0_list = []
         ET0_list = []
 
         for row in df_openmeteo.itertuples():
-            E0, ES0, ET0 = reference_ET(row.DAY, row.LAT, row.ELEV, row.TMIN,
-                                        row.TMAX, row.IRRAD,
-                                        row.VAP, row.WIND,
-                                        self.angstA, self.angstB, self.ETmodel)
+            E0, ES0, ET0 = reference_ET(
+                row.DAY,
+                row.LAT,
+                row.ELEV,
+                row.TMIN,
+                row.TMAX,
+                row.IRRAD,
+                row.VAP,
+                row.WIND,
+                self.angstA,
+                self.angstB,
+                self.ETmodel,
+            )
 
             #  convert to cm/day
-            E0_list.append(E0 / 10.)
-            ES0_list.append(ES0 / 10.)
-            ET0_list.append(ET0 / 10.)
+            E0_list.append(E0 / 10.0)
+            ES0_list.append(ES0 / 10.0)
+            ET0_list.append(ET0 / 10.0)
 
         # Some warning about copying a slice
         df_openmeteo = df_openmeteo.copy()
@@ -362,22 +366,7 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         df_openmeteo.loc[:, "ET0"] = ET0_list
 
         df_openmeteo = df_openmeteo[
-            [
-                'TMIN',
-                'TMAX',
-                'TEMP',
-                'IRRAD',
-                'RAIN',
-                'WIND',
-                'VAP',
-                'DAY',
-                'LAT',
-                'LON',
-                'ELEV',
-                'E0',
-                'ES0',
-                'ET0'
-            ]
+            ["TMIN", "TMAX", "TEMP", "IRRAD", "RAIN", "WIND", "VAP", "DAY", "LAT", "LON", "ELEV", "E0", "ES0", "ET0"]
         ]
 
         return df_openmeteo
@@ -402,8 +391,11 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         h_s = np.arccos(-np.tan(phi) * np.tan(delta))
 
         # Updated TOA daily radiation (H0)
-        H0 = (24 * 3600 / np.pi) * G_sc * d_r * (
-                np.cos(phi) * np.cos(delta) * np.sin(h_s) + (h_s * np.sin(phi) * np.sin(delta))
+        H0 = (
+            (24 * 3600 / np.pi)
+            * G_sc
+            * d_r
+            * (np.cos(phi) * np.cos(delta) * np.sin(h_s) + (h_s * np.sin(phi) * np.sin(delta)))
         )
 
         # Convert from J/m²/day to MJ/m²/day
@@ -433,14 +425,13 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         # check if sufficient data is available to make a reasonable estimate:
         # We want to have at least 200 days available
         if len(df) < 200:
-            msg = ("Less then 200 days of data available. Reverting to " +
-                   "default Angstrom A/B coefficients (%f, %f)")
-            self.logger.warn(msg % (self.angstA, self.angstB))
+            msg = "Less then 200 days of data available. Reverting to " + "default Angstrom A/B coefficients (%f, %f)"
+            self.logger.warning(msg % (self.angstA, self.angstB))
             return self.angstA, self.angstB
 
         # calculate relative radiation (swv_dwn/toa_dwn) and percentiles
         doys = pd.to_datetime(df.DAY).dt.dayofyear
-        relative_radiation = (df.IRRAD/1e6)/self.calculate_toa_radiation(doys)
+        relative_radiation = (df.IRRAD / 1e6) / self.calculate_toa_radiation(doys)
         ix = relative_radiation.notnull()
         angstrom_a = float(np.percentile(relative_radiation[ix].values, 5))
         angstrom_ab = float(np.percentile(relative_radiation[ix].values, 98))
@@ -449,17 +440,17 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
         try:
             check_angstromAB(angstrom_a, angstrom_b)
         except PCSEError as e:
-            msg = ("Angstrom A/B values (%f, %f) outside valid range: %s. " +
-                   "Reverting to default values.")
-            msg = msg % (angstrom_a, angstrom_b, e)
-            self.logger.warn(msg)
+            msg = (
+                f"Angstrom A/B values ({angstrom_a:f}, {angstrom_b:f}) outside valid range: {e}. "
+                + "Reverting to default values."
+            )
+            self.logger.warning(msg)
             return self.angstA, self.angstB
 
-        msg = "Angstrom A/B values estimated: (%f, %f)." % (angstrom_a, angstrom_b)
+        msg = f"Angstrom A/B values estimated: ({angstrom_a:f}, {angstrom_b:f})."
         self.logger.debug(msg)
 
         return angstrom_a, angstrom_b
-
 
     def _get_url(self, previous_runs: bool = False) -> str:
         if self.model in self.dict_forecast_models and self.is_forecast is True and previous_runs is True:
@@ -470,7 +461,6 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
             return "https://archive-api.open-meteo.com/v1/archive"
         else:
             raise ValueError("Model not found. Check model availability.")
-
 
     def _get_end_date(self):
         if self.model in self.dict_forecast_models and self.is_forecast is True:
@@ -488,11 +478,13 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
 
     @property
     def _get_description(self) -> str:
-        return (f"Using a {'historical' if self.is_forecast is not True else 'forecast'} model."
-                f"Specifically, {self.model}. Please check the documentation for the model resolution.")
+        return (
+            f"Using a {'historical' if self.is_forecast is not True else 'forecast'} model."
+            f"Specifically, {self.model}. Please check the documentation for the model resolution."
+        )
 
     @staticmethod
-    def format_date(date: Union[str, datetime.date]):
+    def format_date(date: str | datetime.date):
         """
         Converts a date or datetime object to a string in 'YYYY-MM-DD' format.
         If d is already a string, it is returned unchanged.
@@ -504,22 +496,18 @@ class OpenMeteoWeatherDataProvider(WeatherDataProvider):
     @property
     def daily_variables(self):
         return [
-        "temperature_2m_max",
-        "temperature_2m_min",
-        "precipitation_sum",
-        "shortwave_radiation_sum",
-    ]
+            "temperature_2m_max",
+            "temperature_2m_min",
+            "precipitation_sum",
+            "shortwave_radiation_sum",
+        ]
 
     @property
     def hourly_variables(self):
-        return [
-            "wind_speed_10m",
-            "temperature_2m",
-            "dewpoint_2m"
-        ]
+        return ["wind_speed_10m", "temperature_2m", "dewpoint_2m"]
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # Example of grabbing weather from Wageningen
     omwp = OpenMeteoWeatherDataProvider(51.98, 5.65)
 

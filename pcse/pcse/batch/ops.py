@@ -4,6 +4,7 @@ All functions accept Python numbers or tensors (broadcasting). They reproduce th
 semantics of the scalar originals (ties, strict vs. non-strict comparisons), so gradients follow
 the branch the scalar code would take (exact-only policy, plan §1).
 """
+
 from __future__ import annotations
 
 import math
@@ -35,16 +36,14 @@ def const(v, like):
     the batch float dtype)."""
     if isinstance(v, bool):
         dt = torch.bool
-    elif like.is_floating_point():
-        dt = like.dtype
-    elif isinstance(v, int) and like.dtype != torch.bool:
+    elif like.is_floating_point() or isinstance(v, int) and like.dtype != torch.bool:
         dt = like.dtype
     else:
         dt = _DTYPE[0]
     key = (v, type(v), dt, like.device)
     c = _CONST.get(key)
     if c is None:
-        c = _CONST[key] = torch.full((), v, dtype=dt, device=like.device)   # device fill, no host copy
+        c = _CONST[key] = torch.full((), v, dtype=dt, device=like.device)  # device fill, no host copy
     return c
 
 
@@ -72,8 +71,8 @@ def limit(vmin, vmax, v):
     """Scalar ``limit``: vmin if v < vmin, v if v < vmax, else vmax."""
     if not isinstance(v, Tensor) and not _is_t(vmin, vmax):
         if vmin > vmax:
-            raise RuntimeError("Min value (%f) larger than max (%f)" % (vmin, vmax))
-        return vmin if v < vmin else (v if v < vmax else vmax)
+            raise RuntimeError(f"Min value ({vmin:f}) larger than max ({vmax:f})")
+        return vmin if v < vmin else (min(vmax, v))
     return where(v < vmin, vmin, where(v < vmax, v, vmax))
 
 
@@ -84,7 +83,7 @@ def tmin(*xs):
         if isinstance(out, Tensor) or isinstance(x, Tensor):
             out = where(x < out, x, out)
         else:
-            out = x if x < out else out
+            out = min(out, x)
     return out
 
 
@@ -95,7 +94,7 @@ def tmax(*xs):
         if isinstance(out, Tensor) or isinstance(x, Tensor):
             out = where(x > out, x, out)
         else:
-            out = x if x > out else out
+            out = max(out, x)
     return out
 
 
@@ -114,6 +113,7 @@ def _f(tfun, mfun):
         if isinstance(x, Tensor):
             return tfun(x)
         return mfun(x)
+
     fn.__name__ = mfun.__name__
     return fn
 
@@ -138,7 +138,7 @@ def safe_sqrt(x):
 def pow10(x):
     if isinstance(x, Tensor):
         return torch.pow(10.0, x)
-    return 10.0 ** x
+    return 10.0**x
 
 
 def tsum(xs):
@@ -159,5 +159,5 @@ def seq_sum(t, dim=-1, mask=None):
     padded entries (adding 0.0 does not change a sum).
     """
     if mask is not None:
-        t = torch.where(mask, t, const(0., t))
+        t = torch.where(mask, t, const(0.0, t))
     return torch.cumsum(t, dim=dim).select(dim, -1)

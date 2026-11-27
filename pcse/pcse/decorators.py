@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched version (CropBench 2026): the decorators apply the component's activity mask.
@@ -13,6 +12,7 @@ merged with the previous values according to the component's activity mask
   previous values.
 * ``prepare_states``: inactive envs keep their previous states and hidden states.
 """
+
 from functools import wraps
 
 
@@ -31,6 +31,7 @@ def prepare_rates(f):
             st.apply_mask(mask, snap_s)
         self._apply_hidden_mask(mask, snap_h)
         return ret
+
     return wrapper
 
 
@@ -46,4 +47,5 @@ def prepare_states(f):
             st.apply_mask(mask, snap_s)
         self._apply_hidden_mask(mask, snap_h)
         return ret
+
     return wrapper

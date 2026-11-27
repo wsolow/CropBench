@@ -3,11 +3,9 @@
 Both are written in place every step, so a simulated day creates no Python records and no new
 output tensors, and both work unchanged inside a captured CUDA graph.
 """
+
 from __future__ import annotations
 
-import datetime as dt
-
-import numpy as np
 import torch
 
 
@@ -29,10 +27,10 @@ class DailyOutputs:
         self.row = torch.zeros(1, dtype=torch.int64, device=ctx.device)
         self.ords = torch.full((self.cap, ctx.n), -1, dtype=torch.int64, device=ctx.device)
         self.flags = torch.zeros((self.cap, 2, ctx.n), dtype=torch.bool, device=ctx.device)
-        self.spec = {}          # name -> (group, template, decl)
-        self.groups = {}        # key -> [names, buffer, nan_fill]
-        self.where = {}         # name -> (key, index in group)
-        self.late = []          # names whose value does not exist yet (shape unknown)
+        self.spec = {}  # name -> (group, template, decl)
+        self.groups = {}  # key -> [names, buffer, nan_fill]
+        self.where = {}  # name -> (key, index in group)
+        self.late = []  # names whose value does not exist yet (shape unknown)
         for name in self.names:
             r = engine._lookup(name)
             if r is None:
@@ -42,7 +40,7 @@ class DailyOutputs:
             self._place(name)
 
     def _value(self, name):
-        group, tmpl, decl = self.spec[name]
+        _, tmpl, _ = self.spec[name]
         return tmpl.__dict__.get(name)
 
     def _place(self, name):
@@ -59,7 +57,7 @@ class DailyOutputs:
         self.where[name] = (key, len(g[0]) - 1)
         g[1] = torch.zeros((self.cap, len(g[0])) + tuple(v.shape), dtype=v.dtype, device=v.device)
         if self.n:
-            raise RuntimeError("output variable %s appeared after output was recorded" % name)
+            raise RuntimeError(f"output variable {name} appeared after output was recorded")
 
     def _grow(self):
         self.cap *= 2
@@ -87,13 +85,12 @@ class DailyOutputs:
         row.add_(1)
         self.n += 1
 
-    # ------------------------------------------------------------------ decoding (host)
     def column(self, name, rows=None):
         """(rows, N, ...) tensor of one variable (device), or None."""
         w = self.where.get(name)
         if w is None:
             return None
-        names, buf, fill = self.groups[w[0]]
+        _, buf, _ = self.groups[w[0]]
         rows = slice(0, self.n) if rows is None else rows
         return buf[rows, w[1]]
 
@@ -115,23 +112,25 @@ class ActionBuffers:
 
     def __init__(self, ctx):
         self.ctx = ctx
-        self.sigs = {}          # signal -> (mask, {key: buffer})
+        self.sigs = {}  # signal -> (mask, {key: buffer})
         self.pending = set()
         self.direct = []
         self.new_signal = False
-        self.static = False      # CUDA graph mode: everything goes through the buffers
+        self.static = False  # CUDA graph mode: everything goes through the buffers
 
     def register(self, signal, keys):
         ctx = self.ctx
         if signal in self.sigs:
-            mask, bufs = self.sigs[signal]
+            _, bufs = self.sigs[signal]
             for k in keys:
                 if k not in bufs:
                     bufs[k] = torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device)
                     self.new_signal = True
             return
-        self.sigs[signal] = (torch.zeros(ctx.n, dtype=torch.bool, device=ctx.device),
-                             {k: torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device) for k in keys})
+        self.sigs[signal] = (
+            torch.zeros(ctx.n, dtype=torch.bool, device=ctx.device),
+            {k: torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device) for k in keys},
+        )
         self.new_signal = True
 
     def set(self, signal, payload):
@@ -139,7 +138,7 @@ class ActionBuffers:
         mask = payload.pop("mask", None)
         if self.static:
             if signal in self.pending:
-                raise RuntimeError("CUDA graph mode: one action per signal and step (%s)" % signal)
+                raise RuntimeError(f"CUDA graph mode: one action per signal and step ({signal})")
         else:
             # eager mode: dispatch the given tensors directly (autograd may save them, so they must
             # not be overwritten in place later)
@@ -180,9 +179,9 @@ class MaskedStore:
     keep their autograd graph (gradients through summary values work in eager mode)."""
 
     def __init__(self, names_templates):
-        self.groups = {}        # key -> (names, templates)
-        self.data = {}          # key -> (V, N, ...) tensor
-        self.index = {}         # name -> (key, i)
+        self.groups = {}  # key -> (names, templates)
+        self.data = {}  # key -> (V, N, ...) tensor
+        self.index = {}  # name -> (key, i)
         for name, tmpl in names_templates:
             v = tmpl.__dict__.get(name)
             if not isinstance(v, torch.Tensor):
@@ -193,13 +192,19 @@ class MaskedStore:
             names.append(name)
             tmpls.append(tmpl)
         for key, (names, tmpls) in self.groups.items():
-            self.data[key] = torch.zeros((len(names),) + key[1], dtype=key[0], device=tmpls[0].__dict__[names[0]].device)
+            self.data[key] = torch.zeros(
+                (len(names),) + key[1], dtype=key[0], device=tmpls[0].__dict__[names[0]].device
+            )
 
     def update(self, mask):
         for key, (names, tmpls) in self.groups.items():
             old = self.data[key]
-            vals = torch.stack([t.__dict__.get(nm, None) if t.__dict__.get(nm, None) is not None else old[i]
-                                for i, (nm, t) in enumerate(zip(names, tmpls))])
+            vals = torch.stack(
+                [
+                    t.__dict__.get(nm, None) if t.__dict__.get(nm, None) is not None else old[i]
+                    for i, (nm, t) in enumerate(zip(names, tmpls))
+                ]
+            )
             m = mask.reshape((1, -1) + (1,) * (vals.ndim - 2))
             self.data[key] = torch.where(m, vals, old)
 

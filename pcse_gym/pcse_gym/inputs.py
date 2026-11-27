@@ -5,28 +5,35 @@ sites, agromanagement}``). ``agromanagement``, ``soil`` and ``site`` are a file 
 all envs) or a list of file names (env i gets entry i mod the list length). Envs with the same
 (agromanagement, soil, site) share one ParameterProvider.
 """
+
 from __future__ import annotations
 
 import copy
 from pathlib import Path
 
 import yaml
+from pcse.base import ParameterProvider
+from pcse.engine import Engine
+from pcse.input import (
+    CABOWeatherDataProvider,
+    CSVWeatherDataProvider,
+    ExcelWeatherDataProvider,
+    NASAPowerWeatherDataProvider,
+    WOFOST81SiteDataProvider_Classic,
+    WOFOST81SiteDataProvider_SNOMIN,
+    YAMLAgroManagementReader,
+    YAMLCropDataProvider,
+)
 
 import pcse
 from pcse import models
-from pcse.base import ParameterProvider
-from pcse.engine import Engine
-from pcse.input import (CABOWeatherDataProvider, CSVWeatherDataProvider, ExcelWeatherDataProvider,
-                        NASAPowerWeatherDataProvider, WOFOST81SiteDataProvider_Classic,
-                        WOFOST81SiteDataProvider_SNOMIN, YAMLAgroManagementReader, YAMLCropDataProvider)
-
 from pcse_gym.config import LAYERED_MODELS, MODEL_CONFIGS, WofostEnvConfig
 
-CABO_DIR = Path(pcse.__file__).parent / "tests" / "test_data"   # NL1 weather bundled with pcse
+CABO_DIR = Path(pcse.__file__).parent / "tests" / "test_data"  # NL1 weather bundled with pcse
 
 DEFAULT_SOIL = {"classic": "texture_3_medium_fine.yaml", "layered": "layered_base.yaml"}
 DEFAULT_SITE = {"classic": "classic.yaml", "snomin": "snomin.yaml"}
-DEFAULT_OMEGAC = 0.8   # not in the WOFOST 8.1 crop files; needed by the layered water balance
+DEFAULT_OMEGAC = 0.8  # not in the WOFOST 8.1 crop files; needed by the layered water balance
 
 
 def model_class(name: str) -> type[Engine]:
@@ -67,7 +74,7 @@ def load_agromanagement(path):
 def first_crop(agro):
     """(crop_name, variety_name) of the first campaign with a crop calendar."""
     for campaign in agro:
-        for _, defs in campaign.items():
+        for defs in campaign.values():
             if not defs:
                 continue
             for key in ("CropCalendar", "CropCalendarWithCropResidues"):

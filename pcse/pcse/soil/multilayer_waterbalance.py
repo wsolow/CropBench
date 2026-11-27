@@ -1,12 +1,16 @@
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+import torch
+
 from pcse import exceptions as exc
 from pcse import signals
-import torch
-from pcse.batch.traits import Float as BFloat, Int as BInt, Tensor as BTensor
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_sqrt, seq_sum
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
 from pcse.batch.afgen import BatchAfgen
-from pcse.soil.soil_profile import BatchSoilProfile, ROOTED, PARTIALLY_ROOTED, POTENTIALLY_ROOTED
+from pcse.batch.ops import limit as blimit
+from pcse.batch.ops import safe_sqrt, seq_sum, tmax, tmin, where
+from pcse.batch.traits import Float as BFloat
+from pcse.batch.traits import Int as BInt
+from pcse.batch.traits import Tensor as BTensor
+from pcse.decorators import prepare_rates, prepare_states
+from pcse.soil.soil_profile import PARTIALLY_ROOTED, POTENTIALLY_ROOTED, ROOTED, BatchSoilProfile
 
 
 class WaterBalanceLayered(SimulationObject):
@@ -16,8 +20,21 @@ class WaterBalanceLayered(SimulationObject):
     through ``parvalues['soil_profile']`` (static properties); the dynamic profile state
     (rooting status, layer weights Wtop/Wpot/Wund) is hidden state of this component.
     """
-    _hidden = ("_RINold", "_RIRR", "_DSLR", "_RDM", "_RAIN", "_WCI", "crop_start", "_RDold",
-               "_status", "_Wtop", "_Wpot", "_Wund")
+
+    _hidden = (
+        "_RINold",
+        "_RIRR",
+        "_DSLR",
+        "_RDM",
+        "_RAIN",
+        "_WCI",
+        "crop_start",
+        "_RDold",
+        "_status",
+        "_Wtop",
+        "_Wpot",
+        "_Wund",
+    )
     # NB (scalar PCSE quirk, reproduced): the class body there reads ``_RDold = _default_RD``, which
     # binds both names to the same traitlets descriptor, i.e. one storage slot. Every update of
     # _RDold also changes the "default" rooting depth, so after the crop is removed the water
@@ -80,7 +97,7 @@ class WaterBalanceLayered(SimulationObject):
         sp = BatchSoilProfile(parvalues, ctx)
         self.soil_profile = sp
         parvalues.set_derived("soil_profile", sp)
-        self._diff_pairs = (~sp.same_as_prev).any(dim=0).tolist()   # host-side, once
+        self._diff_pairs = (~sp.same_as_prev).any(dim=0).tolist()  # host-side, once
         self._any_diff = any(self._diff_pairs[1:])
         # tables of the upper / lower layer of every layer pair (il-1, il), shape (N, L-1, K)
         pair = lambda t, a, b: BatchAfgen(t.x[:, a:b], t.y[:, a:b], t.n_valid[:, a:b])
@@ -90,7 +107,7 @@ class WaterBalanceLayered(SimulationObject):
         # Maximum rootable depth
         self._RDM = sp.max_rootable_depth()
         sp.validate_max_rooting_depth(self._RDM)
-        self._RDold = self._as_tensor(10.)   # also the "default rooting depth" (see class note)
+        self._RDold = self._as_tensor(10.0)  # also the "default rooting depth" (see class note)
 
         self.params = self.Parameters(parvalues)
         p = self.params
@@ -106,41 +123,59 @@ class WaterBalanceLayered(SimulationObject):
         pot = st == POTENTIALLY_ROOTED
         SML = where(rp, blimit(SMW, SM0, p.SMLIM.unsqueeze(1)), SM0)
         AVMAX = (SML - SMW) * Th
-        TOPLIM = seq_sum(where(rp, AVMAX, 0.), dim=1)
-        LOWLIM = seq_sum(where(pot, AVMAX, 0.), dim=1)
+        TOPLIM = seq_sum(where(rp, AVMAX, 0.0), dim=1)
+        LOWLIM = seq_sum(where(pot, AVMAX, 0.0), dim=1)
 
         WAV = p.WAV
         c0 = WAV <= 0.0
         c1 = WAV <= TOPLIM
         c2 = WAV < TOPLIM + LOWLIM
-        TOPRED = where(c0, 0.0, where(c1, WAV / where(c1 & ~c0, TOPLIM, 1.), 1.0))
-        LOWRED = where(c0 | c1, 0.0, where(c2, (WAV-TOPLIM) / where(c2, LOWLIM, 1.), 1.0))
+        TOPRED = where(c0, 0.0, where(c1, WAV / where(c1 & ~c0, TOPLIM, 1.0), 1.0))
+        LOWRED = where(c0 | c1, 0.0, where(c2, (WAV - TOPLIM) / where(c2, LOWLIM, 1.0), 1.0))
 
-        SM = where(rp, SMW + AVMAX * TOPRED.unsqueeze(1) / Th,
-                   where(pot, SMW + AVMAX * LOWRED.unsqueeze(1) / Th, SMW))
-        W = seq_sum(where(rp, SM * Th * Wtop, 0.), dim=1)
-        WLOW = seq_sum(where(rp | pot, SM * Th * Wpot, 0.), dim=1)
-        WAVUPP = seq_sum(where(rp, (SM - SMW) * Th * Wtop, 0.), dim=1)
-        WAVLOW = seq_sum(where(rp | pot, (SM - SMW) * Th * Wpot, 0.), dim=1)
+        SM = where(rp, SMW + AVMAX * TOPRED.unsqueeze(1) / Th, where(pot, SMW + AVMAX * LOWRED.unsqueeze(1) / Th, SMW))
+        W = seq_sum(where(rp, SM * Th * Wtop, 0.0), dim=1)
+        WLOW = seq_sum(where(rp | pot, SM * Th * Wpot, 0.0), dim=1)
+        WAVUPP = seq_sum(where(rp, (SM - SMW) * Th * Wtop, 0.0), dim=1)
+        WAVLOW = seq_sum(where(rp | pot, (SM - SMW) * Th * Wpot, 0.0), dim=1)
         WC = SM * Th
 
         top_half_wet = SMW[:, 0] + 0.5 * (sp.SMFCF[:, 0] - SMW[:, 0])
-        self._DSLR = where(SM[:, 0] <= top_half_wet, 5., 1.)
+        self._DSLR = where(SM[:, 0] <= top_half_wet, 5.0, 1.0)
 
-        states = {"WTRAT": 0., "EVST": 0., "EVWT": 0., "TSR": 0., "WDRT": 0.,
-                  "TOTINF": 0., "TOTIRR": 0., "BOTTOMFLOWT": 0.,
-                  "CRT": 0., "RAINT": 0., "WLOW": WLOW, "W": W, "WC": WC, "SM": SM,
-                  "SS": p.SSI, "WWLOW": W+WLOW, "WBOT": 0., "SM_MEAN": W/self._RDold,
-                  "WAVUPP": WAVUPP, "WAVLOW": WAVLOW, "WAVBOT": 0., "DSOS": 0}
+        states = {
+            "WTRAT": 0.0,
+            "EVST": 0.0,
+            "EVWT": 0.0,
+            "TSR": 0.0,
+            "WDRT": 0.0,
+            "TOTINF": 0.0,
+            "TOTIRR": 0.0,
+            "BOTTOMFLOWT": 0.0,
+            "CRT": 0.0,
+            "RAINT": 0.0,
+            "WLOW": WLOW,
+            "W": W,
+            "WC": WC,
+            "SM": SM,
+            "SS": p.SSI,
+            "WWLOW": W + WLOW,
+            "WBOT": 0.0,
+            "SM_MEAN": W / self._RDold,
+            "WAVUPP": WAVUPP,
+            "WAVLOW": WAVLOW,
+            "WAVBOT": 0.0,
+            "DSOS": 0,
+        }
         self.states = self.StateVariables(kiosk, publish=["DSOS", "WC", "SM", "EVST"], **states)
         self._WCI = WC.sum(dim=1)
 
         self.rates = self.RateVariables(kiosk, publish=["RIN", "Flow", "EVS"])
         self.rates.Flow = torch.zeros((ctx.n, sp.L + 1), dtype=ctx.dtype, device=ctx.device)
 
-        self._RINold = self._as_tensor(0.)
-        self._RIRR = self._as_tensor(0.)
-        self._RAIN = self._as_tensor(0.)
+        self._RINold = self._as_tensor(0.0)
+        self._RIRR = self._as_tensor(0.0)
+        self._RAIN = self._as_tensor(0.0)
         self.crop_start = self._as_tensor(False)
 
         self._connect_signal(self._on_CROP_START, signals.crop_start)
@@ -159,37 +194,37 @@ class WaterBalanceLayered(SimulationObject):
         delt = 1.0
 
         # Update rooting setup if a new crop has started
-        self._setup_new_crop(self.crop_start)        # masked, every day (no device sync)
+        self._setup_new_crop(self.crop_start)  # masked, every day (no device sync)
         self.crop_start = self.crop_start & False
 
         # Irrigation and rainfall
         r.RIRR = self._RIRR
-        self._RIRR = self._as_tensor(0.)
+        self._RIRR = self._as_tensor(0.0)
         self._RAIN = drv.RAIN
 
         # Transpiration and maximum soil and surface water evaporation rates (crop growing)
         tr = ctx.masks["crop_growing"]
         TRALY = k.TRALY if isinstance(k.get("TRALY"), torch.Tensor) else torch.zeros_like(s.SM)
-        WTRALY = where(tr.unsqueeze(1), torch.nan_to_num(TRALY), 0.)
-        r.WTRA = where(tr, k.TRA, 0.)
+        WTRALY = where(tr.unsqueeze(1), torch.nan_to_num(TRALY), 0.0)
+        r.WTRA = where(tr, k.TRA, 0.0)
         EVWMX = where(tr, k.EVWMX, drv.E0)
         EVSMX = where(tr, k.EVSMX, drv.ES0)
 
         # actual evaporation rates
-        ss_wet = s.SS > 1.
+        ss_wet = s.SS > 1.0
         rin_wet = self._RINold >= 1
         EVSMXT = EVSMX * (safe_sqrt(self._DSLR + 1) - safe_sqrt(self._DSLR))
-        r.EVW = where(ss_wet, EVWMX, 0.)
-        r.EVS = where(ss_wet, 0., where(rin_wet, EVSMX, tmin(EVSMX, EVSMXT + self._RINold)))
-        self._DSLR = where(ss_wet, self._DSLR, where(rin_wet, 1., self._DSLR + 1))
+        r.EVW = where(ss_wet, EVWMX, 0.0)
+        r.EVS = where(ss_wet, 0.0, where(rin_wet, EVSMX, tmin(EVSMX, EVSMXT + self._RINold)))
+        self._DSLR = where(ss_wet, self._DSLR, where(rin_wet, 1.0, self._DSLR + 1))
 
         # conductivities and Matric Flux Potentials for all layers
         pF = sp.PFfromSM(s.SM)
-        conductivity = 10**sp.CONDfromPF(pF)
+        conductivity = 10 ** sp.CONDfromPF(pF)
         matricfluxpot = sp.MFPfromPF(pF)
 
         # Potentially infiltrating rainfall (IFUNRN == 0)
-        RINPRE = (1. - p.NOTINF) * drv.RAIN
+        RINPRE = (1.0 - p.NOTINF) * drv.RAIN
         RINPRE = RINPRE + r.RIRR + s.SS
         AVAIL = RINPRE + r.RIRR - r.EVW
         RINPRE = where(s.SS > 0.1, tmin(sp.SurfaceConductivity, AVAIL), RINPRE)
@@ -209,7 +244,7 @@ class WaterBalanceLayered(SimulationObject):
         LIMDRY_p = 2.0 * (matricfluxpot[:, :-1] - matricfluxpot[:, 1:]) / (T1 + T2)
         MeanSM = (WC[:, :-1] + WC[:, 1:]) / (T1 + T2)
         EPA_p = WC[:, :-1] - T1 * MeanSM
-        if self._any_diff:   # static: some env has different soil types at a boundary
+        if self._any_diff:  # static: some env has different soil types at a boundary
             LIMDRY_diff, EPA_diff = self._flow_different_layers(pF, matricfluxpot, WC, TSL, ~same)
             LIMDRY_p = where(same, LIMDRY_p, LIMDRY_diff)
             EPA_p = where(same, EPA_p, EPA_diff)
@@ -219,24 +254,24 @@ class WaterBalanceLayered(SimulationObject):
                 LIMWET = sp.SurfaceConductivity
                 LIMDRY = torch.zeros_like(LIMWET)
             else:
-                LIMWET = LIMWET_p[:, il-1]
-                LIMDRY = LIMDRY_p[:, il-1]
-                EqualPotAmount = EPA_p[:, il-1]
+                LIMWET = LIMWET_p[:, il - 1]
+                LIMDRY = LIMDRY_p[:, il - 1]
+                EqualPotAmount = EPA_p[:, il - 1]
 
             FlowDown = torch.ones_like(LIMDRY, dtype=torch.bool)
             neg = LIMDRY < 0.0
             if il > 0:
                 FlowMax = tmax(LIMDRY, EqualPotAmount * self.UpwardFlowLimit)
-                FCequil = sp.WCFC[:, il-1]
-                TargetLimit = WTRALY[:, il-1] + FCequil - WC[:, il-1]/delt
+                FCequil = sp.WCFC[:, il - 1]
+                TargetLimit = WTRALY[:, il - 1] + FCequil - WC[:, il - 1] / delt
                 up = neg & (TargetLimit > 0.0)
                 FlowMax = tmax(FlowMax, -1.0 * TargetLimit)
-                FlowMX_up = tmax(FlowMax, FlowMX[il+1] + WTRALY[:, il] - WC[:, il]/delt)
+                FlowMX_up = tmax(FlowMax, FlowMX[il + 1] + WTRALY[:, il] - WC[:, il] / delt)
                 FlowDown = ~up
             else:
                 FlowMX_up = torch.zeros_like(LIMDRY)
             FlowMax_down = tmax(LIMDRY, LIMWET)
-            FlowMX_down = tmin(FlowMax_down, FlowMX[il+1] + (sp.WC0[:, il] - WC[:, il])/delt + WTRALY[:, il])
+            FlowMX_down = tmin(FlowMax_down, FlowMX[il + 1] + (sp.WC0[:, il] - WC[:, il]) / delt + WTRALY[:, il])
             FlowMX[il] = where(FlowDown, FlowMX_down, FlowMX_up)
 
         # Actual infiltration rate
@@ -248,9 +283,9 @@ class WaterBalanceLayered(SimulationObject):
         EVrest = r.EVS - EVSL[0]
         brk = torch.zeros_like(r.EVS, dtype=torch.bool)
         for il in range(1, L):
-            Available = tmax(0.0, (WC[:, il] - sp.WCW[:, il])/delt - WTRALY[:, il])
+            Available = tmax(0.0, (WC[:, il] - sp.WCW[:, il]) / delt - WTRALY[:, il])
             take = ~brk & (Available >= EVrest)
-            EVSL[il] = where(brk, 0., where(take, EVrest, Available))
+            EVSL[il] = where(brk, 0.0, where(take, EVrest, Available))
             EVrest = where(brk, EVrest, where(take, 0.0, EVrest - Available))
             brk = brk | take
         # reduce evaporation if entire profile becomes airdry
@@ -260,7 +295,7 @@ class WaterBalanceLayered(SimulationObject):
         EVflow = [None] * (L + 1)
         EVflow[0] = r.EVS
         for il in range(1, L):
-            EVflow[il] = EVflow[il-1] - EVSL[il-1]
+            EVflow[il] = EVflow[il - 1] - EVSL[il - 1]
         EVflow[L] = torch.zeros_like(r.EVS)
 
         # Determine actual flow through the layers
@@ -269,10 +304,10 @@ class WaterBalanceLayered(SimulationObject):
         Flow[0] = r.RIN - EVflow[0]
         for il in range(L):
             WaterLeft = sp.WCFC[:, il]
-            MXLOSS = (WC[:, il] - WaterLeft)/delt
+            MXLOSS = (WC[:, il] - WaterLeft) / delt
             Excess = tmax(0.0, MXLOSS + Flow[il] - WTRALY[:, il])
-            Flow[il+1] = tmin(FlowMX[il+1], Excess - EVflow[il+1])
-            DWC[il] = Flow[il] - Flow[il+1] - WTRALY[:, il]
+            Flow[il + 1] = tmin(FlowMX[il + 1], Excess - EVflow[il + 1])
+            DWC[il] = Flow[il] - Flow[il + 1] - WTRALY[:, il]
         r.DWC = torch.stack(DWC, dim=1)
         r.BOTTOMFLOW = Flow[L]
 
@@ -289,8 +324,8 @@ class WaterBalanceLayered(SimulationObject):
         SMAIR = sp.SM0 - sp.CRAIRC
         rooted = (self._status == ROOTED) | (self._status == PARTIALLY_ROOTED)
         is_oxygen_stress = tr & ((k.SM >= SMAIR) & rooted).any(dim=1)
-        RDSOS = where(is_oxygen_stress, where(s.DSOS < 4, 1., 0.), -s.DSOS)
-        r.DSOS = RDSOS   # undeclared rate attribute, as in scalar PCSE
+        RDSOS = where(is_oxygen_stress, where(s.DSOS < 4, 1.0, 0.0), -s.DSOS)
+        r.DSOS = RDSOS  # undeclared rate attribute, as in scalar PCSE
 
     def _flow_different_layers(self, pF, mfp, WC, TSL, need):
         """LIMDRY and the equal-potential amount for all layer pairs (il-1, il) with different
@@ -304,8 +339,8 @@ class WaterBalanceLayered(SimulationObject):
         Flow2 = torch.zeros_like(PF1)
         for z in range(self.MaxFlowIter):
             PFx = (PF1 + PF2) / 2.0
-            F1 = 2.0 * (+ MFP1 - self._mfp_up(PFx)) / T1
-            F2 = 2.0 * (- MFP2 + self._mfp_lo(PFx)) / T2
+            F1 = 2.0 * (+MFP1 - self._mfp_up(PFx)) / T1
+            F2 = 2.0 * (-MFP2 + self._mfp_lo(PFx)) / T2
             nd = ~done
             Flow1 = where(nd, F1, Flow1)
             Flow2 = where(nd, F2, Flow2)
@@ -367,7 +402,7 @@ class WaterBalanceLayered(SimulationObject):
         s.BOTTOMFLOWT = s.BOTTOMFLOWT + r.BOTTOMFLOW * delt
 
         # free drainage: no capillary rise
-        s.CRT = s.CRT * 0.
+        s.CRT = s.CRT * 0.0
 
         # change of rooting depth: update rooting status and layer weights
         RD = self._determine_rooting_depth()
@@ -398,17 +433,26 @@ class WaterBalanceLayered(SimulationObject):
         s.WAVBOT = WAVBOT
 
         self._RDold = RD
-        s.SM_MEAN = s.W/RD
+        s.SM_MEAN = s.W / RD
         s.DSOS = s.DSOS + r.DSOS
 
     def finalize(self, day, mask=None):
         s = self.states
         p = self.params
         mask = self.ctx.true() if mask is None else mask
-        checksum = (p.SSI - s.SS
-                    + self._WCI - s.WC.sum(dim=1)
-                    + s.RAINT + s.TOTIRR
-                    - s.WTRAT - s.EVWT - s.EVST - s.TSR - s.BOTTOMFLOWT)
+        checksum = (
+            p.SSI
+            - s.SS
+            + self._WCI
+            - s.WC.sum(dim=1)
+            + s.RAINT
+            + s.TOTIRR
+            - s.WTRAT
+            - s.EVWT
+            - s.EVST
+            - s.TSR
+            - s.BOTTOMFLOWT
+        )
         self.ctx.check(~mask | (abs(checksum) <= 0.0001), "WaterBalanceLayered: water balance")
         SimulationObject.finalize(self, day, mask)
 

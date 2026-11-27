@@ -1,53 +1,52 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import tmax, tmin, where
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
-from pcse.batch.ops import tmin, tmax, where
 
 
 class WOFOST_Root_Dynamics(SimulationObject):
     """Root biomass dynamics and rooting depth (batched)."""
 
     class Parameters(ParamTemplate):
-        RDI    = BFloat(-99.)
-        RRI    = BFloat(-99.)
-        RDMCR  = BFloat(-99.)
-        RDMSOL = BFloat(-99.)
-        TDWI   = BFloat(-99.)
+        RDI = BFloat(-99.0)
+        RRI = BFloat(-99.0)
+        RDMCR = BFloat(-99.0)
+        RDMSOL = BFloat(-99.0)
+        TDWI = BFloat(-99.0)
         IAIRDU = BFloat(-99)
         RDRRTB = BAfgen()
 
     class RateVariables(RatesTemplate):
-        RR   = BFloat(-99.)
-        GRRT = BFloat(-99.)
-        DRRT = BFloat(-99.)
-        GWRT = BFloat(-99.)
+        RR = BFloat(-99.0)
+        GRRT = BFloat(-99.0)
+        DRRT = BFloat(-99.0)
+        GWRT = BFloat(-99.0)
 
     class StateVariables(StatesTemplate):
-        RD   = BFloat(-99.)
-        RDM  = BFloat(-99.)
-        WRT  = BFloat(-99.)
-        DWRT = BFloat(-99.)
-        TWRT = BFloat(-99.)
+        RD = BFloat(-99.0)
+        RDM = BFloat(-99.0)
+        WRT = BFloat(-99.0)
+        DWRT = BFloat(-99.0)
+        TWRT = BFloat(-99.0)
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
         self.rates = self.RateVariables(kiosk, publish=["DRRT", "GRRT"])
         self.kiosk = kiosk
-        self.states = self.StateVariables(kiosk, publish=["RD","WRT", "TWRT"],
-                                          **self._init_states(day))
+        self.states = self.StateVariables(kiosk, publish=["RD", "WRT", "TWRT"], **self._init_states(day))
 
     def _init_states(self, day):
         params = self.params
         rdmax = tmax(params.RDI, tmin(params.RDMCR, params.RDMSOL))
         RDM = rdmax
         RD = params.RDI
-        WRT  = params.TDWI * self.kiosk.FR
-        DWRT = 0.
+        WRT = params.TDWI * self.kiosk.FR
+        DWRT = 0.0
         TWRT = WRT + DWRT
-        return dict(RD=RD, RDM=RDM, WRT=WRT, DWRT=DWRT, TWRT=TWRT)
+        return {"RD": RD, "RDM": RDM, "WRT": WRT, "DWRT": DWRT, "TWRT": TWRT}
 
     @prepare_rates
     def calc_rates(self, day, drv):
@@ -65,7 +64,7 @@ class WOFOST_Root_Dynamics(SimulationObject):
         r.RR = tmin((s.RDM - s.RD), p.RRI)
         # Do not let the roots growth if partioning to the roots
         # (variable FR) is zero.
-        r.RR = where(k.FR == 0., 0., r.RR)
+        r.RR = where(k.FR == 0.0, 0.0, r.RR)
 
     @prepare_states
     def integrate(self, day, delt=1.0):

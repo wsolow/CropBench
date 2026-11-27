@@ -20,6 +20,7 @@ engine to irrigation/fertilizer actions).
 Autoreset is disabled. Reset finished envs with
 ``env.reset(options={"reset_mask": mask})``.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -29,10 +30,9 @@ import torch
 from gymnasium import spaces
 from gymnasium.vector import AutoresetMode, VectorEnv
 from gymnasium.vector.utils import batch_space
-
-from pcse import signals
 from pcse.engine import Engine
 
+from pcse import signals
 from pcse_gym.config import FertilizationConfig, WofostEnvConfig, load_config
 from pcse_gym.inputs import build_inputs
 
@@ -50,7 +50,7 @@ class WofostEnv(VectorEnv):
         self._build_action_space()
 
         self.engine: Engine | None = self._build_engine()
-        self._fresh = True          # the engine has not been stepped since it was built
+        self._fresh = True  # the engine has not been stepped since it was built
         self._reset_called = False
 
         n = self.num_envs
@@ -58,20 +58,26 @@ class WofostEnv(VectorEnv):
         self._prev_yield = torch.zeros(n, dtype=self.dtype, device=self.device)
 
     @classmethod
-    def from_yaml(cls, path, overrides=()) -> "WofostEnv":
+    def from_yaml(cls, path, overrides=()) -> WofostEnv:
         """WofostEnv from a YAML config (``pcse_gym.load_config``; e.g. the files in CropBench/_config),
         with optional OmegaConf dotlist overrides such as ``["n_envs=64", "device=cuda"]``."""
         return cls(load_config(path, overrides))
 
-    # ------------------------------------------------------------------ engine
     def _build_engine(self) -> Engine:
         """Load the inputs named in the config (pcse_gym.inputs) and build the pcse Engine."""
         cfg = self.cfg
         cls, params, weather, agro = build_inputs(cfg)
-        return cls(params, weather, agro, n_envs=cfg.n_envs, device=cfg.device, dtype=cfg.dtype,
-                   cuda_graph=cfg.cuda_graph, **cfg.engine_kwargs)
+        return cls(
+            params,
+            weather,
+            agro,
+            n_envs=cfg.n_envs,
+            device=cfg.device,
+            dtype=cfg.dtype,
+            cuda_graph=cfg.cuda_graph,
+            **cfg.engine_kwargs,
+        )
 
-    # ------------------------------------------------------------------ spaces
     def _build_observation_space(self):
         ov = list(self.cfg.observation.variables)
         self._obs_vars = ov
@@ -99,8 +105,7 @@ class WofostEnv(VectorEnv):
                 for lvl in cfg.levels:
                     for k in self._kinds:
                         table[k].append(float(lvl) if k == kind else 0.0)
-            self._action_table = {k: torch.tensor(v, dtype=self.dtype, device=self.device)
-                                  for k, v in table.items()}
+            self._action_table = {k: torch.tensor(v, dtype=self.dtype, device=self.device) for k, v in table.items()}
             n_actions = 1 + sum(len(cfg.levels) for _, cfg in kinds)
             self.single_action_space = spaces.Discrete(n_actions)
         elif a.mode == "continuous":
@@ -111,7 +116,6 @@ class WofostEnv(VectorEnv):
             raise ValueError(a.mode)
         self.action_space = batch_space(self.single_action_space, self.num_envs)
 
-    # ------------------------------------------------------------------ gym API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
         """Reset options:
 
@@ -126,7 +130,7 @@ class WofostEnv(VectorEnv):
         if seed is not None:
             torch.manual_seed(seed)
         mask, years = options.get("reset_mask"), options.get("years")
-        if self.engine is None:                       # after close()
+        if self.engine is None:  # after close()
             self.engine, self._fresh = self._build_engine(), True
         if years is not None:
             mask = torch.ones(self.num_envs, dtype=torch.bool) if mask is None else mask
@@ -174,7 +178,6 @@ class WofostEnv(VectorEnv):
         self.engine = None
         self._reset_called = False
 
-    # ------------------------------------------------------------------ helpers
     def _require_engine(self) -> Engine:
         if self.engine is None or not self._reset_called:
             raise RuntimeError("call reset() before step()")
@@ -189,8 +192,7 @@ class WofostEnv(VectorEnv):
 
     def _fertilize(self, amount: torch.Tensor, cfg: FertilizationConfig) -> None:
         if cfg.signal == "apply_n":
-            self.engine.apply_action(signals.apply_n, N_amount=amount,
-                                     N_recovery=torch.full_like(amount, cfg.recovery))
+            self.engine.apply_action(signals.apply_n, N_amount=amount, N_recovery=torch.full_like(amount, cfg.recovery))
         else:
             kw = {k: torch.full_like(amount, v) for k, v in cfg.snomin_kwargs.items()}
             self.engine.apply_action(signals.apply_n_snomin, amount=amount, **kw)
@@ -217,7 +219,7 @@ class WofostEnv(VectorEnv):
             else:
                 x = getattr(eng.drv, v.name)
             x = torch.as_tensor(x, dtype=self.dtype, device=self.device)
-            if x.ndim == 2:                           # per-layer variable (N, n_layers)
+            if x.ndim == 2:  # per-layer variable (N, n_layers)
                 if v.layer is not None:
                     x = x[:, v.layer]
                 elif v.reduce in ("min", "max"):

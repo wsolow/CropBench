@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched/tensor version for CropBench (2026): every variable is a torch tensor of shape (N,)
@@ -8,11 +7,11 @@ import logging
 import torch
 
 from pcse import exceptions as exc
-from pcse.batch.traits import collect_decls, coerce, zero_value, decode
 from pcse.base.variablekiosk import VariableKiosk
+from pcse.batch.traits import coerce, collect_decls, decode, zero_value
 
 
-class ParamTemplate(object):
+class ParamTemplate:
     """Template for storing parameter values as per-env tensors.
 
     ``parvalues`` must be a ``BatchParameterProvider`` (see pcse.base.parameter_providers).
@@ -24,7 +23,7 @@ class ParamTemplate(object):
         object.__setattr__(self, "_decls", decls)
         for parname, decl in decls.items():
             if parname not in parvalues:
-                msg = "Value for parameter %s missing." % parname
+                msg = f"Value for parameter {parname} missing."
                 raise exc.ParameterError(msg)
             object.__setattr__(self, parname, parvalues.batch_value(parname, decl))
 
@@ -32,7 +31,7 @@ class ParamTemplate(object):
         if attr.startswith("_") or attr in self._decls:
             object.__setattr__(self, attr, value)
         else:
-            msg = "Assignment to non-existing attribute '%s' prevented." % attr
+            msg = f"Assignment to non-existing attribute '{attr}' prevented."
             raise AttributeError(msg)
 
     def trait_names(self):
@@ -40,8 +39,7 @@ class ParamTemplate(object):
 
 
 def check_publish(publish):
-    """ Convert the list of published variables to a set with unique elements.
-    """
+    """Convert the list of published variables to a set with unique elements."""
     if publish is None:
         publish = []
     elif isinstance(publish, str):
@@ -79,13 +77,12 @@ def masked_merge(mask, new, old):
     return torch.where(_bmask(mask, new), new, old)
 
 
-class StatesRatesCommon(object):
+class StatesRatesCommon:
     _vartype = None
 
     def __init__(self, kiosk=None, publish=None):
         if not isinstance(kiosk, VariableKiosk):
-            msg = ("Variable Kiosk must be provided when instantiating rate " +
-                   "or state variables.")
+            msg = "Variable Kiosk must be provided when instantiating rate " + "or state variables."
             raise RuntimeError(msg)
         d = self.__dict__
         d["_kiosk"] = kiosk
@@ -94,14 +91,12 @@ class StatesRatesCommon(object):
         publish = check_publish(publish)
         unknown = publish - set(d["_decls"])
         if unknown:
-            msg = ("Unknown variable(s) specified with the publish " +
-                   "keyword: %s") % unknown
+            msg = ("Unknown variable(s) specified with the publish " + "keyword: %s") % unknown
             raise exc.PCSEError(msg)
         d["_published"] = publish
         for attr in d["_decls"]:
             kiosk.register_variable(id(self), attr, type=self._vartype, publish=attr in publish)
 
-    # ------------------------------------------------------------------ attribute access
     def __setattr__(self, name, value):
         d = self.__dict__
         decl = d["_decls"].get(name)
@@ -120,7 +115,6 @@ class StatesRatesCommon(object):
     def trait_names(self):
         return list(self._decls)
 
-    # ------------------------------------------------------------------ batch helpers
     def snapshot(self):
         d = self.__dict__
         return {k: d.get(k) for k in d["_decls"]}
@@ -155,8 +149,7 @@ class StatesRatesCommon(object):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
 
@@ -166,6 +159,7 @@ class StatesTemplate(StatesRatesCommon):
 
     Initial values are given as keywords; Python scalars are broadcast to (N,).
     """
+
     _vartype = "S"
 
     def __init__(self, kiosk=None, publish=None, **kwargs):
@@ -174,11 +168,10 @@ class StatesTemplate(StatesRatesCommon):
             if attr in kwargs:
                 setattr(self, attr, kwargs.pop(attr))
             else:
-                msg = "Initial value for state %s missing." % attr
+                msg = f"Initial value for state {attr} missing."
                 raise exc.PCSEError(msg)
         if len(kwargs) > 0:
-            msg = ("Initial value given for unknown state variable(s): " +
-                   "%s") % kwargs.keys()
+            msg = ("Initial value given for unknown state variable(s): " + "%s") % kwargs.keys()
             self.logger.warning(msg)
 
     def touch(self):
@@ -216,11 +209,12 @@ class RatesTemplate(StatesRatesCommon):
     """Rate variables; Float/Int/Bool rates start at zero and are zeroed by ``zerofy()``.
     Tensor-valued rates keep their value (like array rates in scalar PCSE) and start as None.
     """
+
     _vartype = "R"
 
     def __init__(self, kiosk=None, publish=None):
         StatesRatesCommon.__init__(self, kiosk, publish)
-        self.__dict__["_zeros"] = {}   # name -> zero tensor set by zerofy (identity marks "untouched")
+        self.__dict__["_zeros"] = {}  # name -> zero tensor set by zerofy (identity marks "untouched")
         for name, decl in self._decls.items():
             self.__dict__[name] = zero_value(decl, self._ctx)
         self.zerofy()
@@ -245,7 +239,7 @@ class RatesTemplate(StatesRatesCommon):
         for name, decl in d["_decls"].items():
             new = d.get(name)
             if decl.kind in ("float", "int", "bool"):
-                if new is zeros.get(name):      # untouched since zerofy: still zero everywhere
+                if new is zeros.get(name):  # untouched since zerofy: still zero everywhere
                     continue
                 z = zero_value(decl, ctx)
                 setattr(self, name, torch.where(mask, new, z))

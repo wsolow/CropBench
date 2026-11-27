@@ -1,15 +1,15 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched/tensor version for CropBench (2026).
 import torch
-from pcse.traitlets import Instance
-from pcse.batch.traits import Float, Bool, Date, Enum, Afgen as AfgenTrait
-from pcse.batch.ops import limit, where, safe_div
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from pcse import signals
 
+from pcse import signals
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import limit, safe_div, where
+from pcse.batch.traits import Afgen as AfgenTrait
+from pcse.batch.traits import Bool, Date, Enum, Float
+from pcse.decorators import prepare_rates, prepare_states
+from pcse.traitlets import Instance
 
 """Phenological development (DVS) including vernalisation, batched.
 
@@ -33,22 +33,23 @@ def _day_ord(ctx, day):
 class Vernalisation(SimulationObject):
     """Vernalisation (batched). Only active in the vegetative stage of crops with IDSL >= 2
     (mask key 'vernalisation', set by DVS_Phenology)."""
+
     _hidden = ("_force_vernalisation",)
 
     class Parameters(ParamTemplate):
-        VERNSAT = Float(-99.)     # Saturated vernalisation requirements
-        VERNBASE = Float(-99.)     # Base vernalisation requirements
-        VERNRTB = AfgenTrait()    # Vernalisation temperature response
-        VERNDVS = Float(-99.)     # Critical DVS for vernalisation fulfillment
+        VERNSAT = Float(-99.0)  # Saturated vernalisation requirements
+        VERNBASE = Float(-99.0)  # Base vernalisation requirements
+        VERNRTB = AfgenTrait()  # Vernalisation temperature response
+        VERNDVS = Float(-99.0)  # Critical DVS for vernalisation fulfillment
 
     class RateVariables(RatesTemplate):
-        VERNR = Float(-99.)        # Rate of vernalisation
-        VERNFAC = Float(-99.)      # Red. factor for phenol. devel.
+        VERNR = Float(-99.0)  # Rate of vernalisation
+        VERNFAC = Float(-99.0)  # Red. factor for phenol. devel.
 
     class StateVariables(StatesTemplate):
-        VERN = Float(-99.)              # Vernalisation state
-        DOV = Date()                    # Day when vernalisation requirements are fulfilled
-        ISVERNALISED = Bool()           # True when VERNSAT is reached and
+        VERN = Float(-99.0)  # Vernalisation state
+        DOV = Date()  # Day when vernalisation requirements are fulfilled
+        ISVERNALISED = Bool()  # True when VERNSAT is reached and
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
@@ -59,7 +60,7 @@ class Vernalisation(SimulationObject):
         self.states = self.StateVariables(kiosk, publish=["ISVERNALISED"], **vals)
 
     def _init_states(self, day):
-        return dict(VERN=0., DOV=None, ISVERNALISED=False, _force_vernalisation=False)
+        return {"VERN": 0.0, "DOV": None, "ISVERNALISED": False, "_force_vernalisation": False}
 
     @prepare_rates
     def calc_rates(self, day, drv):
@@ -71,9 +72,9 @@ class Vernalisation(SimulationObject):
         notv = ~states.ISVERNALISED
         below = DVS < params.VERNDVS
         act = notv & below
-        rates.VERNR = where(act, params.VERNRTB(drv.TEMP), 0.)
-        r = (states.VERN - params.VERNBASE)/(params.VERNSAT-params.VERNBASE)
-        rates.VERNFAC = where(act, limit(0., 1., r), 1.0)
+        rates.VERNR = where(act, params.VERNRTB(drv.TEMP), 0.0)
+        r = (states.VERN - params.VERNBASE) / (params.VERNSAT - params.VERNBASE)
+        rates.VERNFAC = where(act, limit(0.0, 1.0, r), 1.0)
         self._force_vernalisation = self._force_vernalisation | (notv & ~below)
 
     @prepare_states
@@ -90,32 +91,33 @@ class Vernalisation(SimulationObject):
 
 class DVS_Phenology(SimulationObject):
     """Implements the algorithms for phenologic development in WOFOST (batched)."""
+
     vernalisation = Instance(Vernalisation)
 
     class Parameters(ParamTemplate):
-        TSUMEM = Float(-99.)  # Temp. sum for emergence
-        TBASEM = Float(-99.)  # Base temp. for emergence
-        TEFFMX = Float(-99.)  # Max eff temperature for emergence
-        TSUM1  = Float(-99.)  # Temperature sum emergence to anthesis
-        TSUM2  = Float(-99.)  # Temperature sum anthesis to maturity
-        IDSL   = Float(-99.)  # Switch for photoperiod (1) and vernalisation (2)
-        DLO    = Float(-99.)  # Optimal day length for phenol. development
-        DLC    = Float(-99.)  # Critical day length for phenol. development
-        DVSI   = Float(-99.)  # Initial development stage
-        DVSEND = Float(-99.)  # Final development stage
-        DTSMTB = AfgenTrait() # Temperature response function for phenol. development
+        TSUMEM = Float(-99.0)  # Temp. sum for emergence
+        TBASEM = Float(-99.0)  # Base temp. for emergence
+        TEFFMX = Float(-99.0)  # Max eff temperature for emergence
+        TSUM1 = Float(-99.0)  # Temperature sum emergence to anthesis
+        TSUM2 = Float(-99.0)  # Temperature sum anthesis to maturity
+        IDSL = Float(-99.0)  # Switch for photoperiod (1) and vernalisation (2)
+        DLO = Float(-99.0)  # Optimal day length for phenol. development
+        DLC = Float(-99.0)  # Critical day length for phenol. development
+        DVSI = Float(-99.0)  # Initial development stage
+        DVSEND = Float(-99.0)  # Final development stage
+        DTSMTB = AfgenTrait()  # Temperature response function for phenol. development
         CROP_START_TYPE = Enum(signals.CROP_START_TYPES)
         CROP_END_TYPE = Enum(signals.CROP_END_TYPES)
 
     class RateVariables(RatesTemplate):
-        DTSUME = Float(-99.)  # increase in temperature sum for emergence
-        DTSUM  = Float(-99.)  # increase in temperature sum
-        DVR    = Float(-99.)  # development rate
+        DTSUME = Float(-99.0)  # increase in temperature sum for emergence
+        DTSUM = Float(-99.0)  # increase in temperature sum
+        DVR = Float(-99.0)  # development rate
 
     class StateVariables(StatesTemplate):
-        DVS = Float(-99.)  # Development stage
-        TSUM = Float(-99.)  # Temperature sum state
-        TSUME = Float(-99.)  # Temperature sum for emergence state
+        DVS = Float(-99.0)  # Development stage
+        TSUM = Float(-99.0)  # Temperature sum state
+        TSUME = Float(-99.0)  # Temperature sum for emergence state
         DOS = Date()  # Day of sowing
         DOE = Date()  # Day of emergence
         DOA = Date()  # Day of anthesis
@@ -148,8 +150,17 @@ class DVS_Phenology(SimulationObject):
         DOE = torch.where(emerg, dord, none)
         DOS = torch.where(emerg, none, dord)
         DVS = where(emerg, p.DVSI, -0.1)
-        return dict(TSUM=0., TSUME=0., DVS=DVS, DOS=DOS, DOE=DOE, DOA=None, DOM=None,
-                    DOH=None, STAGE=STAGE)
+        return {
+            "TSUM": 0.0,
+            "TSUME": 0.0,
+            "DVS": DVS,
+            "DOS": DOS,
+            "DOE": DOE,
+            "DOA": None,
+            "DOM": None,
+            "DOH": None,
+            "STAGE": STAGE,
+        }
 
     def _vern_mask(self):
         """Envs in which the vernalisation sub-model runs this phase."""
@@ -164,25 +175,24 @@ class DVS_Phenology(SimulationObject):
         s = self.states
 
         # Day length sensitivity
-        DAYLP = drv.DAYLP            # photoperiodic daylength, precomputed with the weather
-        DVRED = where(p.IDSL >= 1, limit(0., 1., safe_div(DAYLP - p.DLC, p.DLO - p.DLC)), 1.)
+        DAYLP = drv.DAYLP  # photoperiodic daylength, precomputed with the weather
+        DVRED = where(p.IDSL >= 1, limit(0.0, 1.0, safe_div(DAYLP - p.DLC, p.DLO - p.DLC)), 1.0)
 
         # Vernalisation
-        VERNFAC = 1.
+        VERNFAC = 1.0
         if self.vernalisation is not None:
             vmask = self._vern_mask()
             self.vernalisation.calc_rates(day, drv)
-            VERNFAC = where(vmask, self.kiosk["VERNFAC"], 1.)
+            VERNFAC = where(vmask, self.kiosk["VERNFAC"], 1.0)
 
         em = s.STAGE == EMERGING
         veg = s.STAGE == VEGETATIVE
         rep = s.STAGE == REPRODUCTIVE
-        DTSUME_em = limit(0., (p.TEFFMX - p.TBASEM), (drv.TEMP - p.TBASEM))
+        DTSUME_em = limit(0.0, (p.TEFFMX - p.TBASEM), (drv.TEMP - p.TBASEM))
         DTSMT = p.DTSMTB(drv.TEMP)
-        r.DTSUME = where(em, DTSUME_em, 0.)
-        r.DTSUM = where(veg, DTSMT * VERNFAC * DVRED, where(rep, DTSMT, 0.))
-        r.DVR = where(em, 0.1 * DTSUME_em/p.TSUMEM,
-                      where(veg, r.DTSUM/p.TSUM1, where(rep, r.DTSUM/p.TSUM2, 0.)))
+        r.DTSUME = where(em, DTSUME_em, 0.0)
+        r.DTSUM = where(veg, DTSMT * VERNFAC * DVRED, where(rep, DTSMT, 0.0))
+        r.DVR = where(em, 0.1 * DTSUME_em / p.TSUMEM, where(veg, r.DTSUM / p.TSUM1, where(rep, r.DTSUM / p.TSUM2, 0.0)))
 
     @prepare_states
     def integrate(self, day, delt=1.0):
@@ -209,26 +219,30 @@ class DVS_Phenology(SimulationObject):
         s.DOE = torch.where(em, dord, s.DOE)
         s.DOA = torch.where(veg, dord, s.DOA)
         s.DOM = torch.where(rep, dord, s.DOM)
-        s.DVS = where(em, 0., where(veg, 1.0, where(rep, p.DVSEND, s.DVS)))
-        s.STAGE = torch.where(em, torch.full_like(stage, VEGETATIVE),
-                              torch.where(veg, torch.full_like(stage, REPRODUCTIVE),
-                                          torch.where(rep, torch.full_like(stage, MATURE), stage)))
+        s.DVS = where(em, 0.0, where(veg, 1.0, where(rep, p.DVSEND, s.DVS)))
+        s.STAGE = torch.where(
+            em,
+            torch.full_like(stage, VEGETATIVE),
+            torch.where(
+                veg, torch.full_like(stage, REPRODUCTIVE), torch.where(rep, torch.full_like(stage, MATURE), stage)
+            ),
+        )
 
-        endtype_ok = (p.CROP_END_TYPE == signals.CROP_END_TYPES.index("maturity")) | \
-                     (p.CROP_END_TYPE == signals.CROP_END_TYPES.index("earliest"))
+        endtype_ok = (p.CROP_END_TYPE == signals.CROP_END_TYPES.index("maturity")) | (
+            p.CROP_END_TYPE == signals.CROP_END_TYPES.index("earliest")
+        )
         fin = rep & endtype_ok & active
         # always sent (masked): no device sync
-        ftype = torch.full((ctx.n,), signals.FINISH_TYPES.index("maturity"), dtype=torch.int64,
-                           device=ctx.device)
-        self._send_signal(signal=signals.crop_finish, day=day, mask=fin,
-                          finish_type=ftype, crop_delete=True)
+        ftype = torch.full((ctx.n,), signals.FINISH_TYPES.index("maturity"), dtype=torch.int64, device=ctx.device)
+        self._send_signal(signal=signals.crop_finish, day=day, mask=fin, finish_type=ftype, crop_delete=True)
 
     def _on_CROP_FINISH(self, day, mask=None, finish_type=None):
         """Day of harvest (DOH) for envs finished by harvest/earliest."""
         if mask is None or finish_type is None:
             return
-        harvest = (finish_type == signals.FINISH_TYPES.index("harvest")) | \
-                  (finish_type == signals.FINISH_TYPES.index("earliest"))
+        harvest = (finish_type == signals.FINISH_TYPES.index("harvest")) | (
+            finish_type == signals.FINISH_TYPES.index("earliest")
+        )
         m = mask & harvest
         self.states.DOH = torch.where(m, _day_ord(self.ctx, day), self.states.DOH)
 

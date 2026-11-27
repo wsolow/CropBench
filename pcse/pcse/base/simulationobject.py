@@ -1,18 +1,16 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-import types
 import logging
-
-import torch
+import types
 from datetime import date
 
-from pcse.base.dispatcher import DispatcherObject
-from pcse.traitlets import HasTraits, Instance, Dict
-from pcse import exceptions as exc
-from pcse.base.variablekiosk import VariableKiosk
-from pcse.base.states_rates import StatesTemplate, RatesTemplate, ParamTemplate
+import torch
 
+from pcse import exceptions as exc
+from pcse.base.dispatcher import DispatcherObject
+from pcse.base.states_rates import ParamTemplate, RatesTemplate, StatesTemplate
+from pcse.base.variablekiosk import VariableKiosk
+from pcse.traitlets import Dict, HasTraits, Instance
 
 
 class SimulationObject(HasTraits, DispatcherObject):
@@ -47,31 +45,28 @@ class SimulationObject(HasTraits, DispatcherObject):
         HasTraits.__init__(self, *args, **kwargs)
 
         # Check that day variable is specified
-        if not (isinstance(day, date) or hasattr(day, "ord")):   # date or BatchDate
-            this = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
-            msg = ("%s should be instantiated with the simulation start " +
-                   "day as first argument!")
+        if not (isinstance(day, date) or hasattr(day, "ord")):  # date or BatchDate
+            this = f"{self.__class__.__module__}.{self.__class__.__name__}"
+            msg = "%s should be instantiated with the simulation start " + "day as first argument!"
             raise exc.PCSEError(msg % this)
 
         # Check that kiosk variable is specified and assign to self
         if not isinstance(kiosk, VariableKiosk):
-            this = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
-            msg = ("%s should be instantiated with the VariableKiosk " +
-                   "as second argument!")
+            this = f"{self.__class__.__module__}.{self.__class__.__name__}"
+            msg = "%s should be instantiated with the VariableKiosk " + "as second argument!"
             raise exc.PCSEError(msg % this)
         self.kiosk = kiosk
         self._mask_key = getattr(type(self), "_default_mask_key", None)
         self.initialize(day, kiosk, *args, **kwargs)
-        self.logger.debug("Component successfully initialized on %s!" % day)
+        self.logger.debug(f"Component successfully initialized on {day}!")
 
     def initialize(self, *args, **kwargs):
-        msg = "`initialize` method not yet implemented on %s" % self.__class__.__name__
+        msg = f"`initialize` method not yet implemented on {self.__class__.__name__}"
         raise NotImplementedError(msg)
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
     @property
@@ -79,35 +74,32 @@ class SimulationObject(HasTraits, DispatcherObject):
         return self.kiosk.ctx
 
     def integrate(self, *args, **kwargs):
-        msg = "`integrate` method not yet implemented on %s" % self.__class__.__name__
+        msg = f"`integrate` method not yet implemented on {self.__class__.__name__}"
         raise NotImplementedError(msg)
 
     def calc_rates(self, *args, **kwargs):
-        msg = "`calc_rates` method not yet implemented on %s" % self.__class__.__name__
+        msg = f"`calc_rates` method not yet implemented on {self.__class__.__name__}"
         raise NotImplementedError(msg)
 
     def __setattr__(self, attr, value):
         # Attributes starting with '_', functions, declared traits and declared hidden state
         # can be assigned; everything else is prevented (as in scalar PCSE).
         if attr in type(self)._hidden:
-            if isinstance(value, torch.Tensor) and value.is_floating_point() and \
-                    value.dtype != self.kiosk.ctx.dtype:
+            if isinstance(value, torch.Tensor) and value.is_floating_point() and value.dtype != self.kiosk.ctx.dtype:
                 value = value.to(self.kiosk.ctx.dtype)
             object.__setattr__(self, attr, value)
         elif attr.startswith("_") or type(value) is types.FunctionType:
             HasTraits.__setattr__(self, attr, value)
         elif attr in type(self)._hidden:
-            if isinstance(value, torch.Tensor) and value.is_floating_point() and \
-                    value.dtype != self.kiosk.ctx.dtype:
+            if isinstance(value, torch.Tensor) and value.is_floating_point() and value.dtype != self.kiosk.ctx.dtype:
                 value = value.to(self.kiosk.ctx.dtype)
             object.__setattr__(self, attr, value)
         elif hasattr(self, attr):
             HasTraits.__setattr__(self, attr, value)
         else:
-            msg = "Assignment to non-existing attribute '%s' prevented." % attr
+            msg = f"Assignment to non-existing attribute '{attr}' prevented."
             raise AttributeError(msg)
 
-    # ------------------------------------------------------------------ masks / hidden state
     def _get_mask(self):
         return self.kiosk.ctx.mask(self._mask_key)
 
@@ -119,6 +111,7 @@ class SimulationObject(HasTraits, DispatcherObject):
         if not old:
             return
         from pcse.base.states_rates import masked_merge
+
         d = self.__dict__
         for k, o in old.items():
             new = d.get(k)
@@ -135,7 +128,6 @@ class SimulationObject(HasTraits, DispatcherObject):
             return ctx.full(v, torch.bool)
         return ctx.full(float(v))
 
-    # ------------------------------------------------------------------ reset
     def reset(self, day, mask):
         """Re-initialise this component and its children for the envs in ``mask``."""
         order = self._reset_order
@@ -151,6 +143,7 @@ class SimulationObject(HasTraits, DispatcherObject):
 
     def _reset_self(self, day, mask):
         from pcse.base.states_rates import masked_merge
+
         if hasattr(self, "_init_states"):
             vals = dict(self._init_states(day))
             hidden = {k: vals.pop(k) for k in list(vals) if k in type(self)._hidden}
@@ -170,10 +163,8 @@ class SimulationObject(HasTraits, DispatcherObject):
                 out.append((name, attr))
         return out
 
-    # ------------------------------------------------------------------ variables
     def get_variable(self, varname):
-        """ Return the value (tensor) of the specified state, rate or hidden variable.
-        """
+        """Return the value (tensor) of the specified state, rate or hidden variable."""
         value = None
         if self.states is not None and varname in self.states._decls:
             value = getattr(self.states, varname)
@@ -200,29 +191,31 @@ class SimulationObject(HasTraits, DispatcherObject):
         return None
 
     def set_variable(self, varname, value, incr):
-        """ Sets the value of the specified state or rate variable (see scalar PCSE).
-        """
-        method_name = "_set_variable_%s" % varname.strip()
+        """Sets the value of the specified state or rate variable (see scalar PCSE)."""
+        method_name = f"_set_variable_{varname.strip()}"
         try:
             method_obj = getattr(self, method_name)
             rv = method_obj(value)
             if not isinstance(rv, dict):
-                msg = ("Method %s on '%s' should return a dict with the increment of the " +
-                       "updated state variables!") % (method_name, self.__class__.__name__)
+                msg = (
+                    "Method %s on '%s' should return a dict with the increment of the " + "updated state variables!"
+                ) % (method_name, self.__class__.__name__)
                 raise exc.PCSEError(msg)
             incr.update(rv)
         except AttributeError:  # method is not present: just continue
             pass
         except TypeError:  # method is present but is not callable: error!
-            msg = ("Method '%s' on '%s' could not be called by 'set_variable()': " +
-                   "check your code!") % (method_name, self.__class__.__name__)
+            msg = ("Method '%s' on '%s' could not be called by 'set_variable()': " + "check your code!") % (
+                method_name,
+                self.__class__.__name__,
+            )
             raise exc.PCSEError(msg)
 
         for simobj in self.subSimObjects:
             simobj.set_variable(varname, value, incr)
 
     def _delete(self):
-        """ Runs the _delete() methods on the states/rates objects and recurses
+        """Runs the _delete() methods on the states/rates objects and recurses
         trough the list of subSimObjects.
         """
         if self.states is not None:
@@ -236,13 +229,11 @@ class SimulationObject(HasTraits, DispatcherObject):
 
     @property
     def subSimObjects(self):
-        """ Return SimulationObjects embedded within self (in construction order).
-        """
+        """Return SimulationObjects embedded within self (in construction order)."""
         return [o for _, o in self._children()]
 
     def finalize(self, day, mask=None):
-        """ Run the finalize call on sub-simulation objects (for the envs in ``mask``).
-        """
+        """Run the finalize call on sub-simulation objects (for the envs in ``mask``)."""
         for simobj in self.subSimObjects:
             simobj.finalize(day, mask)
 
@@ -254,8 +245,7 @@ class SimulationObject(HasTraits, DispatcherObject):
             simobj.touch()
 
     def zerofy(self):
-        """Zerofy the value of all rate variables of this and any sub-SimulationObjects.
-        """
+        """Zerofy the value of all rate variables of this and any sub-SimulationObjects."""
         if self.rates is not None:
             self.rates.zerofy()
         for simobj in self.subSimObjects:
@@ -294,9 +284,8 @@ class AncillaryObject(HasTraits, DispatcherObject):
 
         # Check that kiosk variable is specified and assign to self
         if not isinstance(kiosk, VariableKiosk):
-            this = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
-            msg = "%s should be instantiated with the VariableKiosk " \
-                  "as second argument!"
+            this = f"{self.__class__.__module__}.{self.__class__.__name__}"
+            msg = "%s should be instantiated with the VariableKiosk as second argument!"
             raise RuntimeError(msg % this)
 
         self.kiosk = kiosk
@@ -305,15 +294,12 @@ class AncillaryObject(HasTraits, DispatcherObject):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
     def __setattr__(self, attr, value):
-        if attr.startswith("_"):
-            HasTraits.__setattr__(self, attr, value)
-        elif hasattr(self, attr):
+        if attr.startswith("_") or hasattr(self, attr):
             HasTraits.__setattr__(self, attr, value)
         else:
-            msg = "Assignment to non-existing attribute '%s' prevented." % attr
+            msg = f"Assignment to non-existing attribute '{attr}' prevented."
             raise AttributeError(msg)

@@ -16,6 +16,7 @@ addresses, and the step's results must be written back into them:
 Tensors that are never replaced (parameters, tables, the in-place output/action buffers) are
 read in place. Everything else about the SimulationObjects is unchanged.
 """
+
 from __future__ import annotations
 
 import torch
@@ -27,7 +28,7 @@ def _walkable(v):
     if isinstance(v, (dict, list, tuple)):
         return True
     mod = type(v).__module__ or ""
-    if not (mod.startswith("pcse") or mod.startswith("traitlets")):
+    if not (mod.startswith(("pcse", "traitlets"))):
         return False
     if mod.startswith(_SKIP_MODULES) or type(v).__name__ in ("WeatherDataContainer",):
         return False
@@ -39,7 +40,7 @@ def tensor_paths(root, skip=()):
     and tuples. A path is a tuple of (kind, key) steps from the root ('d' dict item, 'l' list
     item, 't' tuple item, 'o' attribute), so it stays valid when containers are replaced."""
     out = {}
-    seen = set(id(s) for s in skip)
+    seen = {id(s) for s in skip}
     stack = [((), root)]
     while stack:
         path, obj = stack.pop()
@@ -90,7 +91,7 @@ def set_path(root, path, value):
         if kind == "o":
             obj.__dict__[k] = value
             return
-        items = list(obj)          # tuple: rebuild and rebind it in its parent
+        items = list(obj)  # tuple: rebuild and rebind it in its parent
         items[k] = value
         value = type(obj)._make(items) if hasattr(type(obj), "_make") else type(obj)(items)
 
@@ -102,8 +103,8 @@ class StepGraph:
         self.engine = engine
         self.step_fn = step_fn
         self.skip = skip
-        self.state = None        # set of path keys replaced every step
-        self.split = set()       # paths that must not share an input buffer
+        self.state = None  # set of path keys replaced every step
+        self.split = set()  # paths that must not share an input buffer
         self.graph = None
         self.copies = 0
 
@@ -130,7 +131,7 @@ class StepGraph:
         paths = tensor_paths(self.engine, self.skip)
         missing = [p for p in self.state if p not in paths]
         if missing:
-            raise RuntimeError("CUDA graph: state paths disappeared: %s" % missing[:4])
+            raise RuntimeError(f"CUDA graph: state paths disappeared: {missing[:4]}")
         clones, start = {}, {}
         for p in sorted(self.state, key=len, reverse=True):
             t = paths[p]
@@ -148,7 +149,7 @@ class StepGraph:
             after = tensor_paths(self.engine, self.skip)
             extra = [p for p, t in after.items() if p in paths and p not in self.state and t is not paths[p]]
             if extra:
-                raise RuntimeError("CUDA graph: tensors replaced outside the recorded state: %s" % extra[:4])
+                raise RuntimeError(f"CUDA graph: tensors replaced outside the recorded state: {extra[:4]}")
             done = {}
             for p in self.state:
                 b, a = after[p], start[p]
@@ -157,7 +158,7 @@ class StepGraph:
                 prev = done.get(id(a))
                 if prev is not None:
                     if prev is not b:
-                        raise RuntimeError("CUDA graph: aliased state diverged at %s" % (p,))
+                        raise RuntimeError(f"CUDA graph: aliased state diverged at {p}")
                     continue
                 a.copy_(b.detach())
                 done[id(a)] = b

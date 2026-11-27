@@ -12,6 +12,7 @@ The slope is computed on the fly from the tensors, so gradients flow to the y va
 x knots and to the query q. Segment indices are discrete (no gradient), matching the
 exact-only policy.
 """
+
 from __future__ import annotations
 
 import torch
@@ -23,7 +24,7 @@ def check_x_ascending(tbl_xy):
     y_list = list(tbl_xy[1::2])
     n = len(x_list)
     rng = list(range(1, n))
-    x_asc = [True if (x_list[i] > x_list[i - 1]) else False for i in rng]
+    x_asc = [(x_list[i] > x_list[i - 1]) for i in rng]
     sum_break = sum([1 if (x0 ^ x1) else 0 for x0, x1 in zip(x_asc, x_asc[1:])])
     if sum_break == 0:
         x, y = x_list, y_list
@@ -34,7 +35,7 @@ def check_x_ascending(tbl_xy):
                 x.append(x_list[i])
                 y.append(y_list[i])
     else:
-        raise ValueError("X values for AFGEN input list not strictly ascending: %s" % x_list)
+        raise ValueError(f"X values for AFGEN input list not strictly ascending: {x_list}")
     return [float(v) for v in x], [float(v) for v in y]
 
 
@@ -65,8 +66,9 @@ class BatchAfgen:
         K = x.shape[-1]
         idx = torch.arange(K, device=x.device)
         self._valid = idx < n_valid.unsqueeze(-1)
-        self._x_search = torch.where(self._valid, x.detach(),
-                                     torch.full((), float("inf"), dtype=x.dtype, device=x.device)).contiguous()
+        self._x_search = torch.where(
+            self._valid, x.detach(), torch.full((), float("inf"), dtype=x.dtype, device=x.device)
+        ).contiguous()
         self._last = (n_valid - 1).clamp(min=0).unsqueeze(-1)
         # precomputed per table (same arithmetic as the per-call formulas of pcse.util.Afgen):
         # segment slopes, first/last points, and a stacked (x, y, slope) table for one gather
@@ -78,7 +80,7 @@ class BatchAfgen:
             slope = torch.cat([slope, torch.zeros_like(slope[..., :1])], dim=-1)
         else:
             slope = torch.zeros_like(x)
-        self._seg = torch.stack([x, y, slope], dim=-1).contiguous()          # (*B, K, 3)
+        self._seg = torch.stack([x, y, slope], dim=-1).contiguous()  # (*B, K, 3)
         self._imax = (self._last - 1).clamp(min=0)
         self._imin = torch.zeros((), dtype=self._imax.dtype, device=x.device)
         self._x_first, self._y_first = x[..., 0], y[..., 0]
@@ -86,7 +88,6 @@ class BatchAfgen:
         self._y_last = torch.gather(y, -1, self._last).squeeze(-1)
         self._memo_q = self._memo_v = None
 
-    # ------------------------------------------------------------------ construction
     @classmethod
     def from_tables(cls, tables, dtype=torch.float64, device="cpu", requires_grad=False):
         """``tables``: nested lists ending in flat [x0, y0, x1, y1, ...] tables, e.g. N tables
@@ -115,10 +116,9 @@ class BatchAfgen:
         n = torch.full(x.shape[:-1], x.shape[-1], dtype=torch.int64, device=x.device)
         return cls(x, y, n)
 
-    # ------------------------------------------------------------------ evaluation
     def __call__(self, q):
         """Value at q (tensor of shape ``*B`` or broadcastable, or a number); ~11 kernels."""
-        if q is self._memo_q:          # same argument object (e.g. a parameter): cached result
+        if q is self._memo_q:  # same argument object (e.g. a parameter): cached result
             return self._memo_v
         x_first = self._x_first
         lead = x_first.shape
@@ -150,9 +150,11 @@ class BatchAfgen:
         return BatchAfgen(nx, ny, self.n_valid)
 
     def to(self, dtype=None, device=None):
-        return BatchAfgen(self.x.to(dtype=dtype or self.x.dtype, device=device or self.x.device),
-                          self.y.to(dtype=dtype or self.y.dtype, device=device or self.y.device),
-                          self.n_valid.to(device or self.x.device))
+        return BatchAfgen(
+            self.x.to(dtype=dtype or self.x.dtype, device=device or self.x.device),
+            self.y.to(dtype=dtype or self.y.dtype, device=device or self.y.device),
+            self.n_valid.to(device or self.x.device),
+        )
 
     def __repr__(self):
         return f"BatchAfgen(shape={tuple(self.x.shape)})"

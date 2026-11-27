@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2014 Alterra, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), April 2014
 import copy
@@ -6,14 +5,18 @@ import re
 
 from pcse.exceptions import PCSEError
 
+
 class XYPairsError(PCSEError):
     pass
+
 
 class LengthError(PCSEError):
     pass
 
+
 class DuplicateError(PCSEError):
     pass
+
 
 class CABOFileReader(dict):
     """Reads CABO files with model parameter definitions.
@@ -81,7 +84,7 @@ class CABOFileReader(dict):
         t = []
         for line in filecontents:
             line = line.strip(" \n\r")
-            if len(line)>0:
+            if len(line) > 0:
                 t.append(line)
         return t
 
@@ -95,10 +98,7 @@ class CABOFileReader(dict):
         return t
 
     def _is_comment(self, line):
-        if line.startswith("*"):
-            return True
-        else:
-            return False
+        return bool(line.startswith("*"))
 
     def _find_header(self, filecontents):
         """Parses and strips header marked with '*' at the beginning of
@@ -144,25 +144,26 @@ class CABOFileReader(dict):
         tables = ""
 
         for line in filecontents:
-            if line.find("'") != -1: # string parameter
-                strings += (line + " ")
-            elif line.find(",") != -1: # table parameter
-                tables += (line + " ")
+            if line.find("'") != -1:  # string parameter
+                strings += line + " "
+            elif line.find(",") != -1:  # table parameter
+                tables += line + " "
             else:
-                scalars += (line + " ")
+                scalars += line + " "
 
         return scalars, strings, tables
 
     def _find_individual_pardefs(self, regexp, parsections):
-        """Splits the string into individual parameters definitions.
-        """
+        """Splits the string into individual parameters definitions."""
         par_definitions = re.findall(regexp, parsections)
         rest = re.sub(regexp, "", parsections)
         rest = rest.replace(";", "")
         if rest.strip() != "":
-            msg = "Failed to parse the CABO file!\n" +\
-                  ("Found the following parameter definitions:\n %s" % par_definitions) + \
-                  ("Failed to parse:\n %s" % rest)
+            msg = (
+                "Failed to parse the CABO file!\n"
+                + (f"Found the following parameter definitions:\n {par_definitions}")
+                + (f"Failed to parse:\n {rest}")
+            )
             raise PCSEError(msg)
         return par_definitions
 
@@ -197,7 +198,7 @@ class CABOFileReader(dict):
                 else:
                     value = int(valuestr)
                 self[parname] = value
-            except (ValueError) as exc:
+            except ValueError:
                 msg = "Failed to parse parameter, value: %s, %s"
                 raise PCSEError(msg % (parstr, valuestr))
 
@@ -205,9 +206,9 @@ class CABOFileReader(dict):
             try:
                 parname, valuestr = parstr.split("=", 1)
                 parname = parname.strip()
-                value = (valuestr.replace("'","")).replace('"','')
+                value = (valuestr.replace("'", "")).replace('"', "")
                 self[parname] = value
-            except (ValueError) as exc:
+            except ValueError:
                 msg = "Failed to parse parameter, value: %s, %s"
                 raise PCSEError(msg % (parstr, valuestr))
 
@@ -217,26 +218,26 @@ class CABOFileReader(dict):
             try:
                 value = self._parse_table_values(valuestr)
                 self[parname] = value
-            except (ValueError) as exc:
-                msg = "Failed to parse table parameter %s: %s" % (parname, valuestr)
+            except ValueError:
+                msg = f"Failed to parse table parameter {parname}: {valuestr}"
                 raise PCSEError(msg)
-            except (LengthError) as exc:
-                msg = "Failed to parse table parameter %s: %s. \n" % (parname, valuestr)
+            except LengthError as exc:
+                msg = f"Failed to parse table parameter {parname}: {valuestr}. \n"
                 msg += "Table parameter should contain at least 4 values "
                 msg += "instead got %i"
                 raise PCSEError(msg % exc.value[0])
-            except (XYPairsError) as exc:
-                msg = "Failed to parse table parameter %s: %s\n" % (parname, valuestr)
+            except XYPairsError:
+                msg = f"Failed to parse table parameter {parname}: {valuestr}\n"
                 msg += "Parameter should be have even number of positions."
                 raise XYPairsError(msg)
 
     def __str__(self):
         msg = ""
         for line in self.header:
-            msg += line+"\n"
+            msg += line + "\n"
         msg += "------------------------------------\n"
         for key, value in self.items():
-            msg += ("%s: %s %s\n" % (key, value, type(value)))
+            msg += f"{key}: {value} {type(value)}\n"
         return msg
 
     def copy(self):

@@ -1,11 +1,10 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-from pcse.base import ParamTemplate, SimulationObject, RatesTemplate
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject
+from pcse.batch.ops import safe_div, tmax, tmin, where
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
 from pcse.decorators import prepare_rates
-from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
-from pcse.batch.ops import tmin, tmax, where, safe_div
-
 
 """
 Class to calculate nitrogen stress factors:
@@ -19,13 +18,13 @@ class N_Stress(SimulationObject):
     class Parameters(ParamTemplate):
         NMAXLV_TB = BAfgen()
         NSLLV_TB = BAfgen()
-        NMAXRT_FR = BFloat(-99.)
-        NMAXST_FR = BFloat(-99.)
-        NRESIDLV = BFloat(-99.)
-        NRESIDST = BFloat(-99.)
-        NMAXSO = BFloat(-99.)
-        RGRLAI_MIN = BFloat(-99.)
-        RGRLAI = BFloat(-99.)
+        NMAXRT_FR = BFloat(-99.0)
+        NMAXST_FR = BFloat(-99.0)
+        NRESIDLV = BFloat(-99.0)
+        NRESIDST = BFloat(-99.0)
+        NMAXSO = BFloat(-99.0)
+        RGRLAI_MIN = BFloat(-99.0)
+        RGRLAI = BFloat(-99.0)
 
     class RateVariables(RatesTemplate):
         NSLLV = BFloat()
@@ -34,7 +33,7 @@ class N_Stress(SimulationObject):
     def initialize(self, day, kiosk, parvalues):
         self.kiosk = kiosk
         self.params = self.Parameters(parvalues)
-        self.rates = self.RateVariables(kiosk, publish = ["NSLLV", "RFRGRL"])
+        self.rates = self.RateVariables(kiosk, publish=["NSLLV", "RFRGRL"])
 
     @prepare_rates
     def __call__(self, day, drv):
@@ -53,11 +52,11 @@ class N_Stress(SimulationObject):
         NamountABGMX = k.WLV * NMAXLV + k.WST * NMAXST + k.WSO * p.NMAXSO
 
         ratio = safe_div(NamountABGMX, NamountABG)
-        NstressIndexDLV = where(ratio <= 1, 1., where(ratio > 2, 2., ratio))
+        NstressIndexDLV = where(ratio <= 1, 1.0, where(ratio > 2, 2.0, ratio))
         r.NSLLV = p.NSLLV_TB(NstressIndexDLV)
 
         # Nitrogen concentration in leaves
-        NconcentrationLV = where(k.WLV > 0, safe_div(k.NamountLV, k.WLV), 0.)
+        NconcentrationLV = where(k.WLV > 0, safe_div(k.NamountLV, k.WLV), 0.0)
 
         NstressIndexRGRLAI = tmax(0, tmin(1, (NconcentrationLV - 0.9 * NMAXLV) / (NMAXLV - 0.9 * NMAXLV)))
-        r.RFRGRL = 1 - (1.-NstressIndexRGRLAI)*(p.RGRLAI-p.RGRLAI_MIN) / p.RGRLAI
+        r.RFRGRL = 1 - (1.0 - NstressIndexRGRLAI) * (p.RGRLAI - p.RGRLAI_MIN) / p.RGRLAI

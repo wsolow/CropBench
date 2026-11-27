@@ -1,7 +1,7 @@
-from pcse.util import DotMap
-from pcse import exceptions as exc
 import torch as _torch
 
+from pcse import exceptions as exc
+from pcse.util import DotMap
 
 ROOTING_STATUS = ["rooted", "partially rooted", "potentially rooted", "never rooted"]
 
@@ -9,7 +9,7 @@ ROOTING_STATUS = ["rooted", "partially rooted", "potentially rooted", "never roo
 ROOTED, PARTIALLY_ROOTED, POTENTIALLY_ROOTED, NEVER_ROOTED = range(4)
 
 
-class BatchSoilProfile(object):
+class BatchSoilProfile:
     """Soil profile for N environments with L layers each (same L for all environments).
 
     Static layer properties are (N, L) tensors; pF curves are ``BatchAfgen`` tables of shape
@@ -19,18 +19,20 @@ class BatchSoilProfile(object):
     Curves can be overridden through the parameter provider with tensors (for gradients):
     ``SMfromPF`` / ``CONDfromPF`` as flat (N, L, 2K) tensors in PCSE layout.
     """
+
     elog10 = 2.302585092994
     Pgauss = (0.0469100770, 0.2307653449, 0.5000000000, 0.7692346551, 0.9530899230)
     Wgauss = (0.1184634425, 0.2393143352, 0.2844444444, 0.2393143352, 0.1184634425)
 
     def __init__(self, parvalues, ctx):
         from pcse.batch.afgen import BatchAfgen
+
         self.ctx = ctx
         dt, dev = ctx.dtype, ctx.device
         descs = [DotMap(d) for d in parvalues.per_env("SoilProfileDescription")]
         Ls = {len(d.SoilLayers) for d in descs}
         if len(Ls) != 1:
-            raise exc.PCSEError("All environments must have the same number of soil layers, got %s" % Ls)
+            raise exc.PCSEError(f"All environments must have the same number of soil layers, got {Ls}")
         self.L = L = Ls.pop()
         for d in descs:
             if d.get("GroundWater", None):
@@ -42,8 +44,7 @@ class BatchSoilProfile(object):
         for row in thick:
             for t in row:
                 if not (5 <= t <= 250):
-                    raise exc.PCSEError("Soil layer should have thickness between 5 and 250 cm. "
-                                        "Current value: %f" % t)
+                    raise exc.PCSEError(f"Soil layer should have thickness between 5 and 250 cm. Current value: {t:f}")
         self.Thickness = T(thick)
         self.CRAIRC = layer_attr("CRAIRC")
         self.CNRatioSOMI = layer_attr("CNRatioSOMI")
@@ -59,16 +60,24 @@ class BatchSoilProfile(object):
         cond_tables = [[list(l.CONDfromPF) for l in d.SoilLayers] for d in descs]
         ov_sm = parvalues._override.get("SMfromPF") if hasattr(parvalues, "_override") else None
         ov_cond = parvalues._override.get("CONDfromPF") if hasattr(parvalues, "_override") else None
-        self.SMfromPF = BatchAfgen.from_tensor(flat=ov_sm) if ov_sm is not None else \
-            BatchAfgen.from_tables(sm_tables, dtype=dt, device=dev)
-        self.CONDfromPF = BatchAfgen.from_tensor(flat=ov_cond) if ov_cond is not None else \
-            BatchAfgen.from_tables(cond_tables, dtype=dt, device=dev)
+        self.SMfromPF = (
+            BatchAfgen.from_tensor(flat=ov_sm)
+            if ov_sm is not None
+            else BatchAfgen.from_tables(sm_tables, dtype=dt, device=dev)
+        )
+        self.CONDfromPF = (
+            BatchAfgen.from_tensor(flat=ov_cond)
+            if ov_cond is not None
+            else BatchAfgen.from_tables(cond_tables, dtype=dt, device=dev)
+        )
         self.PFfromSM = self.SMfromPF.inverted()
         self.MFPfromPF = self._mfp_curve()
 
         # layer equality (scalar SoilLayer.__eq__: same SM and COND curves)
-        same = [[False] + [(tuple(sm[i]), tuple(cd[i])) == (tuple(sm[i - 1]), tuple(cd[i - 1]))
-                           for i in range(1, L)] for sm, cd in zip(sm_tables, cond_tables)]
+        same = [
+            [False] + [(tuple(sm[i]), tuple(cd[i])) == (tuple(sm[i - 1]), tuple(cd[i - 1])) for i in range(1, L)]
+            for sm, cd in zip(sm_tables, cond_tables)
+        ]
         self.same_as_prev = _torch.tensor(same, dtype=_torch.bool, device=dev)
 
         PFFC = self.PFFieldCapacity.unsqueeze(1).expand(-1, L)
@@ -96,7 +105,8 @@ class BatchSoilProfile(object):
     def _mfp_curve(self):
         """Matric flux potential table (scalar ``MFPCurve``) computed in torch."""
         from pcse.batch.afgen import BatchAfgen
-        x = self.SMfromPF.x            # pF values (N, L, K), padded by repeating the last point
+
+        x = self.SMfromPF.x  # pF values (N, L, K), padded by repeating the last point
         K = x.shape[-1]
         seg = []
         for j in range(K - 1):
@@ -105,7 +115,7 @@ class BatchSoilProfile(object):
             for i in range(len(self.Pgauss)):
                 PFg = x[..., j] + self.Pgauss[i] * DeltaPF
                 CON = 10.0 ** self.CONDfromPF(PFg)
-                add = add + CON * 10.0 ** PFg * self.elog10 * self.Wgauss[i]
+                add = add + CON * 10.0**PFg * self.elog10 * self.Wgauss[i]
             seg.append(add * DeltaPF)
         y = [None] * K
         y[K - 1] = _torch.zeros_like(x[..., 0])
@@ -128,15 +138,19 @@ class BatchSoilProfile(object):
         upper = self.depth_top
         RD = RD.unsqueeze(1)
         RDM = RDM.unsqueeze(1)
-        st = _torch.where(lower <= RD, ROOTED,
-                          _torch.where((upper < RD) & (RD < lower), PARTIALLY_ROOTED,
-                                       _torch.where((RD < lower) & (lower <= RDM), POTENTIALLY_ROOTED,
-                                                    NEVER_ROOTED)))
+        st = _torch.where(
+            lower <= RD,
+            ROOTED,
+            _torch.where(
+                (upper < RD) & (RD < lower),
+                PARTIALLY_ROOTED,
+                _torch.where((RD < lower) & (lower <= RDM), POTENTIALLY_ROOTED, NEVER_ROOTED),
+            ),
+        )
         one, zero = _torch.ones_like(lower), _torch.zeros_like(lower)
         Wtop_part = 1.0 - (lower - RD) / self.Thickness
         Wtop = _torch.where(st == ROOTED, one, _torch.where(st == PARTIALLY_ROOTED, Wtop_part, zero))
-        Wpot = _torch.where(st == PARTIALLY_ROOTED, 1.0 - Wtop,
-                            _torch.where(st == POTENTIALLY_ROOTED, one, zero))
+        Wpot = _torch.where(st == PARTIALLY_ROOTED, 1.0 - Wtop, _torch.where(st == POTENTIALLY_ROOTED, one, zero))
         Wund = _torch.where(st == NEVER_ROOTED, one, zero)
         return st, Wtop, Wpot, Wund
 
@@ -145,11 +159,22 @@ class BatchSoilProfile(object):
         out = []
         f = lambda t, il: float(t[i, il])
         for il in range(self.L):
-            d = dict(CNRatioSOMI=f(self.CNRatioSOMI, il), FSOMI=f(self.FSOMI, il), RHOD=f(self.RHOD, il),
-                     Soil_pH=f(self.Soil_pH, il), CRAIRC=f(self.CRAIRC, il), Thickness=f(self.Thickness, il),
-                     SM0=f(self.SM0, il), SMFCF=f(self.SMFCF, il), SMW=f(self.SMW, il),
-                     WC0=f(self.WC0, il), WCW=f(self.WCW, il), WCFC=f(self.WCFC, il),
-                     CondFC=f(self.CondFC, il), CondK0=f(self.CondK0, il))
+            d = {
+                "CNRatioSOMI": f(self.CNRatioSOMI, il),
+                "FSOMI": f(self.FSOMI, il),
+                "RHOD": f(self.RHOD, il),
+                "Soil_pH": f(self.Soil_pH, il),
+                "CRAIRC": f(self.CRAIRC, il),
+                "Thickness": f(self.Thickness, il),
+                "SM0": f(self.SM0, il),
+                "SMFCF": f(self.SMFCF, il),
+                "SMW": f(self.SMW, il),
+                "WC0": f(self.WC0, il),
+                "WCW": f(self.WCW, il),
+                "WCFC": f(self.WCFC, il),
+                "CondFC": f(self.CondFC, il),
+                "CondK0": f(self.CondK0, il),
+            }
             if status is not None:
                 d["rooting_status"] = ROOTING_STATUS[int(status[i, il])]
                 d["Wtop"], d["Wpot"], d["Wund"] = f(Wtop, il), f(Wpot, il), f(Wund, il)

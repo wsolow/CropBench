@@ -1,16 +1,24 @@
-import os
-from pathlib import Path
-from pcse import exceptions as exc
 import textwrap
+from pathlib import Path
+
+from pcse import exceptions as exc
 
 
-class ConfigurationLoader(object):
+class ConfigurationLoader:
     """Class for loading the model configuration from a PCSE configuration files
 
-        :param config: string given file name containing model configuration
-        """
-    _required_attr = ("CROP", "SOIL", "AGROMANAGEMENT", "OUTPUT_VARS", "OUTPUT_INTERVAL",
-                      "OUTPUT_INTERVAL_DAYS", "SUMMARY_OUTPUT_VARS")
+    :param config: string given file name containing model configuration
+    """
+
+    _required_attr = (
+        "CROP",
+        "SOIL",
+        "AGROMANAGEMENT",
+        "OUTPUT_VARS",
+        "OUTPUT_INTERVAL",
+        "OUTPUT_INTERVAL_DAYS",
+        "SUMMARY_OUTPUT_VARS",
+    )
     defined_attr = []
     model_config_file = None
     description = None
@@ -18,8 +26,10 @@ class ConfigurationLoader(object):
     def __init__(self, config):
 
         if not isinstance(config, (str, Path)):
-            msg = ("Keyword 'config' should provide the name of the file (string or pathlib.Path)" +
-                   "storing the configuration of the model PCSE should run.")
+            msg = (
+                "Keyword 'config' should provide the name of the file (string or pathlib.Path)"
+                + "storing the configuration of the model PCSE should run."
+            )
             raise exc.PCSEError(msg)
 
         # check if model configuration file is an absolute or relative path. If
@@ -36,7 +46,7 @@ class ConfigurationLoader(object):
 
         # check that configuration file exists
         if not model_config_file.exists():
-            msg = "PCSE model configuration file does not exist: %s" % model_config_file
+            msg = f"PCSE model configuration file does not exist: {model_config_file}"
             raise exc.PCSEError(msg)
         # store for later use
         self.model_config_file = model_config_file
@@ -44,7 +54,7 @@ class ConfigurationLoader(object):
         # Load file using execfile
         try:
             loc = {}
-            bytecode = compile(open(model_config_file).read(), model_config_file, 'exec')
+            bytecode = compile(open(model_config_file).read(), model_config_file, "exec")
             exec(bytecode, {}, loc)
         except Exception as e:
             msg = "Failed to load configuration from file '%s' due to: %s"
@@ -69,21 +79,21 @@ class ConfigurationLoader(object):
         req = set(self._required_attr)
         diff = req.difference(set(self.defined_attr))
         if diff:
-            msg = "One or more compulsory configuration items missing: %s" % list(diff)
+            msg = f"One or more compulsory configuration items missing: {list(diff)}"
             raise exc.PCSEError(msg)
 
     def __str__(self):
         msg = "PCSE ConfigurationLoader from file:\n"
-        msg += "  %s\n\n" % self.model_config_file
+        msg += f"  {self.model_config_file}\n\n"
         if self.description is not None:
-            msg += ("%s Header of configuration file %s\n"% ("-"*20, "-"*20))
+            msg += "{} Header of configuration file {}\n".format("-" * 20, "-" * 20)
             msg += self.description
             if msg[-1] != "\n":
                 msg += "\n"
-            msg += ("%s Contents of configuration file %s\n"% ("-"*19, "-"*19))
+            msg += "{} Contents of configuration file {}\n".format("-" * 19, "-" * 19)
         for k in self.defined_attr:
-             r = "%s: %s" % (k, getattr(self, k))
-             msg += (textwrap.fill(r, subsequent_indent="  ") + "\n")
+            r = f"{k}: {getattr(self, k)}"
+            msg += textwrap.fill(r, subsequent_indent="  ") + "\n"
         return msg
 
     def update_output_variable_lists(self, output_vars=None, summary_vars=None, terminal_vars=None):
@@ -113,5 +123,5 @@ class ConfigurationLoader(object):
                 elif isinstance(varitems, (tuple, set)):  # tuple/set we replace the current list
                     setattr(self, config_varname, list(varitems))
                 else:
-                    msg = "Unrecognized input for `output_vars` to engine(): %s" % output_vars
+                    msg = f"Unrecognized input for `output_vars` to engine(): {output_vars}"
                     print(msg)

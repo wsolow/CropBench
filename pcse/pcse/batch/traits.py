@@ -17,6 +17,7 @@ tensor    ctx.dtype, (N, ...)                     buffers, layer profiles; may b
 object    any                                     e.g. namedtuple of tensors
 ========  =====================================  ==========================================
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -63,6 +64,7 @@ class Enum(Decl):
 
 class Tensor(Decl):
     """A per-env tensor of shape (N, ...). Not reset by zerofy (like PCSE array rates)."""
+
     kind = "tensor"
 
 
@@ -85,7 +87,6 @@ def Unicode(*args, values=None, **kwargs):
     return Enum(values)
 
 
-# ----------------------------------------------------------------------------- coercion
 def coerce(decl, value, ctx):
     """Convert ``value`` to the storage representation of ``decl``."""
     k = decl.kind
@@ -112,13 +113,21 @@ def coerce(decl, value, ctx):
         return torch.full((n,), bool(value), dtype=torch.bool, device=dev)
     if k == "date":
         if isinstance(value, torch.Tensor):
-            t = value if (value.dtype == torch.int64 and value.device == dev) else value.to(device=dev, dtype=torch.int64)
+            t = (
+                value
+                if (value.dtype == torch.int64 and value.device == dev)
+                else value.to(device=dev, dtype=torch.int64)
+            )
             return t.expand(n) if t.ndim == 0 else t
         o = -1 if value is None else value.toordinal()
         return torch.full((n,), o, dtype=torch.int64, device=dev)
     if k == "enum":
         if isinstance(value, torch.Tensor):
-            t = value if (value.dtype == torch.int64 and value.device == dev) else value.to(device=dev, dtype=torch.int64)
+            t = (
+                value
+                if (value.dtype == torch.int64 and value.device == dev)
+                else value.to(device=dev, dtype=torch.int64)
+            )
             return t.expand(n) if t.ndim == 0 else t
         if value is None:
             idx = -1
@@ -156,7 +165,6 @@ def zero_value(decl, ctx, like=None):
     return None
 
 
-# ----------------------------------------------------------------------------- decoding
 def decode(decl, value, i):
     """Value of env ``i`` as plain Python data (for traces and outputs)."""
     k = decl.kind
@@ -168,7 +176,7 @@ def decode(decl, value, i):
         return float(value[i])
     if k == "int":
         v = float(value[i])
-        return None if math.isnan(v) else int(round(v))
+        return None if math.isnan(v) else round(v)
     if k == "bool":
         return bool(value[i])
     if k == "date":
@@ -180,19 +188,21 @@ def decode(decl, value, i):
     if k == "tensor":
         v = value[i]
         if v.is_floating_point() and bool(torch.isnan(v).all()):
-            return None   # never computed (scalar PCSE: None)
+            return None  # never computed (scalar PCSE: None)
         return v.detach().cpu().double().tolist()
     return value
 
 
 class Afgen(Decl):
     """An AFGEN table parameter (becomes a ``BatchAfgen``)."""
+
     kind = "afgen"
 
 
 def from_traitlet(tr_obj):
     """Map a (pcse) traitlets declaration to a batch declaration (for unconverted syntax)."""
     import traitlets_pcse as tr
+
     name = type(tr_obj).__name__
     if name == "AfgenTrait":
         return Afgen()
@@ -214,10 +224,11 @@ def from_traitlet(tr_obj):
 def collect_decls(cls):
     """Declared variables of a template class (batch Decl or traitlets), MRO-merged."""
     import traitlets_pcse as tr
+
     out = {}
     for klass in reversed(cls.__mro__):
         for name, v in vars(klass).items():
-            if name.startswith("_") or name.startswith("trait"):
+            if name.startswith(("_", "trait")):
                 continue
             if isinstance(v, Decl):
                 out[name] = v

@@ -1,11 +1,13 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 from collections import namedtuple
+
+from pcse.base import ParamTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import tmax, tmin
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
+from pcse.batch.traits import Object as BObject
 from pcse.decorators import prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, SimulationObject
-from pcse.batch.traits import Float as BFloat, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import tmin, tmax
 
 
 # Template for namedtuple containing partitioning factors
@@ -24,16 +26,15 @@ class DVS_Partitioning_N(SimulationObject):
         FOTB = BAfgen()
 
     class StateVariables(StatesTemplate):
-        FR = BFloat(-99.)
-        FL = BFloat(-99.)
-        FS = BFloat(-99.)
-        FO = BFloat(-99.)
+        FR = BFloat(-99.0)
+        FL = BFloat(-99.0)
+        FS = BFloat(-99.0)
+        FO = BFloat(-99.0)
         PF = BObject()
 
     def initialize(self, day, kiosk, parameters):
         self.params = self.Parameters(parameters)
-        self.states = self.StateVariables(kiosk, publish=["FR", "FL", "FS", "FO"],
-                                          **self._init_states(day))
+        self.states = self.StateVariables(kiosk, publish=["FR", "FL", "FS", "FO"], **self._init_states(day))
         self._check_partitioning()
 
     def _init_states(self, day):
@@ -42,11 +43,11 @@ class DVS_Partitioning_N(SimulationObject):
         FL = self.params.FLTB(k.DVS)
         FS = self.params.FSTB(k.DVS)
         FO = self.params.FOTB(k.DVS)
-        return dict(FR=FR, FL=FL, FS=FS, FO=FO, PF=PartioningFactors(FR, FL, FS, FO))
+        return {"FR": FR, "FL": FL, "FS": FS, "FO": FO, "PF": PartioningFactors(FR, FL, FS, FO)}
 
     def _check_partitioning(self):
         s = self.states
-        checksum = s.FR + (s.FL + s.FS + s.FO) * (1. - s.FR) - 1.
+        checksum = s.FR + (s.FL + s.FS + s.FO) * (1.0 - s.FR) - 1.0
         self.ctx.check(~self._get_mask() | (abs(checksum) < 0.0001), "Partitioning checksum")
 
     @prepare_states
@@ -56,7 +57,7 @@ class DVS_Partitioning_N(SimulationObject):
         k = self.kiosk
 
         # Partitioning factors with water stress modifier on root partitioning
-        FRTMOD = tmax(1., 1./(k.RFTRA + 0.5))
+        FRTMOD = tmax(1.0, 1.0 / (k.RFTRA + 0.5))
         s.FR = tmin(0.6, p.FRTB(k.DVS) * FRTMOD)
         s.FL = p.FLTB(k.DVS)
         s.FS = p.FSTB(k.DVS)

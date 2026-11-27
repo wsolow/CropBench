@@ -1,4 +1,5 @@
 import copy
+
 import yaml
 
 
@@ -9,14 +10,17 @@ class DummySoilDataProvider(dict):
     does not some parameter values. This data provider provides some hard coded parameter values for
     this situation.
     """
-    _defaults = {"SMFCF":0.3,
-                 "SM0":0.4,
-                 "SMW":0.1,
-                 "RDMSOL":120,
-                 "CRAIRC":0.06,
-                 "K0":10.,
-                 "SOPE":10.,
-                 "KSUB":10.}
+
+    _defaults = {
+        "SMFCF": 0.3,
+        "SM0": 0.4,
+        "SMW": 0.1,
+        "RDMSOL": 120,
+        "CRAIRC": 0.06,
+        "K0": 10.0,
+        "SOPE": 10.0,
+        "KSUB": 10.0,
+    }
 
     def __init__(self):
         dict.__init__(self)
@@ -41,6 +45,7 @@ class CWBSimpleSoilDataProvider(dict):
     :param soil_name: the name of the soil
     :param rootable_depth: the rootable depth of the soil in cm
     """
+
     soil_definitions = yaml.safe_load("""
         default_parameters: &defaults
             K0:   10.0   # hydraulic conductivity of saturated soil [cm day-1]
@@ -96,10 +101,7 @@ class CWBSimpleSoilDataProvider(dict):
 
         self.update(self.soil_definitions[soil_name])
 
-        if 20. <= rootable_depth <= 250.:
+        if 20.0 <= rootable_depth <= 250.0:
             self.update({"RDMSOL": rootable_depth})
         else:
             print(f"Error: Rootable depth ({rootable_depth}) must be between 20 and 250 cm.")
-
-
-

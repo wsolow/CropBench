@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 """Base classes for creating PCSE simulation units.
@@ -6,17 +5,17 @@
 In general these classes are not to be used directly, but are to be subclassed
 when creating PCSE simulation units.
 """
-import types
-import logging
 
-from pcse.traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
+import logging
+import types
+
 from pcse.base.dispatcher import DispatcherObject
 from pcse.base.simulationobject import SimulationObject
+from pcse.traitlets import HasTraits
 
 
 class BaseEngine(HasTraits, DispatcherObject):
-    """Base Class for Engine to inherit from
-    """
+    """Base Class for Engine to inherit from"""
 
     def __init__(self):
         HasTraits.__init__(self)
@@ -24,8 +23,7 @@ class BaseEngine(HasTraits, DispatcherObject):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
     def __setattr__(self, attr, value):
@@ -44,18 +42,15 @@ class BaseEngine(HasTraits, DispatcherObject):
         #   or if the existing attribute value is a SimulationObject than
         #   rebuild the list of sub-SimulationObjects.
 
-        if attr.startswith("_") or type(value) is types.FunctionType:
-            HasTraits.__setattr__(self, attr, value)
-        elif hasattr(self, attr):
+        if attr.startswith("_") or type(value) is types.FunctionType or hasattr(self, attr):
             HasTraits.__setattr__(self, attr, value)
         else:
-            msg = "Assignment to non-existing attribute '%s' prevented." % attr
+            msg = f"Assignment to non-existing attribute '{attr}' prevented."
             raise AttributeError(msg)
 
     @property
     def subSimObjects(self):
-        """ Find SimulationObjects embedded within self.
-        """
+        """Find SimulationObjects embedded within self."""
 
         subSimObjects = []
         defined_traits = self.__dict__["_trait_values"]
@@ -65,7 +60,7 @@ class BaseEngine(HasTraits, DispatcherObject):
         return subSimObjects
 
     def get_variable(self, varname):
-        """ Return the value of the specified state or rate variable.
+        """Return the value of the specified state or rate variable.
 
         :param varname: Name of the variable.
 
@@ -97,8 +92,7 @@ class BaseEngine(HasTraits, DispatcherObject):
         return value
 
     def zerofy(self):
-        """Zerofy the value of all rate variables of any sub-SimulationObjects.
-        """
+        """Zerofy the value of all rate variables of any sub-SimulationObjects."""
         # Walk over possible sub-simulation objects.
         if self.subSimObjects is not None:
             for simobj in self.subSimObjects:

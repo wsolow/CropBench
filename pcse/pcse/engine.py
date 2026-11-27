@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched/tensor version for CropBench (2026).
@@ -22,29 +21,36 @@ Differences:
 * terminated environments are frozen while the others continue;
 * outputs are tensors; ``get_output_env(i)`` etc. give plain per-environment values.
 """
+
 import copy
 import datetime as dt
-import os
+import getpass
 import socket
 import sys
-import getpass
 
 import torch
 
-from pcse.traitlets import Instance, Bool, List, Dict
-from pcse.base import (VariableKiosk, WeatherDataProvider, AncillaryObject, SimulationObject,
-                   BaseEngine, ParameterProvider, BatchParameterProvider, BatchWeatherDataProvider)
-from pcse.base import ConfigurationLoader
-from pcse.batch.context import BatchContext, BatchCalendar
-from pcse.batch.buffers import DailyOutputs, ActionBuffers, MaskedStore
-from pcse.batch.traits import decode
-from pcse.batch import ops as bops
-from pcse.util import check_date
-from pcse.timer import Timer
-from pcse import signals
-from pcse import exceptions as exc
 from pcse import __version__ as pcse_version
+from pcse import exceptions as exc
+from pcse import signals
+from pcse.base import (
+    AncillaryObject,
+    BaseEngine,
+    BatchParameterProvider,
+    BatchWeatherDataProvider,
+    ConfigurationLoader,
+    ParameterProvider,
+    SimulationObject,
+    VariableKiosk,
+)
+from pcse.batch import ops as bops
+from pcse.batch.buffers import ActionBuffers, DailyOutputs, MaskedStore
+from pcse.batch.context import BatchCalendar, BatchContext
+from pcse.batch.traits import decode
 from pcse.settings import settings
+from pcse.timer import Timer
+from pcse.traitlets import Bool, Instance
+from pcse.util import check_date
 
 
 def _is_single_agromanagement(agro):
@@ -64,9 +70,10 @@ def _is_single_agromanagement(agro):
 def _copy_provider(pp):
     """Independent ParameterProvider (each env activates its own crop)."""
     cropdata = copy.copy(pp._cropdata)
-    new = ParameterProvider(sitedata=pp._sitedata, timerdata=dict(pp._timerdata),
-                            soildata=dict(pp._soildata), cropdata=cropdata)
-    new._override.update(pp._override)   # keep the dict object referenced by new._maps
+    new = ParameterProvider(
+        sitedata=pp._sitedata, timerdata=dict(pp._timerdata), soildata=dict(pp._soildata), cropdata=cropdata
+    )
+    new._override.update(pp._override)  # keep the dict object referenced by new._maps
     return new
 
 
@@ -83,6 +90,7 @@ class Engine(BaseEngine):
     :param device: torch device
     :param dtype: torch floating point dtype (default float32; tests use float64)
     """
+
     # system configuration
     mconf = Instance(ConfigurationLoader)
     parameterprovider = Instance(BatchParameterProvider)
@@ -96,19 +104,41 @@ class Engine(BaseEngine):
     ctx = None  # BatchContext
     kiosk = Instance(VariableKiosk)
     timer = Instance(Timer)
-    day = None   # BatchDate: per-environment dates
+    day = None  # BatchDate: per-environment dates
 
     flag_output = Bool(False)
 
-
-    def __init__(self, parameterprovider, weatherdataprovider, agromanagement, config=None,
-                 output_vars=None, summary_vars=None, terminal_vars=None,
-                 n_envs=None, device="cpu", dtype=torch.float32, param_overrides=None, cuda_graph=False):
+    def __init__(
+        self,
+        parameterprovider,
+        weatherdataprovider,
+        agromanagement,
+        config=None,
+        output_vars=None,
+        summary_vars=None,
+        terminal_vars=None,
+        n_envs=None,
+        device="cpu",
+        dtype=torch.float32,
+        param_overrides=None,
+        cuda_graph=False,
+    ):
 
         BaseEngine.__init__(self)
-        self._init_args = (parameterprovider, weatherdataprovider, agromanagement, config,
-                           output_vars, summary_vars, terminal_vars, n_envs, device, dtype, param_overrides,
-                           cuda_graph)
+        self._init_args = (
+            parameterprovider,
+            weatherdataprovider,
+            agromanagement,
+            config,
+            output_vars,
+            summary_vars,
+            terminal_vars,
+            n_envs,
+            device,
+            dtype,
+            param_overrides,
+            cuda_graph,
+        )
         self._graph = None
 
         # Load the model configuration
@@ -117,16 +147,21 @@ class Engine(BaseEngine):
         elif hasattr(self, "config"):
             self.mconf = ConfigurationLoader(self.config)
         else:
-            msg = "No model configuration file. Specify model configuration file with " \
-                  "`config=<path_to_config_file>` in the call to Engine()."
+            msg = (
+                "No model configuration file. Specify model configuration file with "
+                "`config=<path_to_config_file>` in the call to Engine()."
+            )
             raise exc.PCSEError(msg)
         self.mconf.update_output_variable_lists(output_vars, summary_vars, terminal_vars)
 
         # ---- normalise per-environment inputs
         agro_list = [agromanagement] if _is_single_agromanagement(agromanagement) else list(agromanagement)
         pp_list = list(parameterprovider) if isinstance(parameterprovider, (list, tuple)) else [parameterprovider]
-        n = n_envs or max(len(agro_list), len(pp_list),
-                          len(weatherdataprovider) if isinstance(weatherdataprovider, (list, tuple)) else 1)
+        n = n_envs or max(
+            len(agro_list),
+            len(pp_list),
+            len(weatherdataprovider) if isinstance(weatherdataprovider, (list, tuple)) else 1,
+        )
         if len(agro_list) == 1:
             agro_list = agro_list * n
         if len(pp_list) == 1:
@@ -144,7 +179,7 @@ class Engine(BaseEngine):
         self._terminated_done = self.ctx.false()
         self._flag_crop_finish = self.ctx.false()
 
-        self._actions = ActionBuffers(self.ctx)      # fixed per-signal action buffers
+        self._actions = ActionBuffers(self.ctx)  # fixed per-signal action buffers
         # summary / terminal output: per-env stores (one crop per env), decoded on request
         self._summary_set = self.ctx.false()
         self._terminal_set = self.ctx.false()
@@ -182,14 +217,14 @@ class Engine(BaseEngine):
         wdp = self.weatherdataprovider
         for i, (s0, e0) in enumerate(zip(start_dates, end_dates)):
             if not wdp.available(s0, e0):
-                raise exc.PCSEError("No complete weather for env %i between %s and %s" % (i, s0, e0))
+                raise exc.PCSEError(f"No complete weather for env {i} between {s0} and {e0}")
         first = min([wdp.first] + list(start_dates))
         last = max([wdp.last] + list(end_dates)) + dt.timedelta(days=1)
         self.ctx.calendar = BatchCalendar(first, last, self.ctx.device)
 
         # Timer: per-environment clocks on a shared step counter
         self.timer = Timer(self.kiosk, start_dates, end_dates, self.mconf, self.ctx.calendar)
-        self.day, delt = self.timer()
+        self.day, _ = self.timer()
         self.ctx.day = self.day
         self.drv = self._get_driving_variables(self.day)
 
@@ -227,7 +262,6 @@ class Engine(BaseEngine):
         if cuda_graph:
             self.enable_cuda_graph()
 
-    # ------------------------------------------------------------------ loop
     @property
     def n_envs(self):
         return self.ctx.n
@@ -279,7 +313,6 @@ class Engine(BaseEngine):
         if self.soil is not None:
             self.soil.zerofy()
 
-    # ------------------------------------------------------------------ CUDA graph mode
     def enable_cuda_graph(self):
         """Replay each simulated day as one captured CUDA graph (inference only: no gradients).
 
@@ -288,14 +321,14 @@ class Engine(BaseEngine):
         third is captured. Results are identical to eager mode.
         """
         from pcse.batch.graph import StepGraph
+
         if self.ctx.device.type != "cuda":
             raise exc.PCSEError("CUDA graph mode needs a CUDA device")
         self.timer.static_control = True
         self.agromanager.static_control = True
         self._actions.static = True
-        self._graph = StepGraph(self, self._run_eager, skip=(self.weatherdataprovider.provider,
-                                                            self.parameterprovider))
-        self._graph_stage = 0            # 0: warm-up step, 1: recorded step, 2: capture, 3: replay
+        self._graph = StepGraph(self, self._run_eager, skip=(self.weatherdataprovider.provider, self.parameterprovider))
+        self._graph_stage = 0  # 0: warm-up step, 1: recorded step, 2: capture, 3: replay
 
     def disable_cuda_graph(self):
         self._graph = None
@@ -316,7 +349,7 @@ class Engine(BaseEngine):
         if self._graph_stage == 3 and (self._outputs.n >= self._outputs.cap or self._actions.new_signal):
             if self._outputs.n >= self._outputs.cap:
                 self._outputs._grow()
-            self._graph_stage = 1            # buffers changed: record and capture again
+            self._graph_stage = 1  # buffers changed: record and capture again
         if self._graph_stage == 0:
             with torch.no_grad():
                 self._run_eager()
@@ -328,8 +361,8 @@ class Engine(BaseEngine):
         elif self._graph_stage == 2:
             self._actions.new_signal = False
             self._outputs.grown = False
-            g.capture()                      # the step's Python ran during capture ...
-            g.replay()                       # ... and its kernels run now
+            g.capture()  # the step's Python ran during capture ...
+            g.replay()  # ... and its kernels run now
             self._graph_stage = 3
         else:
             g.replay()
@@ -386,17 +419,16 @@ class Engine(BaseEngine):
         while self.timer.any_running() and int(self.timer.ords_host.min()) < rday:
             self._run()
 
-    # ------------------------------------------------------------------ signal handlers
     def _on_CROP_FINISH(self, day, mask=None, finish_type=None, crop_delete=False):
         mask = self.ctx.true() if mask is None else mask
         self._flag_crop_finish = self._flag_crop_finish | mask
 
-    def _on_CROP_START(self, day, mask=None, crop_name=None, variety_name=None,
-                       crop_start_type=None, crop_end_type=None):
+    def _on_CROP_START(
+        self, day, mask=None, crop_name=None, variety_name=None, crop_start_type=None, crop_end_type=None
+    ):
         mask = self.ctx.true() if mask is None else mask
         if self.ctx.debug and bool((mask & self.ctx.masks["crop"]).any()):
-            msg = ("A CROP_START signal was received for an environment which still has an "
-                   "active crop.")
+            msg = "A CROP_START signal was received for an environment which still has an active crop."
             raise exc.PCSEError(msg)
         self.crop.reset(day, mask)
         self.ctx.masks["crop"] = self.ctx.masks["crop"] | mask
@@ -428,7 +460,6 @@ class Engine(BaseEngine):
         # TEMP, DTEMP and the astronomical drivers are precomputed in the weather table
         return self.weatherdataprovider(day)
 
-    # ------------------------------------------------------------------ variables
     def _lookup(self, varname):
         """(group, template, decl) of a state/rate variable; group is 'soil' or 'crop'."""
         for group in ("soil", "crop"):
@@ -451,7 +482,7 @@ class Engine(BaseEngine):
         r = self._lookup(varname) or self._lookup(varname.upper())
         if r is None:
             return None
-        group, tmpl, decl = r
+        group, tmpl, _ = r
         name = varname if varname in tmpl._decls else varname.upper()
         v = tmpl.__dict__.get(name)
         if group == "crop" and isinstance(v, torch.Tensor) and v.is_floating_point() and v.ndim == 1:
@@ -532,8 +563,9 @@ class Engine(BaseEngine):
         wdp = self.weatherdataprovider
         for i in idx:
             if not wdp.available(am.start_dates[i], am.end_dates[i]):
-                raise exc.PCSEError("No complete weather for env %i between %s and %s"
-                                    % (i, am.start_dates[i], am.end_dates[i]))
+                raise exc.PCSEError(
+                    f"No complete weather for env {i} between {am.start_dates[i]} and {am.end_dates[i]}"
+                )
         cal = self.ctx.calendar
         lo, hi = min(am.start_dates), max(am.end_dates) + dt.timedelta(days=1)
         if not (cal.contains(lo) and cal.contains(hi)):
@@ -575,7 +607,7 @@ class Engine(BaseEngine):
 
     def _new_definitions(self, idx, years, agromanagement, generator):
         from pcse.agromanager import shift_agromanagement
-        am = self.agromanager
+
         out = {}
         if agromanagement is not None:
             for i in idx:
@@ -587,12 +619,15 @@ class Engine(BaseEngine):
             if years is None:
                 shifts = self.weatherdataprovider.valid_year_shifts(b_start, b_end)
                 if not shifts:
-                    raise exc.PCSEError("No year with complete weather for env %i" % i)
+                    raise exc.PCSEError(f"No year with complete weather for env {i}")
                 j = int(torch.randint(len(shifts), (1,), generator=generator))
                 dy = shifts[j]
             else:
-                y = years[i] if isinstance(years, (list, tuple)) else \
-                    (int(years[i]) if isinstance(years, torch.Tensor) else int(years))
+                y = (
+                    years[i]
+                    if isinstance(years, (list, tuple))
+                    else (int(years[i]) if isinstance(years, torch.Tensor) else int(years))
+                )
                 dy = int(y) - b_start.year
             out[i] = shift_agromanagement(b, dy)
         return out
@@ -603,6 +638,7 @@ class Engine(BaseEngine):
         if i not in self._base_spans:
             from pcse.agromanager import ScalarAgroManager
             from pcse.base import VariableKiosk as _VK
+
             sam = ScalarAgroManager(_VK(), self._base_defs[i])
             self._base_spans[i] = (sam.start_date, sam.end_date)
         return self._base_spans[i]
@@ -622,7 +658,6 @@ class Engine(BaseEngine):
             if obj is not None:
                 obj.detach_()
 
-    # ------------------------------------------------------------------ outputs
     def _save_output(self, day):
         self.flag_output = False
         self._outputs.write(day, self.ctx.masks["env"], self.ctx.masks["crop"])
@@ -649,8 +684,8 @@ class Engine(BaseEngine):
         variables of environments without an active crop are NaN."""
         o = self._outputs
         out = []
-        ords = o.ords[:o.n].cpu().numpy()
-        crop = o.flags[:o.n, 1]
+        ords = o.ords[: o.n].cpu().numpy()
+        crop = o.flags[: o.n, 1]
         for k in range(o.n):
             d = {"day": [dt.date.fromordinal(int(x)) for x in ords[k]]}
             for var in self.mconf.OUTPUT_VARS:
@@ -676,7 +711,7 @@ class Engine(BaseEngine):
                 if var not in cols:
                     d[var] = None
                     continue
-                group, tmpl, decl = o.spec[var]
+                group, _, decl = o.spec[var]
                 d[var] = None if (group == "crop" and not crop_on) else _date_or_value(decl, cols[var][k], i)
             out.append(d)
         return out
@@ -715,9 +750,7 @@ class Engine(BaseEngine):
             rec = {}
             for var in self.mconf.TERMINAL_OUTPUT_VARS:
                 r = self._lookup(var)
-                if r is None:
-                    rec[var] = None
-                elif r[0] == "crop" and not bool(self._terminal_crop_on[i]):
+                if r is None or r[0] == "crop" and not bool(self._terminal_crop_on[i]):
                     rec[var] = None
                 else:
                     rec[var] = _date_or_value(r[2], self._terminal_store.get(var), i)
@@ -725,15 +758,28 @@ class Engine(BaseEngine):
         return out
 
     def get_annotated_output(self):
-        return dict(
-            versions=dict(pcse_version=pcse_version, crop_model=str(self.mconf.CROP),
-                          soil_model=str(self.mconf.SOIL), configuration=str(self.mconf),
-                          n_envs=self.ctx.n, device=str(self.ctx.device), dtype=str(self.ctx.dtype)),
-            environment=dict(host=socket.getfqdn(), user=getpass.getuser(),
-                             timestamp=dt.datetime.today().isoformat(), python=sys.version),
-            output=dict(terminal_output=self.get_terminal_output(),
-                        summary_output=self.get_summary_output(),
-                        output=[self.get_output_env(i) for i in range(self.ctx.n)]))
+        return {
+            "versions": {
+                "pcse_version": pcse_version,
+                "crop_model": str(self.mconf.CROP),
+                "soil_model": str(self.mconf.SOIL),
+                "configuration": str(self.mconf),
+                "n_envs": self.ctx.n,
+                "device": str(self.ctx.device),
+                "dtype": str(self.ctx.dtype),
+            },
+            "environment": {
+                "host": socket.getfqdn(),
+                "user": getpass.getuser(),
+                "timestamp": dt.datetime.today().isoformat(),
+                "python": sys.version,
+            },
+            "output": {
+                "terminal_output": self.get_terminal_output(),
+                "summary_output": self.get_summary_output(),
+                "output": [self.get_output_env(i) for i in range(self.ctx.n)],
+            },
+        }
 
 
 def _date_or_value(decl, t, i):
@@ -758,16 +804,21 @@ def _tree_snapshot(*tops):
     """References to all states, rates and hidden states of the component trees."""
     out = []
     for obj in _walk(*tops):
-        out.append((obj,
-                    obj.states.snapshot() if obj.states is not None else None,
-                    obj.rates.snapshot() if obj.rates is not None else None,
-                    obj._snapshot_hidden()))
+        out.append(
+            (
+                obj,
+                obj.states.snapshot() if obj.states is not None else None,
+                obj.rates.snapshot() if obj.rates is not None else None,
+                obj._snapshot_hidden(),
+            )
+        )
     return out
 
 
 def _tree_merge(snap, mask):
     """Put the snapshot values back where ``mask`` is True (other envs keep their values)."""
     from pcse.base.states_rates import masked_merge
+
     for obj, s, r, h in snap:
         for tmpl, vals in ((obj.states, s), (obj.rates, r)):
             if tmpl is None:

@@ -1,14 +1,14 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), January 2024
-from pcse.base import ParamTemplate, SimulationObject
 import math
-import torch
-from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
-from pcse.batch.ops import tmin, tmax, where, seq_sum
-from pcse.batch.astro import astro as astro_batch
-from pcse.decorators import prepare_rates
 
+import torch
+
+from pcse.base import ParamTemplate, SimulationObject
+from pcse.batch.ops import seq_sum, tmax, tmin, where
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
+from pcse.decorators import prepare_rates
 
 """SimulationObjects implementing |CO2| Assimilation for use with PCSE.
 """
@@ -25,8 +25,10 @@ def _gauss(like):
     key = (like.dtype, like.device)
     g = _GAUSS_T.get(key)
     if g is None:
-        g = _GAUSS_T[key] = (torch.tensor(_XGAUSS, dtype=like.dtype, device=like.device),
-                             torch.tensor(_WGAUSS, dtype=like.dtype, device=like.device))
+        g = _GAUSS_T[key] = (
+            torch.tensor(_XGAUSS, dtype=like.dtype, device=like.device),
+            torch.tensor(_WGAUSS, dtype=like.dtype, device=like.device),
+        )
     return g
 
 
@@ -46,52 +48,68 @@ def assim8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, CO2AMAX, TMPF, EFF, KN, LAI, NLV,
     canopy depth is the last axis (3). Returns FGROS of shape (N, H)."""
     XG, WG = _gauss(LAI)
     SCV = 0.2
-    REFH = (1.-math.sqrt(1.-SCV))/(1.+math.sqrt(1.-SCV))
-    SINBs = where(SINB > 0., SINB, 1.)
-    REFS = REFH*2./(1.+1.6*SINB)
-    KDIRBL = (0.5/SINBs)*KDIF/(0.8*math.sqrt(1.-SCV))
-    KDIRT = KDIRBL*math.sqrt(1.-SCV)
+    REFH = (1.0 - math.sqrt(1.0 - SCV)) / (1.0 + math.sqrt(1.0 - SCV))
+    SINBs = where(SINB > 0.0, SINB, 1.0)
+    REFS = REFH * 2.0 / (1.0 + 1.6 * SINB)
+    KDIRBL = (0.5 / SINBs) * KDIF / (0.8 * math.sqrt(1.0 - SCV))
+    KDIRT = KDIRBL * math.sqrt(1.0 - SCV)
 
     big = LAI >= 0.01
-    LAIb = where(big, LAI, 1.)
-    LAIs = where(LAI > 0., LAI, 1.)
-    LAIC = LAI*XG                                                    # (N, 1, 3)
-    SLN = where(big, NLV * KN * torch.exp(-KN * LAIb*XG) / (1 - torch.exp(-KN * LAIb)), NLV/LAIs)
+    LAIb = where(big, LAI, 1.0)
+    LAIs = where(LAI > 0.0, LAI, 1.0)
+    LAIC = LAI * XG  # (N, 1, 3)
+    SLN = where(big, NLV * KN * torch.exp(-KN * LAIb * XG) / (1 - torch.exp(-KN * LAIb)), NLV / LAIs)
     AMAX = CO2AMAX * TMPF * tmin(AMAX_REF, tmax(0, AMAX_SLP * (SLN - AMAX_LNB)))
-    VISDF  = (1.-REFS)*PARDIF*KDIF  *torch.exp(-KDIF  *LAIC)         # (N, H, 3)
-    VIST   = (1.-REFS)*PARDIR*KDIRT *torch.exp(-KDIRT *LAIC)
-    VISD   = (1.-SCV) *PARDIR*KDIRBL*torch.exp(-KDIRBL*LAIC)
-    VISSHD = VISDF+VIST-VISD
+    VISDF = (1.0 - REFS) * PARDIF * KDIF * torch.exp(-KDIF * LAIC)  # (N, H, 3)
+    VIST = (1.0 - REFS) * PARDIR * KDIRT * torch.exp(-KDIRT * LAIC)
+    VISD = (1.0 - SCV) * PARDIR * KDIRBL * torch.exp(-KDIRBL * LAIC)
+    VISSHD = VISDF + VIST - VISD
     AMAX2 = tmax(2.0, AMAX)
-    FGRSH  = AMAX*(1.-torch.exp(-VISSHD*EFF/AMAX2))
-    VISPP  = (1.-SCV)*PARDIR/SINBs
-    pos = VISPP > 0.
-    VISPPs = where(pos, VISPP, 1.)
-    FGRSUN = where(pos, AMAX*(1.-(AMAX-FGRSH)*(1.-torch.exp(-VISPPs*EFF/AMAX2)) / (EFF*VISPPs)), FGRSH)
-    FSLLA  = torch.exp(-KDIRBL*LAIC)
-    FGL    = FSLLA*FGRSUN+(1.-FSLLA)*FGRSH
+    FGRSH = AMAX * (1.0 - torch.exp(-VISSHD * EFF / AMAX2))
+    VISPP = (1.0 - SCV) * PARDIR / SINBs
+    pos = VISPP > 0.0
+    VISPPs = where(pos, VISPP, 1.0)
+    FGRSUN = where(
+        pos, AMAX * (1.0 - (AMAX - FGRSH) * (1.0 - torch.exp(-VISPPs * EFF / AMAX2)) / (EFF * VISPPs)), FGRSH
+    )
+    FSLLA = torch.exp(-KDIRBL * LAIC)
+    FGL = FSLLA * FGRSUN + (1.0 - FSLLA) * FGRSH
     FGROS = _wsum3(FGL, WG)
-    return FGROS*LAI[..., 0]
+    return FGROS * LAI[..., 0]
 
 
-def totass8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, DAYL, CO2AMAX, TMPF, EFF, KN, LAI, NLV, KDIF, AVRAD,
-                  DIFPP, DSINBE, SINLD, COSLD):
+def totass8_batch(
+    AMAX_LNB, AMAX_REF, AMAX_SLP, DAYL, CO2AMAX, TMPF, EFF, KN, LAI, NLV, KDIF, AVRAD, DIFPP, DSINBE, SINLD, COSLD
+):
     """Batched ``totass8``: Gaussian integration over the day, all three hours at once (gated
     where LAI or DAYL is 0). Inputs (N,), returns DTGA (N,)."""
     XG, WG = _gauss(LAI)
-    c = lambda t: t.unsqueeze(-1) if isinstance(t, torch.Tensor) else t   # (N,) -> (N, 1)
-    gate = (LAI > 0.) & (DAYL > 0.)
-    DSINBEs = where(DSINBE != 0., DSINBE, 1.)
-    HOUR   = 12.0+0.5*c(DAYL)*XG                                     # (N, 3)
-    SINB   = tmax(0., c(SINLD)+c(COSLD)*torch.cos(2.*math.pi*(HOUR+12.)/24.))
-    PAR    = 0.5*c(AVRAD)*SINB*(1.+0.4*SINB)/c(DSINBEs)
-    PARDIF = tmin(PAR, SINB*c(DIFPP))
-    PARDIR = PAR-PARDIF
-    cc = lambda t: c(c(t))                                           # (N,) -> (N, 1, 1)
-    FGROS = assim8_batch(cc(AMAX_LNB), cc(AMAX_REF), cc(AMAX_SLP), cc(CO2AMAX), cc(TMPF), cc(EFF), cc(KN),
-                         cc(LAI), cc(NLV), cc(KDIF), c(SINB), c(PARDIR), c(PARDIF))
+    c = lambda t: t.unsqueeze(-1) if isinstance(t, torch.Tensor) else t  # (N,) -> (N, 1)
+    gate = (LAI > 0.0) & (DAYL > 0.0)
+    DSINBEs = where(DSINBE != 0.0, DSINBE, 1.0)
+    HOUR = 12.0 + 0.5 * c(DAYL) * XG  # (N, 3)
+    SINB = tmax(0.0, c(SINLD) + c(COSLD) * torch.cos(2.0 * math.pi * (HOUR + 12.0) / 24.0))
+    PAR = 0.5 * c(AVRAD) * SINB * (1.0 + 0.4 * SINB) / c(DSINBEs)
+    PARDIF = tmin(PAR, SINB * c(DIFPP))
+    PARDIR = PAR - PARDIF
+    cc = lambda t: c(c(t))  # (N,) -> (N, 1, 1)
+    FGROS = assim8_batch(
+        cc(AMAX_LNB),
+        cc(AMAX_REF),
+        cc(AMAX_SLP),
+        cc(CO2AMAX),
+        cc(TMPF),
+        cc(EFF),
+        cc(KN),
+        cc(LAI),
+        cc(NLV),
+        cc(KDIF),
+        c(SINB),
+        c(PARDIR),
+        c(PARDIF),
+    )
     DTGA = _wsum3(FGROS, WG)
-    DTGA = where(gate, DTGA, 0.)
+    DTGA = where(gate, DTGA, 0.0)
     DTGA = DTGA * DAYL
     return DTGA
 
@@ -102,19 +120,20 @@ class WOFOST81_Assimilation(SimulationObject):
     The 7-day running mean of TMIN (scalar: deque of max length 7, emptied at crop start) is a
     (N, 7) buffer (index 0 newest) with a per-env count.
     """
+
     _hidden = ("_TMNSAV", "_TMNSAV_N")
 
     class Parameters(ParamTemplate):
-        AMAX_LNB = BFloat(-99.)
-        AMAX_REF = BFloat(-99.)
-        AMAX_SLP = BFloat(-99.)
+        AMAX_LNB = BFloat(-99.0)
+        AMAX_REF = BFloat(-99.0)
+        AMAX_SLP = BFloat(-99.0)
         EFFTB = BAfgen()
         KDIFTB = BAfgen()
         TMPFTB = BAfgen()
         TMNFTB = BAfgen()
         CO2AMAXTB = BAfgen()
         CO2EFFTB = BAfgen()
-        CO2 = BFloat(-99.)
+        CO2 = BFloat(-99.0)
         KN = BFloat()
 
     def initialize(self, day, kiosk, cropdata):
@@ -126,8 +145,10 @@ class WOFOST81_Assimilation(SimulationObject):
 
     def _init_states(self, day):
         ctx = self.ctx
-        return dict(_TMNSAV=torch.zeros((ctx.n, 7), dtype=ctx.dtype, device=ctx.device),
-                    _TMNSAV_N=torch.zeros(ctx.n, dtype=torch.int64, device=ctx.device))
+        return {
+            "_TMNSAV": torch.zeros((ctx.n, 7), dtype=ctx.dtype, device=ctx.device),
+            "_TMNSAV_N": torch.zeros(ctx.n, dtype=torch.int64, device=ctx.device),
+        }
 
     @prepare_rates
     def __call__(self, day, drv):
@@ -154,15 +175,31 @@ class WOFOST81_Assimilation(SimulationObject):
         TMPF = p.TMPFTB(drv.DTEMP)
         KDIF = p.KDIFTB(DVS)
         CO2EFFTB = p.CO2EFFTB(p.CO2)
-        EFF  = p.EFFTB(drv.DTEMP) * CO2EFFTB
-        DTGA = totass8_batch(p.AMAX_LNB, p.AMAX_REF, p.AMAX_SLP, a.DAYL, CO2AMAX, TMPF, EFF, p.KN, LAI, NLV,
-                             KDIF, drv.IRRAD, a.DIFPP, a.DSINBE, a.SINLD, a.COSLD)
+        EFF = p.EFFTB(drv.DTEMP) * CO2EFFTB
+        DTGA = totass8_batch(
+            p.AMAX_LNB,
+            p.AMAX_REF,
+            p.AMAX_SLP,
+            a.DAYL,
+            CO2AMAX,
+            TMPF,
+            EFF,
+            p.KN,
+            LAI,
+            NLV,
+            KDIF,
+            drv.IRRAD,
+            a.DIFPP,
+            a.DSINBE,
+            a.SINLD,
+            a.COSLD,
+        )
 
         # correction for low minimum temperature potential
         DTGA = DTGA * p.TMNFTB(TMINRA)
 
         # assimilation in kg CH2O per ha
-        PGASS = DTGA * 30./44.
+        PGASS = DTGA * 30.0 / 44.0
         return PGASS
 
     def trace_value(self, kind, name, i):

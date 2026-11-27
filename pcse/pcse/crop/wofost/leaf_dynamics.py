@@ -1,11 +1,14 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), April 2014
-from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from pcse.batch.traits import Float as BFloat, Tensor as BTensor, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, seq_sum
 import torch
+
+from pcse.base import ParamTemplate, RatesTemplate, SimulationObject, StatesTemplate
+from pcse.batch.ops import limit as blimit
+from pcse.batch.ops import seq_sum, tmax, tmin, where
+from pcse.batch.traits import Afgen as BAfgen
+from pcse.batch.traits import Float as BFloat
+from pcse.batch.traits import Tensor as BTensor
+from pcse.decorators import prepare_rates, prepare_states
 
 
 class WOFOST_Leaf_Dynamics_N(SimulationObject):
@@ -15,14 +18,15 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
     in fixed-size buffers of shape (N, M) with M = simulation length + 2; index 0 is the youngest
     class. ``_NLV`` holds the number of valid classes per environment.
     """
+
     _hidden = ("_NLV",)
 
     class Parameters(ParamTemplate):
-        RGRLAI = BFloat(-99.)
-        SPAN = BFloat(-99.)
-        TBASE = BFloat(-99.)
-        PERDL = BFloat(-99.)
-        TDWI = BFloat(-99.)
+        RGRLAI = BFloat(-99.0)
+        SPAN = BFloat(-99.0)
+        TBASE = BFloat(-99.0)
+        PERDL = BFloat(-99.0)
+        TDWI = BFloat(-99.0)
         SLATB = BAfgen()
         KDIFTB = BAfgen()
 
@@ -30,28 +34,28 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         LV = BTensor()
         SLA = BTensor()
         LVAGE = BTensor()
-        LAIEM = BFloat(-99.)
-        LASUM = BFloat(-99.)
-        LAIEXP = BFloat(-99.)
-        LAIMAX = BFloat(-99.)
-        LAI = BFloat(-99.)
-        WLV = BFloat(-99.)
-        DWLV = BFloat(-99.)
-        TWLV = BFloat(-99.)
+        LAIEM = BFloat(-99.0)
+        LASUM = BFloat(-99.0)
+        LAIEXP = BFloat(-99.0)
+        LAIMAX = BFloat(-99.0)
+        LAI = BFloat(-99.0)
+        WLV = BFloat(-99.0)
+        DWLV = BFloat(-99.0)
+        TWLV = BFloat(-99.0)
 
     class RateVariables(RatesTemplate):
-        GRLV = BFloat(-99.)
-        DSLV1 = BFloat(-99.)
-        DSLV2 = BFloat(-99.)
-        DSLV3 = BFloat(-99.)
-        DSLV4 = BFloat(-99.)
-        DSLV = BFloat(-99.)
-        DALV = BFloat(-99.)
-        DRLV = BFloat(-99.)
-        SLAT = BFloat(-99.)
-        FYSAGE = BFloat(-99.)
-        GLAIEX = BFloat(-99.)
-        GLASOL = BFloat(-99.)
+        GRLV = BFloat(-99.0)
+        DSLV1 = BFloat(-99.0)
+        DSLV2 = BFloat(-99.0)
+        DSLV3 = BFloat(-99.0)
+        DSLV4 = BFloat(-99.0)
+        DSLV = BFloat(-99.0)
+        DALV = BFloat(-99.0)
+        DRLV = BFloat(-99.0)
+        SLAT = BFloat(-99.0)
+        FYSAGE = BFloat(-99.0)
+        GLAIEX = BFloat(-99.0)
+        GLASOL = BFloat(-99.0)
 
     def initialize(self, day, kiosk, cropdata):
         self.kiosk = kiosk
@@ -67,8 +71,8 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         p = self.params
         k = self.kiosk
         ctx = self.ctx
-        WLV = (p.TDWI * (1-k.FR)) * k.FL
-        DWLV = 0.
+        WLV = (p.TDWI * (1 - k.FR)) * k.FL
+        DWLV = 0.0
         TWLV = WLV + DWLV
         SLA0 = p.SLATB(k.DVS)
         pad = torch.zeros((ctx.n, self._M - 1), dtype=ctx.dtype, device=ctx.device)
@@ -78,9 +82,20 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         LAIEM = WLV * SLA0
         LASUM = LAIEM
         LAI = LASUM + k.SAI + k.PAI
-        return dict(LV=LV, SLA=SLA, LVAGE=LVAGE, LAIEM=LAIEM, LASUM=LASUM, LAIEXP=LAIEM,
-                    LAIMAX=LAIEM, LAI=LAI, WLV=WLV, DWLV=DWLV, TWLV=TWLV,
-                    _NLV=torch.ones(ctx.n, dtype=torch.int64, device=ctx.device))
+        return {
+            "LV": LV,
+            "SLA": SLA,
+            "LVAGE": LVAGE,
+            "LAIEM": LAIEM,
+            "LASUM": LASUM,
+            "LAIEXP": LAIEM,
+            "LAIMAX": LAIEM,
+            "LAI": LAI,
+            "WLV": WLV,
+            "DWLV": DWLV,
+            "TWLV": TWLV,
+            "_NLV": torch.ones(ctx.n, dtype=torch.int64, device=ctx.device),
+        }
 
     def _valid(self, n=None):
         n = self._NLV if n is None else n
@@ -102,17 +117,17 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         r.GRLV = k.ADMI * k.FL
 
         # death due to water/oxygen stress
-        r.DSLV1 = s.WLV * (1.-k.RFTRA) * p.PERDL
+        r.DSLV1 = s.WLV * (1.0 - k.RFTRA) * p.PERDL
 
         # death due to self shading
-        LAICR = 3.2/p.KDIFTB(k.DVS)
-        r.DSLV2 = s.WLV * blimit(0., 0.03, 0.03*(s.LAI-LAICR)/LAICR)
+        LAICR = 3.2 / p.KDIFTB(k.DVS)
+        r.DSLV2 = s.WLV * blimit(0.0, 0.03, 0.03 * (s.LAI - LAICR) / LAICR)
 
         # Death of leaves due to frost damage (structural: only with a frost module)
         if "RF_FROST" in k:
             r.DSLV3 = s.WLV * k.RF_FROST
         else:
-            r.DSLV3 = 0.
+            r.DSLV3 = 0.0
 
         # leaf death equals maximum of water stress, shading and frost
         r.DSLV = tmax(r.DSLV1, r.DSLV2, r.DSLV3)
@@ -126,24 +141,23 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         r.DRLV = tmax(r.DSLV, r.DALV)
 
         # physiologic ageing of leaves per time step
-        r.FYSAGE = tmax(0., (drv.TEMP - p.TBASE)/(35. - p.TBASE))
+        r.FYSAGE = tmax(0.0, (drv.TEMP - p.TBASE) / (35.0 - p.TBASE))
 
         # specific leaf area of leaves per time step
         r.SLAT = p.SLATB(k.DVS)
 
         # leaf area not to exceed exponential growth curve
-        lt6 = s.LAIEXP < 6.
-        DTEFF = tmax(0., drv.TEMP-p.TBASE)
+        lt6 = s.LAIEXP < 6.0
+        DTEFF = tmax(0.0, drv.TEMP - p.TBASE)
         GLAIEX = s.LAIEXP * p.RGRLAI * DTEFF
         GLASOL = r.GRLV * r.SLAT
         GLA = tmin(GLAIEX, GLASOL)
-        r.GLAIEX = where(lt6, GLAIEX, 0.)
-        r.GLASOL = where(lt6, GLASOL, 0.)
-        r.SLAT = where(lt6 & (r.GRLV > 0.), GLA / where(r.GRLV > 0., r.GRLV, 1.), r.SLAT)
+        r.GLAIEX = where(lt6, GLAIEX, 0.0)
+        r.GLASOL = where(lt6, GLASOL, 0.0)
+        r.SLAT = where(lt6 & (r.GRLV > 0.0), GLA / where(r.GRLV > 0.0, r.GRLV, 1.0), r.SLAT)
 
     @prepare_states
     def integrate(self, day, delt=1.0):
-        p = self.params
         r = self.rates
         s = self.states
         k = self.kiosk
@@ -161,7 +175,7 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         C = torch.flip(torch.cumsum(torch.flip(LV, dims=[1]), dim=1), dims=[1])
         C_older = torch.cat([C[:, 1:], torch.zeros_like(C[:, :1])], dim=1)
         DR = r.DRLV.unsqueeze(1)
-        go = (active & (r.DRLV > 0.)).unsqueeze(1)
+        go = (active & (r.DRLV > 0.0)).unsqueeze(1)
         removed = go & valid0 & (C <= DR)
         partial = go & valid0 & ~removed & (C_older <= DR) & (C_older < DR)
         LV = torch.where(partial, C - DR, LV)
@@ -177,7 +191,7 @@ class WOFOST_Leaf_Dynamics_N(SimulationObject):
         # Reallocation of leaf biomass
         sumLV = seq_sum(LV, dim=1)
         red = (k.REALLOC_LV > 0) & (k.REALLOC_LV < sumLV)
-        factor = (sumLV - k.REALLOC_LV) / where(red, sumLV, 1.)
+        factor = (sumLV - k.REALLOC_LV) / where(red, sumLV, 1.0)
         LV = torch.where(red.unsqueeze(1), LV * factor.unsqueeze(1), LV)
 
         # New leaves in class 0 (youngest)

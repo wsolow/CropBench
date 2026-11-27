@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), January 2024
 """This module wraps the soil components for water and nutrients so that they run jointly
@@ -6,17 +5,18 @@ within the same model. Use of these wrappers is only required for WOFOST 8+ beca
 WOFOST 7x version do not simulated nutrient-limited production and therefore can import
 the waterbalance directly into the configuration.
 """
+
 from pcse.base import SimulationObject
 from pcse.soil.classic_waterbalance import WaterbalanceFD, WaterbalancePP
 from pcse.soil.multilayer_waterbalance import WaterBalanceLayered
-from pcse.soil.n_soil_dynamics import N_Soil_Dynamics, N_PotentialProduction
+from pcse.soil.n_soil_dynamics import N_PotentialProduction, N_Soil_Dynamics
 from pcse.soil.snomin import SNOMIN
 from pcse.traitlets import Instance
 
 
 class BaseSoilWrapper(SimulationObject):
-    """Base class for wrapping soil water and nutrient/carbon balances.
-    """
+    """Base class for wrapping soil water and nutrient/carbon balances."""
+
     waterbalance_class = None
     nutrientbalance_class = None
     waterbalance = Instance(SimulationObject)
@@ -47,8 +47,8 @@ class BaseSoilWrapper(SimulationObject):
 
 
 class SoilModuleWrapper_PP(BaseSoilWrapper):
-    """This wraps the soil water balance and soil N balance for potential production.
-    """
+    """This wraps the soil water balance and soil N balance for potential production."""
+
     waterbalance_class = WaterbalancePP
     nutrientbalance_class = N_PotentialProduction
 
@@ -57,6 +57,7 @@ class SoilModuleWrapper_WLP_CWB(BaseSoilWrapper):
     """This wraps the classic soil water balance for free drainage conditions and unlimited N balance
     for production conditions limited by soil water only.
     """
+
     waterbalance_class = WaterbalanceFD
     nutrientbalance_class = N_PotentialProduction
 
@@ -66,6 +67,7 @@ class SoilModuleWrapper_NWLP_CWB_CNB(BaseSoilWrapper):
     for production conditions limited by both soil water and N but with
     simple water and N dynamics.
     """
+
     waterbalance_class = WaterbalanceFD
     nutrientbalance_class = N_Soil_Dynamics
 
@@ -74,14 +76,17 @@ class SoilModuleWrapper_WLP_MLWB(BaseSoilWrapper):
     """This wraps the multi-layer soil water balance and classic N balance
     for production conditions limited by both soil water and N.
     """
+
     waterbalance_class = WaterBalanceLayered
     nutrientbalance_class = N_PotentialProduction
+
 
 class SoilModuleWrapper_NWLP_MLWB_CNB(BaseSoilWrapper):
     """This wraps the soil water balance for free drainage conditions and N balance
     for production conditions limited by both soil water and N but with
     advanced soil water dynamics and simple N dynamics.
     """
+
     waterbalance_class = WaterBalanceLayered
     nutrientbalance_class = N_Soil_Dynamics
 
@@ -91,6 +96,6 @@ class SoilModuleWrapper_NWLP_MLWB_SNOMIN(BaseSoilWrapper):
     advanced SNOMIN C/N balance for production conditions limited by both soil water
     and N using advanced soil water dynamics and C/N dynamics.
     """
+
     waterbalance_class = WaterBalanceLayered
     nutrientbalance_class = SNOMIN
-

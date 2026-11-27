@@ -18,6 +18,7 @@ Examples::
     python plot_wofost.py --year 1988                       # the same management, shifted to 1988/89
     python plot_wofost.py --weather nasapower --lat 44.56 --lon -123.26 --year 2019
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,12 +58,32 @@ DEFAULT_MODEL = "Wofost81_NWLP_CWB_CNB"
 # Observed (and plotted) variables. A variable the configuration does not have, or a crop
 # variable before emergence / after the crop is removed, is NaN (fill=nan keeps it NaN).
 # Per-layer variables of the layered soil models are reduced over the layers.
-ENGINE_VARS = [ObsVar(v, fill=float("nan")) for v in
-               ["DVS", "LAI", "TAGP", "TWSO", "TWLV", "TWST", "TWRT", "RD", "TRAMX", "TRA", "EVS",
-                "RFTRA", "RFRGRL", "NAVAIL", "NuptakeTotal", "NamountSO"]]
-ENGINE_VARS += [ObsVar("SM", fill=float("nan"), reduce="mean"),
-                ObsVar("RFWS", fill=float("nan"), reduce="min"),
-                ObsVar("RFOS", fill=float("nan"), reduce="min")]
+ENGINE_VARS = [
+    ObsVar(v, fill=float("nan"))
+    for v in [
+        "DVS",
+        "LAI",
+        "TAGP",
+        "TWSO",
+        "TWLV",
+        "TWST",
+        "TWRT",
+        "RD",
+        "TRAMX",
+        "TRA",
+        "EVS",
+        "RFTRA",
+        "RFRGRL",
+        "NAVAIL",
+        "NuptakeTotal",
+        "NamountSO",
+    ]
+]
+ENGINE_VARS += [
+    ObsVar("SM", fill=float("nan"), reduce="mean"),
+    ObsVar("RFWS", fill=float("nan"), reduce="min"),
+    ObsVar("RFOS", fill=float("nan"), reduce="min"),
+]
 WEATHER_VARS = [ObsVar(v, source="weather", fill=float("nan")) for v in ["TMIN", "TMAX", "RAIN", "ET0"]]
 
 # Light-mode categorical palette (validated order; see dataviz reference palette).
@@ -70,7 +91,6 @@ C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"
 INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e7e6e2", "#fcfcfb"
 
 
-# --------------------------------------------------------------------------- simulation
 def schedule_dates(schedule, start):
     """[((month, day), amount)] -> {date: amount}, each on its first occurrence >= start."""
     out = {}
@@ -84,8 +104,11 @@ def schedule_dates(schedule, start):
 
 def make_config(args):
     snomin = args.model == "Wofost81_NWLP_MLWB_SNOMIN"
-    site_overrides = {k: v for k, v in [("WAV", args.wav), ("CO2", args.co2), ("NAVAILI", args.navaili),
-                                         ("NSOILBASE", args.nsoilbase)] if v is not None}
+    site_overrides = {
+        k: v
+        for k, v in [("WAV", args.wav), ("CO2", args.co2), ("NAVAILI", args.navaili), ("NSOILBASE", args.nsoilbase)]
+        if v is not None
+    }
     if snomin:
         site_overrides.pop("NAVAILI", None)
         site_overrides.pop("NSOILBASE", None)
@@ -99,16 +122,29 @@ def make_config(args):
     max_fert = max([a for _, a in args.fert], default=1.0)
     max_irr = max([a for _, a in args.irrigate], default=1.0)
     return WofostEnvConfig(
-        n_envs=1, model_config=args.model, device=args.device, dtype=torch.float64,
-        agromanagement=args.agro, soil=args.soil, site=args.site, weather=weather,
-        site_overrides=site_overrides, soil_overrides=soil_overrides,
+        n_envs=1,
+        model_config=args.model,
+        device=args.device,
+        dtype=torch.float64,
+        agromanagement=args.agro,
+        soil=args.soil,
+        site=args.site,
+        weather=weather,
+        site_overrides=site_overrides,
+        soil_overrides=soil_overrides,
         intervention_interval=1,
         observation=ObservationConfig(ENGINE_VARS + WEATHER_VARS),
         action=ActionConfig(
             mode="continuous",
             irrigation=IrrigationConfig(enabled=True, max_amount=max_irr, efficiency=args.irrigation_efficiency),
-            fertilization=FertilizationConfig(enabled=True, max_amount=max_fert, recovery=args.n_recovery,
-                                              signal="apply_n_snomin" if snomin else "apply_n")))
+            fertilization=FertilizationConfig(
+                enabled=True,
+                max_amount=max_fert,
+                recovery=args.n_recovery,
+                signal="apply_n_snomin" if snomin else "apply_n",
+            ),
+        ),
+    )
 
 
 def run_wofost(args):
@@ -139,12 +175,11 @@ def run_wofost(args):
     summary = summary[0] if summary else {}
     terminal = env.engine.get_terminal_output()[0]
     pp = env.engine.parameterprovider
-    soil_limits = {k: pp.per_env(k)[0] for k in ("SMW", "SMFCF", "SM0") if k in pp}   # classic soils
+    soil_limits = {k: pp.per_env(k)[0] for k in ("SMW", "SMFCF", "SM0") if k in pp}  # classic soils
     crop = first_crop(load_agromanagement(cfg.data.agromanagement / cfg.agromanagement)) or ("no crop", "")
     return df, summary, terminal, soil_limits, sorted(fert.items()), sorted(irr.items()), crop
 
 
-# --------------------------------------------------------------------------- plotting
 PANELS = [
     ("Development stage (DVS)", "-"),
     ("Leaf area index", "m² m⁻²"),
@@ -162,12 +197,20 @@ PANELS = [
 def _line(fig, df, col, name, color, row, dash=None, show_legend=True):
     if col not in df or df[col].isna().all():
         return
-    fig.add_trace(go.Scatter(x=df.index, y=df[col], name=name, mode="lines",
-                             line=dict(color=color, width=2, dash=dash),
-                             legend="legend" if row == 1 else f"legend{row}",
-                             showlegend=show_legend,
-                             hovertemplate=f"{name}: %{{y:.3g}}<extra></extra>"),
-                  row=row, col=1)
+    fig.add_trace(
+        go.Scatter(
+            x=df.index,
+            y=df[col],
+            name=name,
+            mode="lines",
+            line=dict(color=color, width=2, dash=dash),
+            legend="legend" if row == 1 else f"legend{row}",
+            showlegend=show_legend,
+            hovertemplate=f"{name}: %{{y:.3g}}<extra></extra>",
+        ),
+        row=row,
+        col=1,
+    )
 
 
 def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
@@ -179,27 +222,45 @@ def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
     for col in ("RFTRA", "RFWS", "RFOS", "RFRGRL", "TRA", "TRAMX"):
         if col in df:
             df.loc[pre_emergence, col] = float("nan")
-    fig = make_subplots(rows=n, cols=1, shared_xaxes=True, vertical_spacing=0.022,
-                        subplot_titles=[f"{t}{' (layer mean)' if t.startswith('Root-zone') and args.model in LAYERED_MODELS else ''}"
-                                        f"  <span style='color:{INK_2}'>[{u}]</span>"
-                                        for t, u in PANELS])
+    fig = make_subplots(
+        rows=n,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.022,
+        subplot_titles=[
+            f"{t}{' (layer mean)' if t.startswith('Root-zone') and args.model in LAYERED_MODELS else ''}"
+            f"  <span style='color:{INK_2}'>[{u}]</span>"
+            for t, u in PANELS
+        ],
+    )
 
     # 1 DVS
     _line(fig, df, "DVS", "DVS", C[0], 1, show_legend=False)
     # 2 LAI
     _line(fig, df, "LAI", "LAI", C[0], 2, show_legend=False)
     # 3 Biomass (living + dead per organ)
-    for col, name, color in [("TAGP", "Total above-ground", C[0]), ("TWSO", "Storage organs", C[1]),
-                             ("TWLV", "Leaves", C[2]), ("TWST", "Stems", C[3]), ("TWRT", "Roots", C[4])]:
+    for col, name, color in [
+        ("TAGP", "Total above-ground", C[0]),
+        ("TWSO", "Storage organs", C[1]),
+        ("TWLV", "Leaves", C[2]),
+        ("TWST", "Stems", C[3]),
+        ("TWRT", "Roots", C[4]),
+    ]:
         _line(fig, df, col, name, color, 3)
     # 4 Soil moisture with soil water limits
     _line(fig, df, "SM", "Soil moisture", C[0], 4, show_legend=False)
     for k, label in [("SM0", "saturation"), ("SMFCF", "field capacity"), ("SMW", "wilting point")]:
-        if k not in soil_limits:      # layered soils: no single value (SM is the layer mean)
+        if k not in soil_limits:  # layered soils: no single value (SM is the layer mean)
             continue
-        fig.add_hline(y=soil_limits[k], line=dict(color=INK_2, width=1, dash="dot"),
-                      annotation_text=label, annotation_position="top left",
-                      annotation_font=dict(size=10, color=INK_2), row=4, col=1)
+        fig.add_hline(
+            y=soil_limits[k],
+            line=dict(color=INK_2, width=1, dash="dot"),
+            annotation_text=label,
+            annotation_position="top left",
+            annotation_font=dict(size=10, color=INK_2),
+            row=4,
+            col=1,
+        )
     # 5 Rooting depth
     _line(fig, df, "RD", "Rooting depth", C[0], 5, show_legend=False)
     # 6 Water use
@@ -216,22 +277,42 @@ def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
     _line(fig, df, "NuptakeTotal", "Crop N uptake (cum.)", C[1], 8)
     _line(fig, df, "NamountSO", "N in storage organs", C[2], 8)
     for d, amount in fert:
-        fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
-                      annotation_text=f"+{amount:g} kg {'material' if 'SNOMIN' in args.model else 'N'}",
-                      annotation_position="top left",
-                      annotation_font=dict(size=10, color=INK_2), row=8, col=1)
+        fig.add_vline(
+            x=pd.Timestamp(d).timestamp() * 1000,
+            line=dict(color=INK_2, width=1, dash="dash"),
+            annotation_text=f"+{amount:g} kg {'material' if 'SNOMIN' in args.model else 'N'}",
+            annotation_position="top left",
+            annotation_font=dict(size=10, color=INK_2),
+            row=8,
+            col=1,
+        )
     for d, amount in irr:
-        fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
-                      annotation_text=f"+{amount:g} cm irrigation", annotation_position="top left",
-                      annotation_font=dict(size=10, color=INK_2), row=4, col=1)
+        fig.add_vline(
+            x=pd.Timestamp(d).timestamp() * 1000,
+            line=dict(color=INK_2, width=1, dash="dash"),
+            annotation_text=f"+{amount:g} cm irrigation",
+            annotation_position="top left",
+            annotation_font=dict(size=10, color=INK_2),
+            row=4,
+            col=1,
+        )
     # 9 Temperature
     _line(fig, df, "TMAX", "Tmax", C[1], 9)
     _line(fig, df, "TMIN", "Tmin", C[0], 9)
     # 10 Rain (bars) + ET0
     if "RAIN" in df:
-        fig.add_trace(go.Bar(x=df.index, y=df["RAIN"], name="Rain", marker_color=C[0],
-                             legend="legend10", hovertemplate="Rain: %{y:.2f} cm<extra></extra>"),
-                      row=10, col=1)
+        fig.add_trace(
+            go.Bar(
+                x=df.index,
+                y=df["RAIN"],
+                name="Rain",
+                marker_color=C[0],
+                legend="legend10",
+                hovertemplate="Rain: %{y:.2f} cm<extra></extra>",
+            ),
+            row=10,
+            col=1,
+        )
     _line(fig, df, "ET0", "Reference ET₀", C[1], 10)
 
     # Crop calendar markers on every panel
@@ -241,22 +322,39 @@ def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
             continue
         x = pd.Timestamp(d).timestamp() * 1000
         fig.add_vline(x=x, line=dict(color=GRID, width=1.5), layer="below")
-        fig.add_annotation(x=x, y=0.98, xref="x", yref="y domain", text=label, showarrow=False,
-                           yanchor="top", textangle=-90,
-                           xanchor="right" if key == "DOS" else "left",
-                           font=dict(size=10, color=INK_2), row=1, col=1)
+        fig.add_annotation(
+            x=x,
+            y=0.98,
+            xref="x",
+            yref="y domain",
+            text=label,
+            showarrow=False,
+            yanchor="top",
+            textangle=-90,
+            xanchor="right" if key == "DOS" else "left",
+            font=dict(size=10, color=INK_2),
+            row=1,
+            col=1,
+        )
 
     fig.update_yaxes(range=[-0.15, 2.1], row=1, col=1)
     fig.update_yaxes(range=[0, 1.1], row=7, col=1)
     fig.update_yaxes(rangemode="tozero")
-    fig.update_xaxes(showgrid=True, gridcolor=GRID, linecolor=INK_2, showspikes=True,
-                     spikemode="across", spikethickness=1, spikecolor=INK_2, spikedash="solid")
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=GRID,
+        linecolor=INK_2,
+        showspikes=True,
+        spikemode="across",
+        spikethickness=1,
+        spikecolor=INK_2,
+        spikedash="solid",
+    )
     fig.update_yaxes(showgrid=True, gridcolor=GRID, zeroline=False, linecolor=INK_2, tickfont_size=10)
     fig.update_annotations(font_size=12, selector=dict(font_size=16))
 
     yld = summary.get("TWSO")
-    title = (f"{args.model} — {crop[0]} / {crop[1]} — "
-             f"{df.index[0]:%Y-%m-%d} → {df.index[-1]:%Y-%m-%d}")
+    title = f"{args.model} — {crop[0]} / {crop[1]} — {df.index[0]:%Y-%m-%d} → {df.index[-1]:%Y-%m-%d}"
     subtitle = []
     if yld is not None:
         subtitle.append(f"Yield (TWSO): <b>{yld:,.0f} kg/ha</b>")
@@ -271,23 +369,38 @@ def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
     if terminal.get("RAINT") is not None:
         subtitle.append(f"Rain: {terminal['RAINT']:.1f} cm")
     fig.update_layout(
-        title={"text": f"{title}<br><span style='font-size:12px;color:{INK_2}'>"
-                        f"{' · '.join(subtitle)}</span>", "x": 0.01, "font": {"size": 16, "color": INK}},
-        height=230 * n, template="plotly_white", paper_bgcolor=SURFACE, plot_bgcolor=SURFACE,
+        title={
+            "text": f"{title}<br><span style='font-size:12px;color:{INK_2}'>{' · '.join(subtitle)}</span>",
+            "x": 0.01,
+            "font": {"size": 16, "color": INK},
+        },
+        height=230 * n,
+        template="plotly_white",
+        paper_bgcolor=SURFACE,
+        plot_bgcolor=SURFACE,
         font={"family": "Inter, system-ui, sans-serif", "color": INK},
-        hovermode="x unified", bargap=0.1,
+        hovermode="x unified",
+        bargap=0.1,
         margin={"l": 70, "r": 200, "t": 90, "b": 40},
     )
     # One legend per panel, aligned with the top of that panel.
     for r in range(1, n + 1):
         domain = fig.layout[f"yaxis{'' if r == 1 else r}"].domain
-        fig.update_layout({"legend" if r == 1 else f"legend{r}":
-                           {"x": 1.01, "y": domain[1], "xanchor": "left", "yanchor": "top",
-                                "bgcolor": "rgba(0,0,0,0)", "font_size": 11}})
+        fig.update_layout(
+            {
+                "legend" if r == 1 else f"legend{r}": {
+                    "x": 1.01,
+                    "y": domain[1],
+                    "xanchor": "left",
+                    "yanchor": "top",
+                    "bgcolor": "rgba(0,0,0,0)",
+                    "font_size": 11,
+                }
+            }
+        )
     return fig
 
 
-# --------------------------------------------------------------------------- CLI
 def _month_day(s):
     m, d = s.split("-")
     return int(m), int(d)
@@ -301,25 +414,44 @@ def _event(s):
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", choices=MODEL_CONFIGS, default=DEFAULT_MODEL)
-    p.add_argument("--agro", default="ww103_NL_8485.yaml",
-                   help="agromanagement file in pcse_gym/pcse_gym/data/agromanagement (crop, variety, "
-                        "sowing, season); events in the file are applied too")
+    p.add_argument(
+        "--agro",
+        default="ww103_NL_8485.yaml",
+        help="agromanagement file in pcse_gym/pcse_gym/data/agromanagement (crop, variety, "
+        "sowing, season); events in the file are applied too",
+    )
     p.add_argument("--soil", default=None, help="soil file in data/soils (default: model's default)")
     p.add_argument("--site", default=None, help="site file in data/sites (default: model's default)")
-    p.add_argument("--year", type=int, default=None,
-                   help="campaign start year: shift the agromanagement by whole years "
-                        "(CABO NL1 weather: 1976-1999, gaps in 1990-1991)")
+    p.add_argument(
+        "--year",
+        type=int,
+        default=None,
+        help="campaign start year: shift the agromanagement by whole years "
+        "(CABO NL1 weather: 1976-1999, gaps in 1990-1991)",
+    )
     p.add_argument("--rootable-depth", type=float, default=None, help="RDMSOL [cm], classic soils")
     p.add_argument("--wav", type=float, default=None, help="initial available soil water [cm]")
     p.add_argument("--co2", type=float, default=None)
     p.add_argument("--navaili", type=float, default=None, help="initial available soil N [kg/ha]")
     p.add_argument("--nsoilbase", type=float, default=None, help="mineralisable soil N [kg/ha]")
-    p.add_argument("--fert", type=_event, action="append", default=None, metavar="MM-DD:KG",
-                   help="N fertilizer [kg N/ha; SNOMIN: kg material/ha] (repeatable; default 03-15:60 04-25:60)")
+    p.add_argument(
+        "--fert",
+        type=_event,
+        action="append",
+        default=None,
+        metavar="MM-DD:KG",
+        help="N fertilizer [kg N/ha; SNOMIN: kg material/ha] (repeatable; default 03-15:60 04-25:60)",
+    )
     p.add_argument("--no-fertilizer", action="store_true")
     p.add_argument("--n-recovery", type=float, default=0.7)
-    p.add_argument("--irrigate", type=_event, action="append", default=[], metavar="MM-DD:CM",
-                   help="irrigation [cm] (repeatable; default none)")
+    p.add_argument(
+        "--irrigate",
+        type=_event,
+        action="append",
+        default=[],
+        metavar="MM-DD:CM",
+        help="irrigation [cm] (repeatable; default none)",
+    )
     p.add_argument("--irrigation-efficiency", type=float, default=0.7)
     p.add_argument("--weather", choices=["cabo", "nasapower"], default="cabo")
     p.add_argument("--lat", type=float, default=51.97)

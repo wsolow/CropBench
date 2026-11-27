@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 from pcse import exceptions as exc
@@ -21,7 +20,7 @@ class _GenericSiteDataProvider(dict):
             if par_name not in kwargs:
                 # parameter was not provided, use the default if possible
                 if par_name in self._required:
-                    msg = "Value for parameter '%s' must be provided!" % par_name
+                    msg = f"Value for parameter '{par_name}' must be provided!"
                     raise exc.PCSEError(msg)
                 else:
                     par_value = default_value
@@ -31,18 +30,16 @@ class _GenericSiteDataProvider(dict):
                 if isinstance(par_range, set):
                     # allowed values consist of a
                     if par_value not in par_range:
-                        msg = "Value for parameter '%s' can only have values: %s" % (par_name, par_range)
+                        msg = f"Value for parameter '{par_name}' can only have values: {par_range}"
                         raise exc.PCSEError(msg)
                 else:
                     if isinstance(par_value, list):
                         if not all(par_range[0] <= x <= par_range[1] for x in par_value):
-                            msg = "At least one of the values for parameter '%s' out of range %s-%s" % \
-                                  (par_name, par_range[0], par_range[1])
+                            msg = f"At least one of the values for parameter '{par_name}' out of range {par_range[0]}-{par_range[1]}"
                             raise exc.PCSEError(msg)
                     else:
                         if not (par_range[0] <= par_value <= par_range[1]):
-                            msg = "Value for parameter '%s' out of range %s-%s" % \
-                                  (par_name, par_range[0], par_range[1])
+                            msg = f"Value for parameter '{par_name}' out of range {par_range[0]}-{par_range[1]}"
                             raise exc.PCSEError(msg)
             self[par_name] = par_value
 
@@ -72,12 +69,14 @@ class WOFOST72SiteDataProvider(_GenericSiteDataProvider):
     Currently only the value for WAV is mandatory to specify.
     """
 
-    _defaults = {"IFUNRN": (0, {0, 1}, int),
-                 "NOTINF": (0, [0., 1.], float),
-                 "SSI": (0., [0., 100.], float),
-                 "SSMAX": (0., [0., 100.], float),
-                 "WAV": (None, [0., 100.], float),
-                 "SMLIM": (0.4, [0., 1.], float)}
+    _defaults = {
+        "IFUNRN": (0, {0, 1}, int),
+        "NOTINF": (0, [0.0, 1.0], float),
+        "SSI": (0.0, [0.0, 100.0], float),
+        "SSMAX": (0.0, [0.0, 100.0], float),
+        "WAV": (None, [0.0, 100.0], float),
+        "SMLIM": (0.4, [0.0, 1.0], float),
+    }
     _required = ["WAV"]
 
 
@@ -102,13 +101,15 @@ class WOFOST73SiteDataProvider(_GenericSiteDataProvider):
     Values for WAV and CO2 is mandatory to specify.
     """
 
-    _defaults = {"IFUNRN": (0, {0, 1}, int),
-                 "NOTINF": (0, [0., 1.], float),
-                 "SSI": (0., [0., 100.], float),
-                 "SSMAX": (0., [0., 100.], float),
-                 "WAV": (None, [0., 100.], float),
-                 "SMLIM": (0.4, [0., 1.], float),
-                 "CO2": (None, [320, 700], float)}
+    _defaults = {
+        "IFUNRN": (0, {0, 1}, int),
+        "NOTINF": (0, [0.0, 1.0], float),
+        "SSI": (0.0, [0.0, 100.0], float),
+        "SSMAX": (0.0, [0.0, 100.0], float),
+        "WAV": (None, [0.0, 100.0], float),
+        "SMLIM": (0.4, [0.0, 1.0], float),
+        "CO2": (None, [320, 700], float),
+    }
     _required = ["WAV", "CO2"]
 
 
@@ -143,18 +144,19 @@ class WOFOST81SiteDataProvider_Classic(_GenericSiteDataProvider):
     nutrients (NAVAILI) are mandatory to specify.
     """
 
-    _defaults = {"IFUNRN": (0, {0, 1}, int),
-                 "NOTINF": (0, [0., 1.], float),
-                 "SSI": (0., [0., 100.], float),
-                 "SSMAX": (0., [0., 100.], float),
-                 "WAV": (None, [0., 100.], float),
-                 "SMLIM": (0.4, [0., 1.], float),
-                 "CO2": (None, [300., 1400.], float),
-                 "BG_N_SUPPLY": (0, (0, 0.1), float),
-                 "NSOILBASE": (0, (0, 100), float),
-                 "NSOILBASE_FR": (0.025, (0, 100), float),
-                 "NAVAILI": (None, (0, 250), float),
-                 }
+    _defaults = {
+        "IFUNRN": (0, {0, 1}, int),
+        "NOTINF": (0, [0.0, 1.0], float),
+        "SSI": (0.0, [0.0, 100.0], float),
+        "SSMAX": (0.0, [0.0, 100.0], float),
+        "WAV": (None, [0.0, 100.0], float),
+        "SMLIM": (0.4, [0.0, 1.0], float),
+        "CO2": (None, [300.0, 1400.0], float),
+        "BG_N_SUPPLY": (0, (0, 0.1), float),
+        "NSOILBASE": (0, (0, 100), float),
+        "NSOILBASE_FR": (0.025, (0, 100), float),
+        "NAVAILI": (None, (0, 250), float),
+    }
     _required = ["WAV", "NAVAILI", "CO2"]
 
 
@@ -200,24 +202,31 @@ class WOFOST81SiteDataProvider_SNOMIN(_GenericSiteDataProvider):
         and therefore values outside of the specified ranges here may be valid in certain cases.
 
     """
-    _required = ["WAV", "CO2", "NH4I", "NO3I", ]
-    _defaults = {"IFUNRN": (0, {0, 1}, int),
-                 "NOTINF": (0, [0., 1.], float),
-                 "SSI": (0., [0., 100.], float),
-                 "SSMAX": (0., [0., 100.], float),
-                 "WAV": (None, [0., 100.], float),
-                 "SMLIM": (0.4, [0., 1.], float),
-                 "CO2": (None, [300., 1400.], float),
-                 "A0SOM": (24.0, [5.0, 40.0], float),
-                 "CNRatioBio": (9.0, [5.0, 20.0], float),
-                 "FASDIS": (0.5, [0, 0.6], float),
-                 "KDENIT_REF": (0.06, [0.0, 0.1], float),
-                 "KNIT_REF": (1.0, [0.9, 1.0], float),
-                 "KSORP": (0.0005, [0.0001, 0.001], float),
-                 "MRCDIS": (0.001, [0.0001, 0.01], float),
-                 "NH4ConcR": (0.0, [0.0, 5.], float),
-                 "NO3ConcR": (0.0, [0.0, 20.], float),
-                 "NH4I": (None, [0.0, 300.0], list),
-                 "NO3I": (None, [0.0, 500.0], list),
-                 "WFPS_CRIT": (0.8, [0.5, 0.99], float),
-                 }
+
+    _required = [
+        "WAV",
+        "CO2",
+        "NH4I",
+        "NO3I",
+    ]
+    _defaults = {
+        "IFUNRN": (0, {0, 1}, int),
+        "NOTINF": (0, [0.0, 1.0], float),
+        "SSI": (0.0, [0.0, 100.0], float),
+        "SSMAX": (0.0, [0.0, 100.0], float),
+        "WAV": (None, [0.0, 100.0], float),
+        "SMLIM": (0.4, [0.0, 1.0], float),
+        "CO2": (None, [300.0, 1400.0], float),
+        "A0SOM": (24.0, [5.0, 40.0], float),
+        "CNRatioBio": (9.0, [5.0, 20.0], float),
+        "FASDIS": (0.5, [0, 0.6], float),
+        "KDENIT_REF": (0.06, [0.0, 0.1], float),
+        "KNIT_REF": (1.0, [0.9, 1.0], float),
+        "KSORP": (0.0005, [0.0001, 0.001], float),
+        "MRCDIS": (0.001, [0.0001, 0.01], float),
+        "NH4ConcR": (0.0, [0.0, 5.0], float),
+        "NO3ConcR": (0.0, [0.0, 20.0], float),
+        "NH4I": (None, [0.0, 300.0], list),
+        "NO3I": (None, [0.0, 500.0], list),
+        "WFPS_CRIT": (0.8, [0.5, 0.99], float),
+    }

@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs, June 2024
 """
 The Python Crop Simulation Environment (PCSE) has been developed
-to facilitate implementing crop simulation models that were 
+to facilitate implementing crop simulation models that were
 developed in Wageningen. PCSE provides a set of building blocks
 that on the one hand facilitates implementing the crop simulation
 models themselves and other hand allows to interface these models with
-external inputs and outputs (files, databases, webservers) 
+external inputs and outputs (files, databases, webservers)
 
 PCSE builds on existing ideas implemented in the FORTRAN
 Translator (FST) and its user interface FSE. It inherits ideas
@@ -25,15 +24,18 @@ See Also
 * http://github.com/ajwdewit/pcse
 * http://pcse.readthedocs.org
 """
-from __future__ import print_function
+
 __author__ = "Allard de Wit <allard.dewit@wur.nl>"
 __license__ = "European Union Public License"
 __stable__ = True
 __version__ = "6.1.0"
 
 
-import sys, os
+import os
+import sys
+
 from pcse import util
+
 
 # First define and run setup before importing the rest of the stuff
 def setup():
@@ -58,25 +60,26 @@ def setup():
         lines = open(default_settings_file).readlines()
         with open(user_settings_file, "w") as fp:
             for line in lines:
-                if line.startswith(("#", '"', "'", "import")):
-                    cline = line
-                elif len(line.strip()) == 0: # empty line
+                if line.startswith(("#", '"', "'", "import")) or len(line.strip()) == 0:
                     cline = line
                 else:
                     cline = "# " + line
                 fp.write(cline)
 
+
 setup()
 
 import logging.config
+
 from pcse.settings import settings
+
 logging.config.dictConfig(settings.LOG_CONFIG)
 
-from pcse import batch
-from pcse import input
-from pcse import agromanager
-from pcse import soil
-from pcse import crop
+from pcse import agromanager as agromanager
+from pcse import batch as batch
+from pcse import crop as crop
+from pcse import input as input
+from pcse import soil as soil
 
 if not __stable__:
-    print("Warning: You are running a PCSE development version:  %s" % __version__)
+    print(f"Warning: You are running a PCSE development version:  {__version__}")

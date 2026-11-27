@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 """Implementation of AgroManager and related classes for agromanagement actions in PCSE.
@@ -13,16 +12,18 @@ Available classes:
     the CropCalendar and Timed/State events.
 """
 
-from datetime import date, timedelta
 import logging
 from collections import Counter
+from datetime import date, timedelta
 
-from pcse.base import DispatcherObject, VariableKiosk, SimulationObject, ParameterProvider, AncillaryObject
-from pcse.traitlets import HasTraits, Float, Int, Instance, Enum, Bool, List, Dict, Unicode
 from pcse import exceptions as exc
-from pcse.base import ConfigurationLoader
 from pcse import signals
-from pcse import exceptions as exc
+from pcse.base import (
+    AncillaryObject,
+    DispatcherObject,
+    VariableKiosk,
+)
+from pcse.traitlets import Bool, Enum, Float, HasTraits, Instance, Int, List, Unicode
 
 
 def cmp2(x, y):
@@ -49,11 +50,10 @@ def check_date_range(day, start, end):
         return start <= day
     else:
         return start <= day < end
-        
+
 
 def take_first(iterator):
-    """Return the first item of the given iterator.
-    """
+    """Return the first item of the given iterator."""
     for item in iterator:
         return item
 
@@ -99,8 +99,18 @@ class CropCalendar(HasTraits, DispatcherObject):
     duration = Int(0)
     in_crop_cycle = Bool(False)
 
-    def __init__(self, kiosk, *, crop_name=None, variety_name=None, crop_start_date=None,
-                 crop_start_type=None, crop_end_date=None, crop_end_type=None, max_duration=None):
+    def __init__(
+        self,
+        kiosk,
+        *,
+        crop_name=None,
+        variety_name=None,
+        crop_start_date=None,
+        crop_start_type=None,
+        crop_end_date=None,
+        crop_end_type=None,
+        max_duration=None,
+    ):
 
         self.kiosk = kiosk
         self.crop_name = crop_name
@@ -132,8 +142,10 @@ class CropCalendar(HasTraits, DispatcherObject):
         # check that crop_start_date is within the campaign interval
         r = check_date_range(self.crop_start_date, campaign_start_date, next_campaign_start_date)
         if not r:
-            msg = (f"Start date ({self.crop_start_date}) for crop '{self.crop_name}' variety '{self.variety_name}' "
-                   f"not within campaign window ({campaign_start_date} - {next_campaign_start_date}).")
+            msg = (
+                f"Start date ({self.crop_start_date}) for crop '{self.crop_name}' variety '{self.variety_name}' "
+                f"not within campaign window ({campaign_start_date} - {next_campaign_start_date})."
+            )
             raise exc.PCSEError(msg)
 
     def __call__(self, day):
@@ -151,19 +163,23 @@ class CropCalendar(HasTraits, DispatcherObject):
         if day == self.crop_start_date:  # Start a new crop
             self.duration = 0
             self.in_crop_cycle = True
-            msg = "Starting crop (%s) with variety (%s) on day %s" % (self.crop_name, self.variety_name, day)
+            msg = f"Starting crop ({self.crop_name}) with variety ({self.variety_name}) on day {day}"
             self.logger.info(msg)
-            self._send_signal(signal=signals.crop_start, day=day, crop_name=self.crop_name,
-                              variety_name=self.variety_name, crop_start_type=self.crop_start_type,
-                              crop_end_type=self.crop_end_type)
+            self._send_signal(
+                signal=signals.crop_start,
+                day=day,
+                crop_name=self.crop_name,
+                variety_name=self.variety_name,
+                crop_start_type=self.crop_start_type,
+                crop_end_type=self.crop_end_type,
+            )
 
         # end of the crop cycle
         finish_type = None
         if self.in_crop_cycle:
             # Check if crop_end_date is reached for CROP_END_TYPE harvest/earliest
-            if self.crop_end_type in ["harvest", "earliest"]:
-                if day == self.crop_end_date:
-                    finish_type = "harvest"
+            if self.crop_end_type in ["harvest", "earliest"] and day == self.crop_end_date:
+                finish_type = "harvest"
 
             # Check for forced stop because maximum duration is reached
             if self.in_crop_cycle and self.duration == self.max_duration:
@@ -172,12 +188,10 @@ class CropCalendar(HasTraits, DispatcherObject):
         # If finish condition is reached send a signal to finish the crop
         if finish_type is not None:
             self.in_crop_cycle = False
-            self._send_signal(signal=signals.crop_finish, day=day,
-                              finish_type=finish_type, crop_delete=True)
+            self._send_signal(signal=signals.crop_finish, day=day, finish_type=finish_type, crop_delete=True)
 
     def _on_CROP_FINISH(self):
-        """Register that crop has reached the end of its cycle.
-        """
+        """Register that crop has reached the end of its cycle."""
         self.in_crop_cycle = False
 
     def get_end_date(self):
@@ -188,7 +202,7 @@ class CropCalendar(HasTraits, DispatcherObject):
 
         :return: a date object
         """
-        if self.crop_end_type in ["harvest", 'earliest']:
+        if self.crop_end_type in ["harvest", "earliest"]:
             return self.crop_end_date
         else:
             return self.crop_start_date + timedelta(days=self.max_duration)
@@ -202,8 +216,7 @@ class CropCalendar(HasTraits, DispatcherObject):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
 
@@ -233,13 +246,13 @@ class CropCalendarWithCropResidues(CropCalendar):
 
     :return: A CropCalendarWithCropResidues Instance
     """
+
     frac_LV_harvested = Float()
     frac_ST_harvested = Float()
     frac_SO_harvested = Float()
     ploughing_depth = Float()
 
-    def __init__(self, kiosk, *, frac_LV_harvested, frac_ST_harvested, frac_SO_harvested,
-                 ploughing_depth, **kwargs):
+    def __init__(self, kiosk, *, frac_LV_harvested, frac_ST_harvested, frac_SO_harvested, ploughing_depth, **kwargs):
         super().__init__(kiosk, **kwargs)
         self.frac_LV_harvested = frac_LV_harvested
         self.frac_ST_harvested = frac_ST_harvested
@@ -247,12 +260,15 @@ class CropCalendarWithCropResidues(CropCalendar):
         self.ploughing_depth = ploughing_depth
 
     def _on_CROP_FINISH(self):
-        """Register that crop has reached the end of its cycle and send signal for residue management.
-        """
+        """Register that crop has reached the end of its cycle and send signal for residue management."""
         self.in_crop_cycle = False
-        self._send_signal(signal=signals.apply_crop_residues_snomin, frac_LV_harvested=self.frac_LV_harvested,
-                          frac_ST_harvested=self.frac_ST_harvested, frac_SO_harvested=self.frac_SO_harvested,
-                          ploughing_depth=self.ploughing_depth)
+        self._send_signal(
+            signal=signals.apply_crop_residues_snomin,
+            frac_LV_harvested=self.frac_LV_harvested,
+            frac_ST_harvested=self.frac_ST_harvested,
+            frac_SO_harvested=self.frac_SO_harvested,
+            ploughing_depth=self.ploughing_depth,
+        )
 
 
 class TimedEventsDispatcher(HasTraits, DispatcherObject):
@@ -287,6 +303,7 @@ class TimedEventsDispatcher(HasTraits, DispatcherObject):
     for each date the parameters that should be dispatched with the given
     event_signal.
     """
+
     event_signal = None
     events_table = List()
     days_with_events = Instance(Counter)
@@ -308,8 +325,7 @@ class TimedEventsDispatcher(HasTraits, DispatcherObject):
         """
 
         # set up logging
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         self.logger = logging.getLogger(loggername)
 
         self.kiosk = kiosk
@@ -345,11 +361,10 @@ class TimedEventsDispatcher(HasTraits, DispatcherObject):
         :param next_campaign_start_date: Start date of the next campaign, can be None
         """
         for event in self.events_table:
-            day = list(event.keys())[0]
+            day = next(iter(event.keys()))
             r = check_date_range(day, campaign_start_date, next_campaign_start_date)
             if r is not True:
-                msg = "Timed event at day %s not in campaign interval (%s - %s)" %\
-                      (day, campaign_start_date, next_campaign_start_date)
+                msg = f"Timed event at day {day} not in campaign interval ({campaign_start_date} - {next_campaign_start_date})"
                 raise exc.PCSEError(msg)
 
     def __call__(self, day):
@@ -363,14 +378,13 @@ class TimedEventsDispatcher(HasTraits, DispatcherObject):
 
         for event in self.events_table:
             if day in event:
-                msg = "Time event dispatched from '%s' at day %s" % (self.name, day)
+                msg = f"Time event dispatched from '{self.name}' at day {day}"
                 self.logger.info(msg)
                 kwargs = event[day]
                 self._send_signal(signal=self.event_signal, **kwargs)
 
     def get_end_date(self):
-        """Returns the last date for which a timed event is given
-        """
+        """Returns the last date for which a timed event is given"""
         return max(self.days_with_events)
 
 
@@ -433,9 +447,10 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
     the irrigation amount increase the soil moisture and (`model_state` - `event_state`) crosses zero again
     but from the other direction.
     """
+
     event_signal = None
     event_state = Unicode()
-    zero_condition = Enum(['rising', 'falling', 'either'])
+    zero_condition = Enum(["rising", "falling", "either"])
     events_table = List()
     kiosk = Instance(VariableKiosk)
     logger = Instance(logging.Logger)
@@ -443,8 +458,7 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
     comment = Unicode()
     previous_signs = List()
 
-    def __init__(self, kiosk, event_signal, event_state, zero_condition, name,
-                 comment, events_table):
+    def __init__(self, kiosk, event_signal, event_state, zero_condition, name, comment, events_table):
         """Initialising a StateEventDispatcher
 
         :param kiosk: an instance of the VariableKiosk
@@ -459,8 +473,7 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
         """
 
         # set up logging
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         self.logger = logging.getLogger(loggername)
 
         self.kiosk = kiosk
@@ -471,16 +484,16 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
         self.comment = comment
 
         # assign evaluation function for states
-        if self.zero_condition == 'falling':
+        if self.zero_condition == "falling":
             self._evaluate_state = self._zero_condition_falling
-        elif self.zero_condition == 'rising':
+        elif self.zero_condition == "rising":
             self._evaluate_state = self._zero_condition_rising
-        elif self.zero_condition == 'either':
+        elif self.zero_condition == "either":
             self._evaluate_state = self._zero_condition_either
 
         # assign Nones to self.zero_condition_signs to signal
         # that the sign have not yet been evaluated
-        self.previous_signs = [None]*len(self.events_table)
+        self.previous_signs = [None] * len(self.events_table)
 
         # get signal from signals module
         if not hasattr(signals, event_signal):
@@ -510,7 +523,7 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
         :return: None
         """
         if self.event_state not in self.kiosk:
-            msg = "State variable '%s' not (yet) available in kiosk!" % self.event_state
+            msg = f"State variable '{self.event_state}' not (yet) available in kiosk!"
             self.logger.warning(msg)
             return
 
@@ -525,7 +538,6 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
             zero_condition_signs.append(zcs)
         self.previous_signs = zero_condition_signs
 
-
     def _zero_condition_falling(self, current_state, state, keywords, zero_condition_sign):
         sign = cmp2(current_state - state, 0)
 
@@ -534,7 +546,7 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
             return sign
 
         if zero_condition_sign == 1 and sign in [-1, 0]:
-            msg = "State event dispatched on %s from '%s' at event_state %s: %s" % (self.day, self.name, state, keywords)
+            msg = f"State event dispatched on {self.day} from '{self.name}' at event_state {state}: {keywords}"
             self.logger.info(msg)
             self._send_signal(signal=self.event_signal, **keywords)
 
@@ -548,7 +560,7 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
             return sign
 
         if zero_condition_sign == -1 and sign in [0, 1]:
-            msg = "State event dispatched on %s from '%s' at event_state %s: %s" % (self.day, self.name, state, keywords)
+            msg = f"State event dispatched on {self.day} from '{self.name}' at event_state {state}: {keywords}"
             self.logger.info(msg)
             self._send_signal(signal=self.event_signal, **keywords)
 
@@ -561,9 +573,8 @@ class StateEventsDispatcher(HasTraits, DispatcherObject):
         if zero_condition_sign is None:
             return sign
 
-        if (zero_condition_sign == 1 and sign in [-1, 0]) or \
-           (zero_condition_sign == -1 and sign in [0, 1]):
-            msg = "State event dispatched on %s from '%s' at event_state %s: %s" % (self.day, self.name, state, keywords)
+        if (zero_condition_sign == 1 and sign in [-1, 0]) or (zero_condition_sign == -1 and sign in [0, 1]):
+            msg = f"State event dispatched on {self.day} from '{self.name}' at event_state {state}: {keywords}"
             self.logger.info(msg)
             self._send_signal(signal=self.event_signal, **keywords)
 
@@ -715,9 +726,9 @@ class ScalarAgroManager(AncillaryObject):
 
         # Walk through the different campaigns and build crop calendars and
         # timed/state event dispatchers
-        for campaign, this_campaign_start, next_campaign_start in \
-                zip(agromanagement, self.campaign_start_dates[:-1], self.campaign_start_dates[1:]):
-
+        for campaign, this_campaign_start, next_campaign_start in zip(
+            agromanagement, self.campaign_start_dates[:-1], self.campaign_start_dates[1:]
+        ):
             # Get the campaign definition for the start date
             campaign_def = campaign[this_campaign_start]
 
@@ -728,8 +739,10 @@ class ScalarAgroManager(AncillaryObject):
                 continue
 
             # Available crop calendar types
-            crop_calendar_types = dict(CropCalendar=CropCalendar,
-                                       CropCalendarWithCropResidues=CropCalendarWithCropResidues)
+            crop_calendar_types = {
+                "CropCalendar": CropCalendar,
+                "CropCalendarWithCropResidues": CropCalendarWithCropResidues,
+            }
             # check and process crop calendar types
             for calendar_type, calendar_class in crop_calendar_types.items():
                 if calendar_type in campaign_def:
@@ -749,7 +762,7 @@ class ScalarAgroManager(AncillaryObject):
                 raise exc.PCSEError(msg)
 
             # Get definition of timed events and build TimedEventsDispatchers
-            te_def = campaign_def['TimedEvents']
+            te_def = campaign_def["TimedEvents"]
             if te_def is not None:
                 te_dsp = self._build_TimedEventDispatchers(kiosk, te_def)
                 for te in te_dsp:
@@ -759,7 +772,7 @@ class ScalarAgroManager(AncillaryObject):
                 self.timed_event_dispatchers.append(None)
 
             # Get definition of state events and build StateEventsDispatchers
-            se_def = campaign_def['StateEvents']
+            se_def = campaign_def["StateEvents"]
             if se_def is not None:
                 se_dsp = self._build_StateEventDispatchers(kiosk, se_def)
                 self.state_event_dispatchers.append(se_dsp)
@@ -767,7 +780,7 @@ class ScalarAgroManager(AncillaryObject):
                 self.state_event_dispatchers.append(None)
 
     def _is_empty_campaign(self, campaign_def):
-        """"Check if the campaign definition is empty"""
+        """ "Check if the campaign definition is empty"""
 
         if campaign_def is None:
             return True
@@ -779,10 +792,7 @@ class ScalarAgroManager(AncillaryObject):
                     r.append(True)
                 else:
                     r.append(False)
-        if all(r):
-            return True
-
-        return False
+        return bool(all(r))
 
     @property
     def start_date(self):
@@ -886,21 +896,24 @@ class ScalarAgroManager(AncillaryObject):
 
         """
         if self._end_date is None:
-
             # First check if the last campaign definition is an empty trailing campaign and use that date.
-            if self.crop_calendars[-1] is None and \
-               self.timed_event_dispatchers[-1] is None and \
-               self.state_event_dispatchers[-1] is None:
+            if (
+                self.crop_calendars[-1] is None
+                and self.timed_event_dispatchers[-1] is None
+                and self.state_event_dispatchers[-1] is None
+            ):
                 self._end_date = self.campaign_start_dates[-2]  # use -2 here because None is
-                                                                # appended to campaign_start_dates
+                # appended to campaign_start_dates
                 return self._end_date
 
             # Check if there are state events defined in the last campaign without specifying the end date
             # explicitly with an trailing empty campaign
             if self.state_event_dispatchers[-1] is not None:
-                msg = "In the AgroManagement definition, the last campaign contains StateEvents. " \
-                      "When specifying StateEvents, the end date of the campaign must be explicitly" \
-                      "given by a trailing empty campaign."
+                msg = (
+                    "In the AgroManagement definition, the last campaign contains StateEvents. "
+                    "When specifying StateEvents, the end date of the campaign must be explicitly"
+                    "given by a trailing empty campaign."
+                )
                 raise exc.PCSEError(msg)
 
             # Walk over the crop calendars and timed events to get the last date.
@@ -940,8 +953,7 @@ class ScalarAgroManager(AncillaryObject):
             self._tmp_date = campaign_start_date
         else:
             if campaign_start_date <= self._tmp_date:
-                msg = "The agricultural campaigns are not sequential " \
-                      "in the agromanagement definition."
+                msg = "The agricultural campaigns are not sequential in the agromanagement definition."
                 raise exc.PCSEError(msg)
 
     def _build_TimedEventDispatchers(self, kiosk, event_definitions):
@@ -967,7 +979,7 @@ class ScalarAgroManager(AncillaryObject):
         """
 
         # Check if the agromanager should switch to a new campaign
-        if day == self.campaign_start_dates[self._icampaign+1]:
+        if day == self.campaign_start_dates[self._icampaign + 1]:
             self._icampaign += 1
             # if new campaign, throw out the previous campaign definition
             self.crop_calendars.pop(0)
@@ -995,7 +1007,7 @@ class ScalarAgroManager(AncillaryObject):
         3. There are no TimedEvents scheduled after the current date.
         """
 
-        if self.campaign_start_dates[self._icampaign+1] is not None:
+        if self.campaign_start_dates[self._icampaign + 1] is not None:
             return  # e.g. There is a next campaign defined
 
         if self.state_event_dispatchers[0] is not None:
@@ -1003,11 +1015,9 @@ class ScalarAgroManager(AncillaryObject):
 
         if self.timed_event_dispatchers[0] is not None:
             end_dates = [t.get_end_date() for t in self.timed_event_dispatchers[0]]
-            if end_dates:
-                if max(end_dates) > day:  # There is at least one scheduled event after the current day
-                    return
+            if end_dates and max(end_dates) > day:  # There is at least one scheduled event after the current day
+                return
         self._send_signal(signal=signals.terminate)
-
 
     @property
     def ndays_in_crop_cycle(self):
@@ -1022,8 +1032,11 @@ class ScalarAgroManager(AncillaryObject):
             return self.crop_calendars[0].duration
 
     def __str__(self):
-        return f"{ScalarAgroManager.__name__} applying {len(self.campaign_start_dates)} " \
-               f"starting {self._start_date}, ending {self._end_date}"
+        return (
+            f"{ScalarAgroManager.__name__} applying {len(self.campaign_start_dates)} "
+            f"starting {self._start_date}, ending {self._end_date}"
+        )
+
 
 # =============================================================================================
 # Batched AgroManager (CropBench 2026)
@@ -1035,7 +1048,7 @@ import torch
 class _TimedGroup:
     def __init__(self, pos, signal, keys):
         self.pos, self.signal, self.keys = pos, signal, keys
-        self.days = {}   # ordinal -> list of (env, kwargs)
+        self.days = {}  # ordinal -> list of (env, kwargs)
 
 
 class _StateGroup:
@@ -1056,6 +1069,7 @@ class AgroManager(AncillaryObject):
     Restrictions of the batched version: all environments share the simulation start date
     (shared calendar) and every environment has exactly one crop calendar (no rotations).
     """
+
     start_date = Instance(date)
     _icampaign = 0
 
@@ -1074,7 +1088,7 @@ class AgroManager(AncillaryObject):
         if len(agromanagement_list) != n:
             raise exc.PCSEError("Need one agromanagement definition per environment")
         self._agro_defs = list(agromanagement_list)
-        self.static_control = False      # CUDA graph mode: CROP_START sent every step (masked)
+        self.static_control = False  # CUDA graph mode: CROP_START sent every step (masked)
         need = self._build(self._agro_defs)
         ctx.max_amendments, ctx.max_crop_days, ctx.residues_possible = need
         self._need = need
@@ -1094,13 +1108,15 @@ class AgroManager(AncillaryObject):
             defs[i] = d
         need = self._build(defs)
         if need[0] > self._need[0] or need[1] > self._need[1] or (need[2] and not self._need[2]):
-            raise exc.PCSEError("The new agromanagement needs more capacity (amendments %s > %s, crop "
-                                "days %s > %s, residues %s/%s) than the engine was built with."
-                                % (need[0], self._need[0], need[1], self._need[1], need[2], self._need[2]))
+            raise exc.PCSEError(
+                f"The new agromanagement needs more capacity (amendments {need[0]} > {self._need[0]}, crop "
+                f"days {need[1]} > {self._need[1]}, residues {need[2]}/{self._need[2]}) than the engine was built with."
+            )
         for i in new_defs:
             if self._crop_specs[i] != old_specs[i]:
-                raise NotImplementedError("Changing the crop/variety of an environment on reset is not "
-                                          "supported (env %i: %s -> %s)" % (i, old_specs[i], self._crop_specs[i]))
+                raise NotImplementedError(
+                    f"Changing the crop/variety of an environment on reset is not supported (env {i}: {old_specs[i]!s} -> {self._crop_specs[i]!s})"
+                )
         self._residues_possible = self._need[2]
         self._agro_defs = defs
         m = torch.tensor(mask_host, dtype=torch.bool, device=ctx.device)
@@ -1127,7 +1143,7 @@ class AgroManager(AncillaryObject):
             self._scalar.append(sam)
             starts.append(sam.start_date)
             ends.append(sam.end_date)
-        self.start_dates = starts          # per-environment clocks
+        self.start_dates = starts  # per-environment clocks
         self.start_date = min(starts)
         self.end_dates = ends
         dev = ctx.device
@@ -1141,13 +1157,16 @@ class AgroManager(AncillaryObject):
             self._campaign_ords.append(camp)
             ccs = [(i, cc) for i, cc in enumerate(sam.crop_calendars) if cc is not None]
             if len(ccs) > 1:
-                raise exc.PCSEError("Crop rotations (more than one crop calendar) are not supported "
-                                    "in batched PCSE.")
+                raise exc.PCSEError("Crop rotations (more than one crop calendar) are not supported in batched PCSE.")
             if not ccs:
                 self._crop_specs.append(None)
                 has.append(False)
-                cc_start.append(-1); cc_end.append(-1); cc_endtype.append(0); cc_maxdur.append(-1)
-                cc_ws.append(-1); cc_we.append(-1)
+                cc_start.append(-1)
+                cc_end.append(-1)
+                cc_endtype.append(0)
+                cc_maxdur.append(-1)
+                cc_ws.append(-1)
+                cc_we.append(-1)
                 continue
             ic, cc = ccs[0]
             self._crop_specs.append((cc.crop_name, cc.variety_name, cc.crop_start_type, cc.crop_end_type))
@@ -1158,17 +1177,16 @@ class AgroManager(AncillaryObject):
             cc_maxdur.append(int(cc.max_duration))
             cc_ws.append(camp[ic])
             nxt = sam.campaign_start_dates[ic + 1]
-            cc_we.append(nxt.toordinal() if nxt is not None else 10 ** 9)
+            cc_we.append(nxt.toordinal() if nxt is not None else 10**9)
         # crop residues (CropCalendarWithCropResidues -> SNOMIN amendments at crop finish)
-        res = {"frac_LV_harvested": [], "frac_ST_harvested": [], "frac_SO_harvested": [],
-               "ploughing_depth": []}
+        res = {"frac_LV_harvested": [], "frac_ST_harvested": [], "frac_SO_harvested": [], "ploughing_depth": []}
         has_res = []
         for sam in self._scalar:
             ccs = [cc for cc in sam.crop_calendars if cc is not None]
             r_cc = ccs[0] if ccs and isinstance(ccs[0], CropCalendarWithCropResidues) else None
             has_res.append(r_cc is not None)
             for k in res:
-                res[k].append(float(getattr(r_cc, k)) if r_cc is not None else 0.)
+                res[k].append(float(getattr(r_cc, k)) if r_cc is not None else 0.0)
         self._has_residues = torch.tensor(has_res, dtype=torch.bool, device=dev)
         self._residues = {k: torch.tensor(v, dtype=ctx.dtype, device=dev) for k, v in res.items()}
         L = lambda v: torch.tensor(v, dtype=torch.int64, device=dev)
@@ -1183,7 +1201,7 @@ class AgroManager(AncillaryObject):
             for ic, (teds, seds) in enumerate(zip(sam.timed_event_dispatchers, sam.state_event_dispatchers)):
                 ws = self._campaign_ords[i][ic]
                 nxt = sam.campaign_start_dates[ic + 1]
-                we = nxt.toordinal() if nxt is not None else 10 ** 9
+                we = nxt.toordinal() if nxt is not None else 10**9
                 for p, ted in enumerate(teds or []):
                     for ev in ted.events_table:
                         d, kw = take_first(ev.items())
@@ -1194,8 +1212,9 @@ class AgroManager(AncillaryObject):
                     tbl = [take_first(ev.items()) for ev in sed.events_table]
                     keys = tuple(sorted(set().union(*[set(kw) for _, kw in tbl]))) if tbl else ()
                     key = (p, sed.event_signal, sed.event_state, sed.zero_condition, keys)
-                    g = self._state.setdefault(key, _StateGroup(p, sed.event_signal, sed.event_state,
-                                                                sed.zero_condition, keys))
+                    g = self._state.setdefault(
+                        key, _StateGroup(p, sed.event_signal, sed.event_state, sed.zero_condition, keys)
+                    )
                     if i in g.entries:
                         raise exc.PCSEError("Duplicate state event group for one environment")
                     g.entries[i] = (tbl, ws, we)
@@ -1220,7 +1239,7 @@ class AgroManager(AncillaryObject):
             E = max(len(tbl) for tbl, _, _ in g.entries.values())
             thr = torch.zeros((n, E), dtype=ctx.dtype, device=dev)
             valid = torch.zeros((n, E), dtype=torch.bool, device=dev)
-            ws = torch.full((n,), 10 ** 9, dtype=torch.int64, device=dev)
+            ws = torch.full((n,), 10**9, dtype=torch.int64, device=dev)
             we = torch.full((n,), -1, dtype=torch.int64, device=dev)
             payload = {k: torch.zeros((n, E), dtype=ctx.dtype, device=dev) for k in g.keys}
             for i, (tbl, a, b) in g.entries.items():
@@ -1257,13 +1276,15 @@ class AgroManager(AncillaryObject):
         for i, sam in enumerate(self._scalar):
             ics = [j for j, cc in enumerate(sam.crop_calendars) if cc is not None]
             if not ics:
-                may.append(False); last.append(0); continue
+                may.append(False)
+                last.append(0)
+                continue
             ic = ics[0]
             ok = sam.campaign_start_dates[ic + 1] is None and sam.state_event_dispatchers[ic] is None
             teds = sam.timed_event_dispatchers[ic]
             ends = [t.get_end_date().toordinal() for t in teds] if teds else []
             may.append(ok)
-            last.append(max(ends) if ends else -10 ** 9)
+            last.append(max(ends) if ends else -(10**9))
         self._may_terminate = torch.tensor(may, dtype=torch.bool, device=dev)
         self._any_may_terminate = any(may)
         self._last_timed_ord = torch.tensor(last, dtype=torch.int64, device=dev)
@@ -1274,7 +1295,6 @@ class AgroManager(AncillaryObject):
         self._cc_start_np = np.asarray(cc_start, dtype=np.int64)
         return max_amendments, max_crop_days, self._residues_possible
 
-    # ------------------------------------------------------------------ queries
     def crop_spec(self, i):
         return self._crop_specs[i]
 
@@ -1286,10 +1306,9 @@ class AgroManager(AncillaryObject):
     def ndays_in_crop_cycle(self):
         return torch.where(self.in_crop_cycle, self.duration, torch.zeros_like(self.duration))
 
-    # ------------------------------------------------------------------ daily call
     def __call__(self, day, drv):
         ctx = self.ctx
-        o = day.ord                      # per-environment date (int64 (N,))
+        o = day.ord  # per-environment date (int64 (N,))
         env = ctx.masks["env"]
         dev = ctx.device
 
@@ -1302,8 +1321,9 @@ class AgroManager(AncillaryObject):
         self.in_crop_cycle = self.in_crop_cycle | start
         if self.static_control or day.host is None or bool((day.host == self._cc_start_np).any()):
             self._send_signal(signal=signals.crop_start, day=day, mask=start)
-        harvest_type = (self._cc_endtype == signals.CROP_END_TYPES.index("harvest")) | \
-                       (self._cc_endtype == signals.CROP_END_TYPES.index("earliest"))
+        harvest_type = (self._cc_endtype == signals.CROP_END_TYPES.index("harvest")) | (
+            self._cc_endtype == signals.CROP_END_TYPES.index("earliest")
+        )
         fin_h = active & self.in_crop_cycle & harvest_type & (self._cc_end == o)
         fin_m = active & self.in_crop_cycle & (self.duration == self._cc_maxdur)
         finish = fin_h | fin_m
@@ -1311,19 +1331,20 @@ class AgroManager(AncillaryObject):
         ftype = torch.where(fin_h, torch.full_like(ftype, signals.FINISH_TYPES.index("harvest")), ftype)
         ftype = torch.where(fin_m, torch.full_like(ftype, signals.FINISH_TYPES.index("max_duration")), ftype)
         self.in_crop_cycle = self.in_crop_cycle & ~finish
-        self._send_signal(signal=signals.crop_finish, day=day, mask=finish,
-                          finish_type=ftype, crop_delete=True)
+        self._send_signal(signal=signals.crop_finish, day=day, mask=finish, finish_type=ftype, crop_delete=True)
 
         # timed events
         for g in self._timed_groups:
-            fire = (g.ords == o.unsqueeze(1)) & env.unsqueeze(1)     # (N, E), <= 1 event per env
+            fire = (g.ords == o.unsqueeze(1)) & env.unsqueeze(1)  # (N, E), <= 1 event per env
             payload = {k: (v * fire).sum(dim=1) for k, v in g.payload.items()}
             self._send_signal(signal=g.signal, mask=fire.any(dim=1), **payload)
 
         # state events
         for g in self._state_groups:
             if g.group is None:
-                g.group = self.kiosk._engine.var_group(g.event_state) if getattr(self.kiosk, "_engine", None) else "soil"
+                g.group = (
+                    self.kiosk._engine.var_group(g.event_state) if getattr(self.kiosk, "_engine", None) else "soil"
+                )
             if g.group is None:
                 continue
             avail = ctx.masks["crop"] if g.group == "crop" else ctx.true()
@@ -1345,7 +1366,6 @@ class AgroManager(AncillaryObject):
             for e in range(fire.shape[1]):
                 self._send_signal(signal=g.signal, mask=fire[:, e], **{k: v[:, e] for k, v in g.payload.items()})
 
-    # ------------------------------------------------------------------ handlers
     def _on_CROP_FINISH(self, day, mask=None):
         """Terminate environments whose crop finished and that have nothing left scheduled
         (no next campaign, no active state events, no later timed events)."""
@@ -1353,8 +1373,9 @@ class AgroManager(AncillaryObject):
             mask = self.ctx.true()
         self.in_crop_cycle = self.in_crop_cycle & ~mask
         if self._residues_possible:
-            self._send_signal(signal=signals.apply_crop_residues_snomin, mask=mask & self._has_residues,
-                              **self._residues)
+            self._send_signal(
+                signal=signals.apply_crop_residues_snomin, mask=mask & self._has_residues, **self._residues
+            )
         # terminate envs with nothing scheduled after the crop (precomputed rule, tensor ops)
         tm = mask & self._may_terminate & (self._last_timed_ord <= day.ord)
         if self._any_may_terminate:
@@ -1367,7 +1388,7 @@ class AgroManager(AncillaryObject):
 def _shift_date(d, years):
     try:
         return d.replace(year=d.year + years)
-    except ValueError:              # 29 February -> 28 February
+    except ValueError:  # 29 February -> 28 February
         return d.replace(year=d.year + years, day=28)
 
 
@@ -1375,6 +1396,7 @@ def shift_agromanagement(agro, years):
     """Copy of an agromanagement definition with every date shifted by whole ``years``
     (dates appear as campaign keys, crop calendar dates and event table keys)."""
     import datetime as _dt
+
     if years == 0:
         return agro
     if isinstance(agro, _dt.datetime):

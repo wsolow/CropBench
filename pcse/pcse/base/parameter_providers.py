@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 """Base classes for creating PCSE simulation units.
@@ -6,12 +5,11 @@
 In general these classes are not to be used directly, but are to be subclassed
 when creating PCSE simulation units.
 """
-import sys
-import logging
-from collections import Counter
-from abc import ABC, abstractmethod
-from collections.abc import MutableMapping
 
+import logging
+from abc import ABC, abstractmethod
+from collections import Counter
+from collections.abc import MutableMapping
 
 from pcse import exceptions as exc
 
@@ -33,6 +31,7 @@ class ParameterProvider(MutableMapping):
 
     See also the `MultiCropDataProvider`
     """
+
     _maps = []
     _sitedata = {}
     _soildata = {}
@@ -61,8 +60,7 @@ class ParameterProvider(MutableMapping):
             self._timerdata = {}
         self._override = {}
         self._derived = {}
-        self._maps = [self._override, self._sitedata, self._timerdata, self._soildata,
-                      self._cropdata, self._derived]
+        self._maps = [self._override, self._sitedata, self._timerdata, self._soildata, self._cropdata, self._derived]
         self._test_uniqueness()
 
     def set_active_crop(self, crop_name=None, variety_name=None, crop_start_type=None, crop_end_type=None):
@@ -102,9 +100,11 @@ class ParameterProvider(MutableMapping):
             # to set_crop_type() are done because we cannot change the set of crop parameters
             if self._ncrops_activated > 0:
                 # has been called multiple times
-                msg = "A second crop was scheduled: however, the CropDataProvider does not " \
-                      "support multiple crop parameter sets. This will only work for crop" \
-                      "rotations with the same crop."
+                msg = (
+                    "A second crop was scheduled: however, the CropDataProvider does not "
+                    "support multiple crop parameter sets. This will only work for crop"
+                    "rotations with the same crop."
+                )
                 self.logger.warning(msg)
 
         self._ncrops_activated += 1
@@ -112,12 +112,11 @@ class ParameterProvider(MutableMapping):
 
     @property
     def logger(self):
-        loggername = "%s.%s" % (self.__class__.__module__,
-                                self.__class__.__name__)
+        loggername = f"{self.__class__.__module__}.{self.__class__.__name__}"
         return logging.getLogger(loggername)
 
     def set_override(self, varname, value, check=True):
-        """"Override the value of parameter varname in the parameterprovider.
+        """ "Override the value of parameter varname in the parameterprovider.
 
         Overriding the value of particular parameter is often useful for example
         when running for different sets of parameters or for calibration
@@ -131,7 +130,7 @@ class ParameterProvider(MutableMapping):
             if varname in self:
                 self._override[varname] = value
             else:
-                msg = "Cannot override '%s', parameter does not already exist." % varname
+                msg = f"Cannot override '{varname}', parameter does not already exist."
                 raise exc.PCSEError(msg)
         else:
             self._override[varname] = value
@@ -148,7 +147,7 @@ class ParameterProvider(MutableMapping):
             if varname in self._override:
                 self._override.pop(varname)
             else:
-                msg = "Cannot clear varname '%s' from override" % varname
+                msg = f"Cannot clear varname '{varname}' from override"
                 raise exc.PCSEError(msg)
 
     def set_derived(self, varname, value):
@@ -175,7 +174,7 @@ class ParameterProvider(MutableMapping):
         unique = Counter(parnames)
         for parname, count in unique.items():
             if count > 1:
-                msg = "Duplicate parameter found: %s" % parname
+                msg = f"Duplicate parameter found: {parname}"
                 raise exc.PCSEError(msg)
 
     @property
@@ -226,8 +225,10 @@ class ParameterProvider(MutableMapping):
         if key in self:
             self._override[key] = value
         else:
-            msg = "Cannot override parameter '%s', parameter does not exist. " \
-                  "to bypass this check use: set_override(parameter, value, check=False)" % key
+            msg = (
+                f"Cannot override parameter '{key}', parameter does not exist. "
+                "to bypass this check use: set_override(parameter, value, check=False)"
+            )
             raise exc.PCSEError(msg)
 
     def __delitem__(self, key):
@@ -241,7 +242,7 @@ class ParameterProvider(MutableMapping):
         if key in self._override:
             self._override.pop(key)
         elif key in self:
-            msg = "Cannot delete default parameter: %s" % key
+            msg = f"Cannot delete default parameter: {key}"
             raise exc.PCSEError(msg)
         else:
             msg = "Parameter not found!"
@@ -264,7 +265,6 @@ class ParameterProvider(MutableMapping):
 
 
 class MultiCropDataProvider(ABC, dict):
-
     def __init__(self):
         dict.__init__(self)
         self._store = {}
@@ -275,13 +275,11 @@ class MultiCropDataProvider(ABC, dict):
 
         Needs to be implemented by each subclass of MultiCropDataProvider
         """
-        msg = "'set_crop_type()' method should be implemented specifically for each" \
-              "subclass of MultiCropDataProvider."
+        msg = "'set_crop_type()' method should be implemented specifically for eachsubclass of MultiCropDataProvider."
         raise NotImplementedError(msg)
 
 
-
-class BatchParameterProvider(object):
+class BatchParameterProvider:
     """Per-environment parameters for a batched Engine.
 
     :param providers: list of N scalar ``ParameterProvider`` objects (one per env), with the
@@ -302,13 +300,11 @@ class BatchParameterProvider(object):
         self.providers = list(providers)
         self.ctx = ctx
         if len(self.providers) != ctx.n:
-            raise exc.PCSEError("Need one ParameterProvider per environment (%i != %i)" %
-                                (len(self.providers), ctx.n))
+            raise exc.PCSEError("Need one ParameterProvider per environment (%i != %i)" % (len(self.providers), ctx.n))  # noqa: UP031
         self._override = {}
         self._derived = {}
         self._cache = {}
 
-    # ------------------------------------------------------------------ mapping-like API
     def __contains__(self, key):
         if key in self._override or key in self._derived:
             return True
@@ -317,7 +313,7 @@ class BatchParameterProvider(object):
             return True
         if not any(r):
             return False
-        raise exc.PCSEError("Parameter '%s' is defined for some environments only." % key)
+        raise exc.PCSEError(f"Parameter '{key}' is defined for some environments only.")
 
     def __getitem__(self, key):
         if key in self._override:
@@ -333,6 +329,7 @@ class BatchParameterProvider(object):
     def tensor(self, key, dtype=None):
         """A float parameter as an (N,) tensor (cached; honours overrides)."""
         from pcse.batch.traits import Float
+
         return self.batch_value(key, Float())
 
     def set_derived(self, varname, value):
@@ -340,7 +337,7 @@ class BatchParameterProvider(object):
 
     def set_override(self, varname, value, check=True):
         if check and varname not in self:
-            raise exc.PCSEError("Cannot override '%s', parameter does not already exist." % varname)
+            raise exc.PCSEError(f"Cannot override '{varname}', parameter does not already exist.")
         self._override[varname] = value
         for k in [k for k in self._cache if k[0] == varname]:
             self._cache.pop(k)
@@ -354,7 +351,6 @@ class BatchParameterProvider(object):
             for k in [k for k in self._cache if k[0] == varname]:
                 self._cache.pop(k)
 
-    # ------------------------------------------------------------------ conversion
     def batch_value(self, name, decl):
         key = (name, decl.kind)
         if key in self._cache:
@@ -365,8 +361,10 @@ class BatchParameterProvider(object):
 
     def _build(self, name, decl):
         import torch
+
         from pcse.batch.afgen import BatchAfgen
         from pcse.batch.traits import coerce
+
         ctx = self.ctx
         k = decl.kind
         if name in self._override:
@@ -378,8 +376,7 @@ class BatchParameterProvider(object):
                     return BatchAfgen.from_tensor(flat=ov.to(device=ctx.device))
                 if isinstance(ov, (tuple, list)) and len(ov) == 2 and isinstance(ov[0], torch.Tensor):
                     return BatchAfgen.from_tensor(x=ov[0], y=ov[1])
-                tables = ov if (isinstance(ov, (list, tuple)) and isinstance(ov[0], (list, tuple))) \
-                    else [ov] * ctx.n
+                tables = ov if (isinstance(ov, (list, tuple)) and isinstance(ov[0], (list, tuple))) else [ov] * ctx.n
                 return BatchAfgen.from_tables(list(tables), dtype=ctx.dtype, device=ctx.device)
             if isinstance(ov, (list, tuple)) and k in ("float", "int", "bool") and len(ov) == ctx.n:
                 return ctx.tensor(list(ov), torch.bool if k == "bool" else ctx.dtype)
@@ -392,16 +389,19 @@ class BatchParameterProvider(object):
         if k == "afgen":
             return BatchAfgen.from_tables(values, dtype=ctx.dtype, device=ctx.device)
         if k in ("float", "int"):
-            return torch.tensor([float("nan") if v is None else float(v) for v in values],
-                                dtype=ctx.dtype, device=ctx.device)
+            return torch.tensor(
+                [float("nan") if v is None else float(v) for v in values], dtype=ctx.dtype, device=ctx.device
+            )
         if k == "bool":
             return torch.tensor([bool(v) for v in values], dtype=torch.bool, device=ctx.device)
         if k == "enum":
-            return torch.tensor([-1 if v is None else decl.values.index(v) for v in values],
-                                dtype=torch.int64, device=ctx.device)
+            return torch.tensor(
+                [-1 if v is None else decl.values.index(v) for v in values], dtype=torch.int64, device=ctx.device
+            )
         if k == "date":
-            return torch.tensor([-1 if v is None else v.toordinal() for v in values],
-                                dtype=torch.int64, device=ctx.device)
+            return torch.tensor(
+                [-1 if v is None else v.toordinal() for v in values], dtype=torch.int64, device=ctx.device
+            )
         if k == "tensor":
             return torch.tensor(values, dtype=ctx.dtype, device=ctx.device)
         return values
