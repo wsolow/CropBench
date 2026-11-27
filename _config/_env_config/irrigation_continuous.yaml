@@ -3,7 +3,7 @@
 extends: default.yaml
 
 model_config: Wofost81_WLP_MLWB
-agromanagement: potato_fontane_NL_1976.yaml
+agromanagement: potato_maxdur_NL_8485.yaml
 soil: layered_coarse.yaml
 dtype: float64
 param_overrides: {OMEGAC: 1.0}        # no root water uptake compensation (as in the validation runs for potato)

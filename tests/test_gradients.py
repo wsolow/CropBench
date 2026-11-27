@@ -7,12 +7,10 @@ import datetime as dt
 
 import pytest
 import torch
-from pcse.batch import BatchAfgen
-from pcse.batch.traits import Afgen
-
 from engines import agro_files, make_engine
-
-from pcse import signals
+from wofost import signals
+from wofost.batch import BatchAfgen
+from wofost.batch.traits import Afgen
 
 CFG, GRP = "Wofost81_NWLP_CWB_CNB", "NL_1976"
 SCS = agro_files(CFG, GRP)  # maize, potato, soybean

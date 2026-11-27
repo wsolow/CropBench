@@ -1,8 +1,8 @@
 """Train an RSL-RL agent (PPO) on WofostEnv.
 
-The env is built from a pcse_gym YAML config (``pcse_gym.load_config``; e.g. the files in
+The env is built from a wofost_gym YAML config (``wofost_gym.load_config``; e.g. the files in
 ``_config/_env_config``) with optional OmegaConf dotlist overrides given as extra arguments, and
-wrapped in ``pcse_gym.rsl_rl_env.RslRlVecEnv`` (rsl_rl VecEnv interface, autoreset into random
+wrapped in ``wofost_gym.rsl_rl_env.RslRlVecEnv`` (rsl_rl VecEnv interface, autoreset into random
 years). The RSL-RL runner reads ``train_cfg`` from the rl config (``_config/_rl_config``).
 Configs and checkpoints go to ``<log_dir>/<timestamp>/``.
 
@@ -25,9 +25,8 @@ import torch
 import yaml
 from omegaconf import OmegaConf
 from rsl_rl.runners.on_policy_runner import OnPolicyRunner
-
-from pcse_gym import WofostEnv, config_to_dict, load_config
-from pcse_gym.rsl_rl_env import RslRlVecEnv
+from wofost_gym import WofostEnv, config_to_dict, load_config
+from wofost_gym.rsl_rl_env import RslRlVecEnv
 
 ROOT = Path(__file__).resolve().parents[2]  # CropBench
 
@@ -42,7 +41,7 @@ def load_rl_config(rsl_config_path: str, overrides=()) -> dict:
 
 
 def build_env(env_config: str, overrides, log_dir: str, reward_scale: float = 1.0, seed: int | None = None):
-    """WofostEnv from a pcse_gym YAML config + dotlist overrides, wrapped for rsl_rl. The resolved
+    """WofostEnv from a wofost_gym YAML config + dotlist overrides, wrapped for rsl_rl. The resolved
     env config is saved to ``<log_dir>/configs/env_config.yaml`` (loadable with load_config)."""
     cfg = load_config(env_config, overrides)
     os.makedirs(f"{log_dir}/configs", exist_ok=True)
@@ -78,7 +77,7 @@ def main():
         "--env_config",
         type=str,
         default=str(ROOT / "_config/_env_config/default.yaml"),
-        help="Path to the pcse_gym env YAML config.",
+        help="Path to the wofost_gym env YAML config.",
     )
     parser.add_argument(
         "--rl_config",

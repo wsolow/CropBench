@@ -1,6 +1,6 @@
 # Default WofostEnv config: every field spelled out. Load with
-#   pcse_gym.load_config("_config/_env_config/default.yaml", overrides=["n_envs=8"])   or
-#   pcse_gym.WofostEnv.from_yaml("_config/_env_config/default.yaml")
+#   wofost_gym.load_config("_config/_env_config/default.yaml", overrides=["n_envs=8"])   or
+#   wofost_gym.WofostEnv.from_yaml("_config/_env_config/default.yaml")
 # Other files here start from this one with `extends: default.yaml` and change a few fields.
 
 n_envs: 2
@@ -17,17 +17,17 @@ max_steps: null                       # truncation; null = until the engine term
 agromanagement: ww103_NL_8485.yaml    # winter wheat 103, 1984-10-01 .. 1985-09-30, no scheduled events
 soil: null
 site: null
-data:                                 # folders; the shipped files are in pcse_gym/pcse_gym/data
-  crops: ${pcse_gym_data:}/crops
-  soils: ${pcse_gym_data:}/soils
-  sites: ${pcse_gym_data:}/sites
-  agromanagement: ${pcse_gym_data:}/agromanagement
+data:                                 # folders; the shipped files are in wofost_gym/wofost_gym/data
+  crops: ${wofost_gym_data:}/crops
+  soils: ${wofost_gym_data:}/soils
+  sites: ${wofost_gym_data:}/sites
+  agromanagement: ${wofost_gym_data:}/agromanagement
 weather:
-  source: cabo                        # cabo | nasapower | csv | excel
-  name: NL1                           # CABO station (default folder: the files bundled with pcse)
-  path: null
-  latitude: null
-  longitude: null
+  source: nasapower                   # nasapower | cabo | csv | excel
+  latitude: 51.97                     # nasapower: Wageningen (NL); data from 1981, cached after first download
+  longitude: 5.67
+  name: NL1                           # cabo: station name; csv/excel: file name
+  path: null                          # cabo/csv/excel: folder of the files
 soil_overrides: {}                    # e.g. {RDMSOL: 100.0}
 site_overrides: {}                    # e.g. {WAV: 5.0, CO2: 400.0}
 param_overrides: {}                   # any model parameter, incl. crop parameters / Afgen tables

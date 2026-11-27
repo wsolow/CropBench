@@ -3,13 +3,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Keep ROOT off sys.path: the PCSE checkout folder ROOT/pcse would otherwise be imported as an
-# empty namespace package and shadow the installed (editable) pcse. tests/ itself stays on the
+# Keep ROOT off sys.path: the WOFOST checkout folder ROOT/wofost would otherwise be imported as an
+# empty namespace package and shadow the installed (editable) wofost. tests/ itself stays on the
 # path (tests import the shared engine builder from tests/engines.py).
 sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]
 sys.path.insert(0, str(ROOT / "tests"))
 
-import logging  # noqa: E402
+import logging
 
 logging.disable(logging.WARNING)
 

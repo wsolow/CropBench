@@ -1,15 +1,15 @@
-"""Run one growing season of the batched WOFOST 8.1 through the pcse_gym wrapper and save the
+"""Run one growing season of the batched WOFOST 8.1 through the wofost_gym wrapper and save the
 daily trajectories as a PNG figure (plotly + kaleido).
 
-The env is built by ``pcse_gym.factory.make_config`` from the command line options: the model
+The env is built by ``wofost_gym.factory.make_config`` from the command line options: the model
 configuration (any of the six WOFOST 8.1 variants) and the agromanagement, soil and site files
-in ``pcse_gym/pcse_gym/data`` (crop, variety and season come from the agromanagement file). The
+in ``wofost_gym/wofost_gym/data`` (crop, variety and season come from the agromanagement file). The
 season runs in continuous action mode, one simulated day per step. A scripted policy applies the
 planting, harvesting, N fertilizer and irrigation schedule as env actions, and every plotted
 series is an env observation. Planting defaults to the agromanagement's crop start date and
 harvesting to its harvest date (or the day after maturity). Default: ``Wofost81_NWLP_CWB_CNB``,
-winter wheat 1984/85 at Wageningen (NL), with the CABO NL1 weather files shipped in
-``pcse_gym/pcse_gym/data/weather`` (runs offline).
+winter wheat 1984/85 at Wageningen (NL), with NASA POWER weather (downloaded on first use, then
+cached in ~/.wofost/meteo_cache).
 
 Examples::
 
@@ -18,7 +18,7 @@ Examples::
     python plot_wofost.py --model Wofost81_NWLP_MLWB_SNOMIN --fert 03-15:300 --out snomin.png
     python plot_wofost.py --agro maize204_NL_1976.yaml --soil texture_1_coarse.yaml --fert 05-20:60
     python plot_wofost.py --year 1988                       # the same management, shifted to 1988/89
-    python plot_wofost.py --weather nasapower --lat 44.56 --lon -123.26 --year 2019
+    python plot_wofost.py --lat 44.56 --lon -123.26 --year 2019   # Corvallis, Oregon
     python plot_wofost.py --plant 11-01 --harvest 07-20     # plant / harvest actions on these dates
     python plot_wofost.py --harvest none                    # mature crop stays until max_duration
     python plot_wofost.py --calendar                        # no plant/harvest actions: the
@@ -33,23 +33,22 @@ import os
 import sys
 from pathlib import Path
 
-# The PCSE source checkout lives at ./pcse, so when Python runs from the project root that folder
-# is picked up as an empty namespace package and shadows the installed (editable) pcse. Drop the
-# project root from sys.path before importing pcse. pcse_gym is used from its source folder.
-_ROOT = Path(__file__).resolve().parent
+# The WOFOST source checkout lives at ./wofost, so when Python runs from the project root that folder
+# is picked up as an empty namespace package and shadows the installed (editable) wofost. Drop the
+# project root from sys.path before importing wofost. wofost_gym is used from its source folder.
+_ROOT = Path(__file__).resolve().parents[2]  # CropBench
 sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != _ROOT]
-sys.path.insert(0, str(_ROOT / "pcse_gym"))
+sys.path.insert(0, str(_ROOT / "wofost_gym"))
 
 import pandas as pd
 import plotly.graph_objects as go
 import torch
-from pcse.agromanager import shift_agromanagement
-from pcse_gym.config import LAYERED_MODELS
-from pcse_gym.factory import DEFAULT_MODEL, make_config
-from pcse_gym.inputs import first_crop, load_agromanagement
 from plotly.subplots import make_subplots
-
-from pcse_gym import MODEL_CONFIGS, ObservationConfig, ObsVar, WofostEnv
+from wofost.agromanager import shift_agromanagement
+from wofost_gym import MODEL_CONFIGS, ObservationConfig, ObsVar, WofostEnv
+from wofost_gym.config import LAYERED_MODELS
+from wofost_gym.factory import DEFAULT_MODEL, make_config
+from wofost_gym.inputs import first_crop, load_agromanagement
 
 # Observed (and plotted) variables. A variable the configuration does not have, or a crop
 # variable before emergence / after the crop is removed, is NaN (fill=nan keeps it NaN).
@@ -99,7 +98,7 @@ def schedule_dates(schedule, start):
 
 
 def make_env_config(args):
-    """WofostEnvConfig from the command line options (pcse_gym.factory.make_config)."""
+    """WofostEnvConfig from the command line options (wofost_gym.factory.make_config)."""
     return make_config(
         args.model,
         n_envs=1,
@@ -108,7 +107,6 @@ def make_env_config(args):
         agromanagement=args.agro,
         soil=args.soil,
         site=args.site,
-        weather=args.weather,
         latitude=args.lat,
         longitude=args.lon,
         wav=args.wav,
@@ -475,7 +473,7 @@ def parse_args(argv=None):
     p.add_argument(
         "--agro",
         default="ww103_NL_8485.yaml",
-        help="agromanagement file in pcse_gym/pcse_gym/data/agromanagement (crop, variety, "
+        help="agromanagement file in wofost_gym/wofost_gym/data/agromanagement (crop, variety, "
         "sowing, season); events in the file are applied too",
     )
     p.add_argument("--soil", default=None, help="soil file in data/soils (default: model's default)")
@@ -484,8 +482,7 @@ def parse_args(argv=None):
         "--year",
         type=int,
         default=None,
-        help="campaign start year: shift the agromanagement by whole years "
-        "(CABO NL1 weather: 1976-1999, gaps in 1990-1991)",
+        help="campaign start year: shift the agromanagement by whole years (NASA POWER: 1981 onwards)",
     )
     p.add_argument("--rootable-depth", type=float, default=None, help="RDMSOL [cm], classic soils")
     p.add_argument("--wav", type=float, default=None, help="initial available soil water [cm]")
@@ -533,9 +530,8 @@ def parse_args(argv=None):
         action="store_true",
         help="no plant/harvest actions: the agromanagement's crop calendar sows and harvests",
     )
-    p.add_argument("--weather", choices=["cabo", "nasapower"], default="cabo")
-    p.add_argument("--lat", type=float, default=51.97)
-    p.add_argument("--lon", type=float, default=5.67)
+    p.add_argument("--lat", type=float, default=51.97, help="latitude (NASA POWER weather)")
+    p.add_argument("--lon", type=float, default=5.67, help="longitude (NASA POWER weather)")
     p.add_argument("--device", default="cpu", help="torch device of the batched engine")
     p.add_argument("--out", default="wofost_run.png", help="output PNG")
     p.add_argument("--scale", type=float, default=1.5, help="PNG pixel scale")

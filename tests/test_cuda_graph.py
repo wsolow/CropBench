@@ -9,8 +9,7 @@ terminal and daily outputs. Also with management actions (fixed action buffers),
 import pytest
 import torch
 from engines import CONFIGS, dump_states, make_engine
-
-from pcse import signals
+from wofost import signals
 
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
 

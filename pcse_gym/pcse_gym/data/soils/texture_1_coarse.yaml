@@ -1,3 +1,0 @@
-# Classic water balance soil 'texture_1_coarse' (pcse CWBSimpleSoilDataProvider).
-# RDMSOL: rootable depth [cm] (override with WofostEnvConfig.soil_overrides).
-{K0: 10.0, SOPE: 10.0, KSUB: 10.0, SMW: 0.04, SMFCF: 0.19, SM0: 0.39, CRAIRC: 0.09, RDMSOL: 120.0}

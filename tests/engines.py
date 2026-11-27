@@ -1,4 +1,4 @@
-"""Batched engines for the tests, built from the pcse_gym data files (pcse_gym.inputs.build_inputs).
+"""Batched engines for the tests, built from the wofost_gym data files (wofost_gym.inputs.build_inputs).
 
 Two weather groups (CABO NL1), each with heterogeneous crops in one batch:
 
@@ -13,10 +13,9 @@ and the soils alternate between three textures (classic) or three layered profil
 from __future__ import annotations
 
 import torch
-from pcse.engine import _walk
-
-from pcse_gym.config import DATA_DIR, LAYERED_MODELS, MODEL_CONFIGS, WofostEnvConfig
-from pcse_gym.inputs import build_inputs
+from wofost.engine import _walk
+from wofost_gym.config import DATA_DIR, LAYERED_MODELS, MODEL_CONFIGS, WofostEnvConfig
+from wofost_gym.inputs import build_inputs
 
 CONFIGS = list(MODEL_CONFIGS)
 CROPS = {

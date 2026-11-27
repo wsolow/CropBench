@@ -15,14 +15,13 @@ import os
 import numpy as np
 import pytest
 import torch
-from pcse.base.weather import BatchWeatherDataProvider
-from pcse.batch.context import BatchCalendar, BatchContext, BatchDate
-from pcse.util import astro as scalar_astro
+import wofost
+from wofost.base.weather import BatchWeatherDataProvider
+from wofost.batch.context import BatchCalendar, BatchContext, BatchDate
+from wofost.util import astro as scalar_astro
 
-import pcse
-
-# CABO NL1 files shipped with pcse_gym (1976-1999)
-TEST_DATA = os.path.join(os.path.dirname(__file__), "..", "pcse_gym", "pcse_gym", "data", "weather")
+# CABO NL1 files shipped with wofost_gym (1976-1999)
+TEST_DATA = os.path.join(os.path.dirname(__file__), "..", "wofost_gym", "wofost_gym", "data", "weather")
 VARS = ("IRRAD", "TMIN", "TMAX", "VAP", "RAIN", "WIND", "E0", "ES0", "ET0", "LAT")
 
 
@@ -48,7 +47,7 @@ def _check(provider, dates, dtype=torch.float64):
 
 
 def test_cabo_reader():
-    p = pcse.input.CABOWeatherDataProvider("NL1", fpath=TEST_DATA)
+    p = wofost.input.CABOWeatherDataProvider("NL1", fpath=TEST_DATA)
     bw = _check(p, [dt.date(1976, 3, 1), dt.date(1985, 7, 1), dt.date(1976, 3, 1), dt.date(1999, 12, 31)])
     assert bw.available(dt.date(1976, 1, 1), dt.date(1989, 12, 31))
     assert not bw.available(dt.date(1975, 12, 31), dt.date(1976, 2, 1))
@@ -56,7 +55,7 @@ def test_cabo_reader():
 
 
 def _nl1_days(n=500):
-    src = pcse.input.CABOWeatherDataProvider("NL1", fpath=TEST_DATA)
+    src = wofost.input.CABOWeatherDataProvider("NL1", fpath=TEST_DATA)
     return src, [dt.date(1976, 1, 1) + dt.timedelta(days=i) for i in range(n)]
 
 
@@ -83,7 +82,7 @@ def test_csv_reader(tmp_path, monkeypatch):
         )
     fn = tmp_path / "w.csv"
     fn.write_text("\n".join(lines) + "\n")
-    p = pcse.input.CSVWeatherDataProvider(str(fn), force_reload=True)
+    p = wofost.input.CSVWeatherDataProvider(str(fn), force_reload=True)
     _check(p, [days[5], days[200], days[-1]])
 
 
@@ -115,12 +114,12 @@ def test_excel_reader(tmp_path):
         ws.append(r)
     fn = tmp_path / "w.xlsx"
     wb.save(fn)
-    p = pcse.input.ExcelWeatherDataProvider(str(fn), force_reload=True)
+    p = wofost.input.ExcelWeatherDataProvider(str(fn), force_reload=True)
     _check(p, [days[5], days[200], days[-1]])
 
 
 def test_nasapower_reader_from_cache(monkeypatch):
-    from pcse.settings import settings
+    from wofost.settings import settings
 
     files = glob.glob(os.path.join(settings.METEO_CACHE_DIR, "NASAPowerWeatherDataProvider_LAT*_LON*.cache"))
     if not files:
@@ -128,7 +127,7 @@ def test_nasapower_reader_from_cache(monkeypatch):
     name = os.path.basename(files[0])
     lat = int(name.split("_LAT")[1].split("_")[0]) / 10.0 + 0.05
     lon = int(name.split("_LON")[1].split(".")[0]) / 10.0 + 0.05
-    import pcse.input.nasapower as npw
+    import wofost.input.nasapower as npw
 
     def offline(*a, **k):
         raise ConnectionError("offline test")
@@ -150,7 +149,7 @@ def _synthetic(n_days, start):
 
 
 def test_agera5_reader_offline(monkeypatch):
-    import pcse.input.agera5_weatherdataprovider as ag
+    import wofost.input.agera5_weatherdataprovider as ag
 
     days, tmin, tmax, rad, rng = _synthetic(420, dt.date(2020, 1, 1))
     payload = {
@@ -180,7 +179,7 @@ def test_agera5_reader_offline(monkeypatch):
 
 
 def test_openmeteo_reader_offline(monkeypatch, tmp_path):
-    import pcse.input.openmeteo as om
+    import wofost.input.openmeteo as om
 
     days, tmin, tmax, rad, rng = _synthetic(420, dt.date(2021, 1, 1))
     hours = [dt.datetime(d.year, d.month, d.day, h) for d in days for h in range(24)]

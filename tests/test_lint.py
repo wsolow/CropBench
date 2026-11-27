@@ -1,10 +1,10 @@
-"""AST lint rules for the converted (batched) PCSE components (plan §2 items 2, 7, 12).
+"""AST lint rules for the converted (batched) WOFOST components (plan §2 items 2, 7, 12).
 
 * no augmented assignment (``x += y`` mutates tensors in place: breaks autograd and aliasing)
 * no subscript assignment outside ``initialize`` (in-place writes)
 * no builtin ``min``/``max`` (wrong on tensors; use ops.tmin/tmax)
 * no ``float()``/``int()``/``.item()`` on model values in the simulation methods
-* no ``math.*`` on model values (use torch / pcse.batch.ops)
+* no ``math.*`` on model values (use torch / wofost.batch.ops)
 * no assignment of unregistered ``self.<attr>`` outside ``initialize``: hidden state must be
   declared in ``_hidden`` (so it is masked, reset and detached)
 """
@@ -17,29 +17,29 @@ import textwrap
 import pytest
 
 CONVERTED = {
-    "pcse.crop.wofost81": ["Wofost81"],
-    "pcse.crop.wofost.phenology": ["Vernalisation", "DVS_Phenology"],
-    "pcse.crop.wofost.partitioning": ["DVS_Partitioning_N"],
-    "pcse.crop.wofost.respiration": ["WOFOST_Maintenance_Respiration"],
-    "pcse.crop.wofost.stem_dynamics": ["WOFOST_Stem_Dynamics"],
-    "pcse.crop.wofost.storage_organ_dynamics": ["WOFOST_Storage_Organ_Dynamics"],
-    "pcse.crop.wofost.root_dynamics": ["WOFOST_Root_Dynamics"],
-    "pcse.crop.wofost.leaf_dynamics": ["WOFOST_Leaf_Dynamics_N"],
-    "pcse.crop.wofost.assimilation": ["WOFOST81_Assimilation", "assim8_batch", "totass8_batch"],
-    "pcse.crop.wofost.evapotranspiration": [
+    "wofost.crop.wofost81": ["Wofost81"],
+    "wofost.crop.wofost.phenology": ["Vernalisation", "DVS_Phenology"],
+    "wofost.crop.wofost.partitioning": ["DVS_Partitioning_N"],
+    "wofost.crop.wofost.respiration": ["WOFOST_Maintenance_Respiration"],
+    "wofost.crop.wofost.stem_dynamics": ["WOFOST_Stem_Dynamics"],
+    "wofost.crop.wofost.storage_organ_dynamics": ["WOFOST_Storage_Organ_Dynamics"],
+    "wofost.crop.wofost.root_dynamics": ["WOFOST_Root_Dynamics"],
+    "wofost.crop.wofost.leaf_dynamics": ["WOFOST_Leaf_Dynamics_N"],
+    "wofost.crop.wofost.assimilation": ["WOFOST81_Assimilation", "assim8_batch", "totass8_batch"],
+    "wofost.crop.wofost.evapotranspiration": [
         "EvapotranspirationWrapper",
         "EvapotranspirationCO2",
         "EvapotranspirationCO2Layered",
         "SWEAF_batch",
     ],
-    "pcse.crop.wofost.n_dynamics": ["N_Crop_Dynamics"],
-    "pcse.crop.wofost.n_demand_uptake": ["N_Demand_Uptake"],
-    "pcse.crop.wofost.n_stress": ["N_Stress"],
-    "pcse.soil.classic_waterbalance": ["WaterbalancePP", "WaterbalanceFD"],
-    "pcse.soil.n_soil_dynamics": ["N_PotentialProduction", "N_Soil_Dynamics"],
-    "pcse.soil.multilayer_waterbalance": ["WaterBalanceLayered"],
-    "pcse.soil.snomin": ["SNOMIN"],
-    "pcse.soil.soil_profile": ["BatchSoilProfile"],
+    "wofost.crop.wofost.n_dynamics": ["N_Crop_Dynamics"],
+    "wofost.crop.wofost.n_demand_uptake": ["N_Demand_Uptake"],
+    "wofost.crop.wofost.n_stress": ["N_Stress"],
+    "wofost.soil.classic_waterbalance": ["WaterbalancePP", "WaterbalanceFD"],
+    "wofost.soil.n_soil_dynamics": ["N_PotentialProduction", "N_Soil_Dynamics"],
+    "wofost.soil.multilayer_waterbalance": ["WaterBalanceLayered"],
+    "wofost.soil.snomin": ["SNOMIN"],
+    "wofost.soil.soil_profile": ["BatchSoilProfile"],
 }
 # methods allowed to use Python scalars / casts (construction, decoding)
 EXEMPT_CAST = {"initialize", "trace_value", "layer_dicts", "__init__", "_mfp_curve", "validate_max_rooting_depth"}

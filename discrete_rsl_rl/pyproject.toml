@@ -3,7 +3,7 @@ requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rsl-rl"
+name = "rsl_rl"
 version = "3.0.0"
 keywords = ["reinforcement-learning", "isaac", "leggedrobotics", "rl-pytorch"]
 maintainers = [
@@ -18,7 +18,7 @@ authors = [
 ]
 description = "Fast and simple RL algorithms implemented in PyTorch"
 readme = { file = "README.md", content-type = "text/markdown"}
-license = { text = "BSD-3-Clause" }
+license = "BSD-3-Clause"
 
 requires-python = ">=3.12"
 classifiers = [
@@ -44,13 +44,14 @@ Issues = "https://github.com/leggedrobotics/rsl_rl/issues"
 include-package-data = true
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["rsl_rl*"]
 
 [tool.setuptools.package-data]
-discrete_rsl_rl = ["py.typed", "data/*"]
+rsl_rl = ["py.typed", "data/*"]
 
 [tool.pyright]
-include = ["src", "examples", "tests"]
+include = ["rsl_rl", "examples", "tests"]
 typeCheckingMode = "strict"
 reportUnusedVariable = "error"
 reportMissingImports = "error"
@@ -59,12 +60,12 @@ reportMissingTypeArgument = "error"
 reportUntypedFunctionDecorator = "error"
 reportMissingTypeStubs = "error"
 extraPaths = ["stubs"]
-exclude = ["src/*"] # Original upstream code is too messy
+exclude = ["rsl_rl/*"] # Original upstream code is too messy
 
 [tool.ruff]
 line-length = 88
 target-version = "py312"
-exclude = ["src/*"] # Original upstream code is too messy
+exclude = ["rsl_rl/*"] # Original upstream code is too messy
 
 [tool.ruff.lint]
 select = [
@@ -73,7 +74,7 @@ select = [
 ignore = ["E501", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/**/__init__.py" = ["D104", "D107"]  # ignore module and __init__ docstrings
+"rsl_rl/**/__init__.py" = ["D104", "D107"]  # ignore module and __init__ docstrings
 "tests/**" = ["S101"]  # allow asserts in tests
 
 [tool.ruff.format]

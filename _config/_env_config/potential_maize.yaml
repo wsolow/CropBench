@@ -3,7 +3,7 @@
 extends: default.yaml
 
 model_config: Wofost81_PP
-agromanagement: maize204_NL_1976.yaml
+agromanagement: maize_NL_8485.yaml
 intervention_interval: 7
 action:
   irrigation: {enabled: false}

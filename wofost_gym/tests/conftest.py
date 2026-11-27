@@ -1,0 +1,20 @@
+"""Shared fixtures: WofostEnv configs built from the files shipped in wofost_gym/data."""
+
+import pytest
+import torch
+from wofost_gym import WofostEnvConfig
+
+# one crop per env, weather group NL_1976 (season 1976-01-01 .. 1976-12-31), no scheduled events
+NL_1976 = ["maize204_NL_1976.yaml", "potato_fontane_NL_1976.yaml", "soybean_NL_1976.yaml"]
+
+
+@pytest.fixture
+def make_cfg():
+    """make_cfg(n=3, **WofostEnvConfig fields) -> config with one NL_1976 crop per env."""
+
+    def make(n=3, **kw):
+        kw.setdefault("dtype", torch.float64)
+        kw.setdefault("agromanagement", [NL_1976[i % 3] for i in range(n)])
+        return WofostEnvConfig(n_envs=n, **kw)
+
+    return make

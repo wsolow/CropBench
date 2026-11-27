@@ -15,20 +15,16 @@ maintainers = [
 ]
 description = 'CropBench is a framework for evaluating LLM agents on agricultural tasks in WOFOST'
 readme = "README.md"
-requires-python = ">=3.10"
-license = "EUPL-1.2"
-license-files = [
-    "LICENSE",
-]
-# pcse and pcse-gym are the local packages in ./pcse (batched WOFOST 8.1) and ./pcse_gym. The name
-# "pcse" on PyPI is the upstream scalar PCSE, so install the local ones together with this project:
-#   pip install -e ./pcse -e ./pcse_gym -e .        (uv: see [tool.uv.sources])
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
-    "pcse",
-    "pcse_gym",
+    "torch",
+    "wofost",
+    "wofost_gym",
     "omegaconf>=2.3",    
-    "plotly",
-    "discrete_rsl_rl"
+    "plotly>=6.1.1",
+    "rsl_rl",  
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -42,8 +38,8 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-plot = ["plotly>=5", "kaleido>=1", "pandas"]            # plot_wofost.py
-test = ["pytest>=7", "pyyaml"]                         # tests/
+plot = ["plotly>=6.1.1", "kaleido>=1", "pandas"]            
+test = ["pytest>=7", "pyyaml"]                         
 
 [dependency-groups]
 docs = [
@@ -52,17 +48,12 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ajwdewit/pcse"
-documentation = "https://pcse.readthedocs.io"
-repository = "https://github.com/ajwdewit/pcse.git"
 
 [tool.setuptools]
-# The root project bundles no package: it pins the dependencies. tests/, _config/ and scripts/
-# are used from the checkout.
 packages = []
 
 [tool.uv.sources]
-pcse = { path = "pcse", editable = true }
-pcse_gym = { path = "pcse_gym", editable = true }
-discrete_rsl_rl = { path = "discrete_rsl_rl", editable = true }
+wofost = { path = "wofost", editable = true }
+wofost_gym = { path = "wofost_gym", editable = true }
+rsl_rl = { path = "discrete_rsl_rl", editable = true }
 
