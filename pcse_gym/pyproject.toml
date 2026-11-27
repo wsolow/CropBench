@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pcse-gym"
+name = "pcse_gym"
 version = "0.1.0"
 description = "Gymnasium wrapper around the batched (tensor, GPU) PCSE/WOFOST 8.1 engine"
 readme = "README.md"

@@ -25,7 +25,7 @@ license-files = [
 #   pip install -e ./pcse -e ./pcse_gym -e .        (uv: see [tool.uv.sources])
 dependencies = [
     "pcse",
-    "pcse-gym",
+    "pcse_gym",
     "omegaconf>=2.3",     # YAML env configs in _config/ (pcse_gym.load_config)
 ]
 classifiers = [

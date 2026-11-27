@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: pcse
+Version: 6.1.0
+Summary: PCSE is a framework for developing and runnning crop simulation models, it includes an implementation of the WOFOST and LINTUL crop simulation models and the LINGRA grassland simulation model.
+Author-email: Allard de Wit <allard.dewit@wur.nl>, Herman Berghuijs <herman.berghuijs@wur.nl>
+Maintainer-email: Allard de Wit <allard.dewit@wur.nl>, Herman Berghuijs <herman.berghuijs@wur.nl>
+Project-URL: Homepage, https://github.com/ajwdewit/pcse
+Project-URL: documentation, https://pcse.readthedocs.io
+Project-URL: repository, https://github.com/ajwdewit/pcse.git
+Requires-Python: >=3.9
+Description-Content-Type: text/x-rst
+License-File: LICENSE
+Requires-Dist: pydispatcher>=2.0.7
+Requires-Dist: PyYAML>=5.1
+Requires-Dist: openpyxl>=3.0
+Requires-Dist: requests>=2.0
+Requires-Dist: pandas>=2.0
+Requires-Dist: traitlets-pcse==5.0.0.dev
+Requires-Dist: dotmap>=1.3
+Dynamic: license-file

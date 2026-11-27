@@ -2,3 +2,4 @@ golden/
 reference/
 .claude/
 **/__pycache__/
+cropbench.egg-info/
