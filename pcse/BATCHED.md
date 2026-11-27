@@ -69,6 +69,22 @@ calculation, the same as scheduled events. An amount of 0 is a no-op. Payload te
 require gradients. An optional `mask=` restricts an action to some fields. `pcse_gym.WofostEnv`
 uses this API.
 
+### Fast steps with few fields: CUDA graph mode
+
+```python
+eng = Wofost81_NWLP_CWB_CNB(pps, wdp, agros, device="cuda", cuda_graph=True)   # or eng.enable_cuda_graph()
+eng.run(days=1)        # ~2 ms per simulated day at N = 6 (eager: ~21 ms; before round 3: 43 ms)
+```
+
+* After two recorded eager steps, one simulated day is captured as a CUDA graph and replayed
+  (one launch per day). Results are **bitwise identical** to eager mode, and that's tested for every
+  configuration, with actions, partial resets and output-buffer growth.
+* Signals are sent every step with masks (static control flow); state tensors get fixed input
+  buffers automatically (`pcse/batch/graph.py`), the SimulationObjects are unchanged.
+* Actions (`apply_action`) are copied into fixed per-signal buffers; one action per signal and
+  step. Resets, `set_param` and `set_variable` re-record and re-capture (about 3 steps of cost).
+* Inference only: no gradients through replays (use eager mode for gradients).
+
 ### Per-field clocks, multi-year weather and partial resets
 
 ```python
@@ -81,8 +97,11 @@ eng.weatherdataprovider.valid_year_shifts(start, end)   # years with complete we
 ```
 
 * At engine setup the weather provider's days (e.g. 1976-1999) are loaded **once** into a device
-  table `(D, V)`; each day costs one gather `table[day.ord - first]`. No per-day host work or
-  host-to-device copy. The scalar providers and their on-disk caches are unchanged.
+  table, together with the derived drivers (TEMP, DTEMP and the astronomical quantities DAYL,
+  DAYLP, SINLD, COSLD, DIFPP, ATMTR, DSINBE, ANGOT). Each day costs one `index_select`; `drv` is
+  one persistent object. Date validity is checked on the host when seasons are set. Works with
+  every reader (CABO, CSV, Excel, NASA POWER, AgERA5, Open-Meteo; `tests/test_weather_readers.py`);
+  the scalar providers and their on-disk caches are unchanged.
 * `reset(mask, ...)` shifts the field's original agromanagement by whole years (29 Feb becomes
   28 Feb). It restores the field's soil, crop, management schedule and clock to the initial
   state, runs that field's start-of-season step, and clears its summary, terminal and daily
@@ -115,6 +134,9 @@ eng.weatherdataprovider.valid_year_shifts(start, end)   # years with complete we
   the dates (end dates are known), so loop control needs no device sync. The AgroManager compares
   per-field date tensors: crop calendars, timed events as padded `(N, E)` ordinal tables per signal
   group, and state-event windows. `astro`/`daylength`/phenology use the per-field day of year.
+* **Outputs**: daily OUTPUT_VARS are written into preallocated device buffers `(T, V, N)` (no
+  Python records per day); summary/terminal values are merged into stacked per-group stores.
+  `get_output_env(i)` etc. decode on request.
 * **Model checks** (water, carbon and N balances, asserts) are recorded per field in
   `eng.ctx.violations`. With `eng.ctx.debug = True` they raise.
 

@@ -1028,6 +1028,7 @@ class ScalarAgroManager(AncillaryObject):
 # =============================================================================================
 # Batched AgroManager (CropBench 2026)
 # =============================================================================================
+import numpy as np
 import torch
 
 
@@ -1073,6 +1074,7 @@ class AgroManager(AncillaryObject):
         if len(agromanagement_list) != n:
             raise exc.PCSEError("Need one agromanagement definition per environment")
         self._agro_defs = list(agromanagement_list)
+        self.static_control = False      # CUDA graph mode: CROP_START sent every step (masked)
         need = self._build(self._agro_defs)
         ctx.max_amendments, ctx.max_crop_days, ctx.residues_possible = need
         self._need = need
@@ -1269,6 +1271,7 @@ class AgroManager(AncillaryObject):
         # crop start dates on the host: CROP_START (which re-initialises the crop) is only sent on
         # steps where some environment sows/emerges
         self._cc_start_host = list(cc_start)
+        self._cc_start_np = np.asarray(cc_start, dtype=np.int64)
         return max_amendments, max_crop_days, self._residues_possible
 
     # ------------------------------------------------------------------ queries
@@ -1297,7 +1300,7 @@ class AgroManager(AncillaryObject):
         # signals are always sent with masks (no device sync); the handlers are masked
         self.duration = torch.where(start, torch.zeros_like(self.duration), self.duration)
         self.in_crop_cycle = self.in_crop_cycle | start
-        if day.host is None or any(h == c for h, c in zip(day.host, self._cc_start_host)):
+        if self.static_control or day.host is None or bool((day.host == self._cc_start_np).any()):
             self._send_signal(signal=signals.crop_start, day=day, mask=start)
         harvest_type = (self._cc_endtype == signals.CROP_END_TYPES.index("harvest")) | \
                        (self._cc_endtype == signals.CROP_END_TYPES.index("earliest"))

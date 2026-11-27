@@ -22,7 +22,7 @@ def _factory(cfg):
     scs = batch_groups()[(cfg.model_config, "NL_1976")][: cfg.n_envs]
     built = [build_inputs(sc, "pcse") for sc in scs]
     return built[0][0]([b[1] for b in built], built[0][2], [b[3] for b in built],
-                       dtype=cfg.dtype, device=cfg.device)
+                       dtype=cfg.dtype, device=cfg.device, cuda_graph=cfg.cuda_graph)
 
 
 def _cfg(mode="continuous"):
@@ -77,3 +77,28 @@ def test_discrete_env_until_termination():
     assert torch.isfinite(obs[0]).all() and not bool(term[0])
     obs, _ = env.reset()      # full reset
     assert obs.shape == (3, 5)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+def test_env_cuda_graph_matches_eager():
+    """The same policy in eager and CUDA-graph mode gives identical observations and rewards,
+    including a partial reset after termination."""
+    from dataclasses import replace
+    envs = [WofostEnv(replace(_cfg(), device="cuda", cuda_graph=g), _factory) for g in (False, True)]
+    outs = [env.reset() for env in envs]
+    assert torch.equal(outs[0][0], outs[1][0])
+    for t in range(420):
+        a = torch.zeros((3, 2), dtype=torch.float64, device="cuda")
+        if t % 20 == 0:
+            a[:, 0] = 1.0
+        if t % 50 == 0:
+            a[:, 1] = 20.0
+        res = [env.step(a) for env in envs]
+        for x, y in zip(res[0][:4], res[1][:4]):
+            assert torch.equal(torch.nan_to_num(x, nan=-1.), torch.nan_to_num(y, nan=-1.)), t
+        if bool(res[0][2][0]):
+            torch.manual_seed(t)
+            o0 = envs[0].reset(options={"reset_mask": torch.tensor([True, False, False])})[0]
+            torch.manual_seed(t)
+            o1 = envs[1].reset(options={"reset_mask": torch.tensor([True, False, False])})[0]
+            assert torch.equal(o0, o1)

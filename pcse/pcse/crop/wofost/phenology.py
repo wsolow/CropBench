@@ -165,7 +165,7 @@ class DVS_Phenology(SimulationObject):
         s = self.states
 
         # Day length sensitivity
-        DAYLP = daylength(day, drv.LAT)
+        DAYLP = drv.DAYLP            # photoperiodic daylength, precomputed with the weather
         DVRED = where(p.IDSL >= 1, limit(0., 1., safe_div(DAYLP - p.DLC, p.DLO - p.DLC)), 1.)
 
         # Vernalisation

@@ -68,6 +68,23 @@ class BatchAfgen:
         self._x_search = torch.where(self._valid, x.detach(),
                                      torch.full((), float("inf"), dtype=x.dtype, device=x.device)).contiguous()
         self._last = (n_valid - 1).clamp(min=0).unsqueeze(-1)
+        # precomputed per table (same arithmetic as the per-call formulas of pcse.util.Afgen):
+        # segment slopes, first/last points, and a stacked (x, y, slope) table for one gather
+        if K > 1:
+            dx = x[..., 1:] - x[..., :-1]
+            dy = y[..., 1:] - y[..., :-1]
+            zero = dx == 0
+            slope = torch.where(zero, torch.zeros_like(dx), dy / torch.where(zero, torch.ones_like(dx), dx))
+            slope = torch.cat([slope, torch.zeros_like(slope[..., :1])], dim=-1)
+        else:
+            slope = torch.zeros_like(x)
+        self._seg = torch.stack([x, y, slope], dim=-1).contiguous()          # (*B, K, 3)
+        self._imax = (self._last - 1).clamp(min=0)
+        self._imin = torch.zeros((), dtype=self._imax.dtype, device=x.device)
+        self._x_first, self._y_first = x[..., 0], y[..., 0]
+        self._x_last = torch.gather(x, -1, self._last).squeeze(-1)
+        self._y_last = torch.gather(y, -1, self._last).squeeze(-1)
+        self._memo_q = self._memo_v = None
 
     # ------------------------------------------------------------------ construction
     @classmethod
@@ -100,28 +117,26 @@ class BatchAfgen:
 
     # ------------------------------------------------------------------ evaluation
     def __call__(self, q):
-        x, y = self.x, self.y
-        lead = x.shape[:-1]
+        """Value at q (tensor of shape ``*B`` or broadcastable, or a number); ~11 kernels."""
+        if q is self._memo_q:          # same argument object (e.g. a parameter): cached result
+            return self._memo_v
+        x_first = self._x_first
+        lead = x_first.shape
+        q_in = q
         if not isinstance(q, torch.Tensor):
-            q = torch.full(lead, float(q), dtype=x.dtype, device=x.device)
+            q = torch.full(lead, float(q), dtype=x_first.dtype, device=x_first.device)
         elif q.shape != lead:
             q = q.expand(lead)
-        if q.dtype != x.dtype:
-            q = q.to(x.dtype)
-        j = torch.searchsorted(self._x_search, q.detach().unsqueeze(-1).contiguous(), right=False)
-        i = torch.minimum((j - 1).clamp(min=0), (self._last - 1).clamp(min=0))
-        x0 = torch.gather(x, -1, i).squeeze(-1)
-        x1 = torch.gather(x, -1, i + 1 if x.shape[-1] > 1 else i).squeeze(-1)
-        y0 = torch.gather(y, -1, i).squeeze(-1)
-        y1 = torch.gather(y, -1, i + 1 if x.shape[-1] > 1 else i).squeeze(-1)
-        dx = x1 - x0
-        dx_safe = torch.where(dx == 0, torch.ones_like(dx), dx)
-        slope = torch.where(dx == 0, torch.zeros_like(dx), (y1 - y0) / dx_safe)
-        v = y0 + slope * (q - x0)
-        x_first, y_first = x[..., 0], y[..., 0]
-        x_last = torch.gather(x, -1, self._last).squeeze(-1)
-        y_last = torch.gather(y, -1, self._last).squeeze(-1)
-        return torch.where(q <= x_first, y_first, torch.where(q >= x_last, y_last, v))
+        # below the first knot: evaluate at the first knot (= y_first exactly, zero gradient in q)
+        qc = torch.where(q <= x_first, x_first, q)
+        j = torch.searchsorted(self._x_search, qc.detach().unsqueeze(-1), right=False)
+        i = torch.clamp(j - 1, min=self._imin, max=self._imax)
+        x0, y0, slope = torch.gather(self._seg, -2, i.unsqueeze(-1).expand(*lead, 1, 3)).squeeze(-2).unbind(-1)
+        v = y0 + slope * (qc - x0)
+        out = torch.where(q >= self._x_last, self._y_last, v)
+        if isinstance(q_in, torch.Tensor):
+            self._memo_q, self._memo_v = q_in, out
+        return out
 
     def inverted(self):
         """Table with x and y swapped and reversed (``SoilLayer._invert_pF``)."""

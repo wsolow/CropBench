@@ -36,6 +36,7 @@ from .base import (VariableKiosk, WeatherDataProvider, AncillaryObject, Simulati
                    BaseEngine, ParameterProvider, BatchParameterProvider, BatchWeatherDataProvider)
 from .base import ConfigurationLoader
 from .batch.context import BatchContext, BatchCalendar
+from .batch.buffers import DailyOutputs, ActionBuffers, MaskedStore
 from .batch.traits import decode
 from .batch import ops as bops
 from .util import check_date
@@ -99,16 +100,16 @@ class Engine(BaseEngine):
 
     flag_output = Bool(False)
 
-    # placeholders for variables saved during model execution
-    _saved_output = List()
 
     def __init__(self, parameterprovider, weatherdataprovider, agromanagement, config=None,
                  output_vars=None, summary_vars=None, terminal_vars=None,
-                 n_envs=None, device="cpu", dtype=torch.float32, param_overrides=None):
+                 n_envs=None, device="cpu", dtype=torch.float32, param_overrides=None, cuda_graph=False):
 
         BaseEngine.__init__(self)
         self._init_args = (parameterprovider, weatherdataprovider, agromanagement, config,
-                           output_vars, summary_vars, terminal_vars, n_envs, device, dtype, param_overrides)
+                           output_vars, summary_vars, terminal_vars, n_envs, device, dtype, param_overrides,
+                           cuda_graph)
+        self._graph = None
 
         # Load the model configuration
         if config is not None:
@@ -143,12 +144,9 @@ class Engine(BaseEngine):
         self._terminated_done = self.ctx.false()
         self._flag_crop_finish = self.ctx.false()
 
-        self._queued_actions = []
-        self._saved_output = list()
-        # summary / terminal output: per-env tensor stores (one crop per env), decoded on request
-        self._summary_store = {}
+        self._actions = ActionBuffers(self.ctx)      # fixed per-signal action buffers
+        # summary / terminal output: per-env stores (one crop per env), decoded on request
         self._summary_set = self.ctx.false()
-        self._terminal_store = {}
         self._terminal_set = self.ctx.false()
 
         self._connect_signal(self._on_CROP_START, signal=signals.crop_start)
@@ -182,6 +180,9 @@ class Engine(BaseEngine):
         # Weather: all available days loaded once into a device table
         self.weatherdataprovider = BatchWeatherDataProvider(weatherdataprovider, self.ctx)
         wdp = self.weatherdataprovider
+        for i, (s0, e0) in enumerate(zip(start_dates, end_dates)):
+            if not wdp.available(s0, e0):
+                raise exc.PCSEError("No complete weather for env %i between %s and %s" % (i, s0, e0))
         first = min([wdp.first] + list(start_dates))
         last = max([wdp.last] + list(end_dates)) + dt.timedelta(days=1)
         self.ctx.calendar = BatchCalendar(first, last, self.ctx.device)
@@ -203,6 +204,14 @@ class Engine(BaseEngine):
             self.crop = self.mconf.CROP(self.day, self.kiosk, self.parameterprovider)
             self.crop._mask_key = "crop"
 
+        # daily output: preallocated device buffers (one row per day)
+        seasons = [(e - s0).days + 2 for s0, e in zip(start_dates, end_dates)]
+        self._outputs = DailyOutputs(self, self.mconf.OUTPUT_VARS, capacity=max(seasons) + 1)
+        # summary / terminal stores (stacked per group, merged with masks when crops finish / envs end)
+        self._summary_store = MaskedStore(self._resolved(self.mconf.SUMMARY_OUTPUT_VARS))
+        self._terminal_store = MaskedStore(self._resolved(self.mconf.TERMINAL_OUTPUT_VARS))
+        self._terminal_crop_on = self.ctx.false()
+
         # initial model state (before any rate calculation): restored for envs that are reset
         self._init_snap = _tree_snapshot(self.soil, self.crop)
         self._init_masks = {k: v.clone() for k, v in self.ctx.masks.items()}
@@ -214,6 +223,9 @@ class Engine(BaseEngine):
 
         # Calculate initial rates
         self.calc_rates(self.day, self.drv)
+
+        if cuda_graph:
+            self.enable_cuda_graph()
 
     # ------------------------------------------------------------------ loop
     @property
@@ -267,8 +279,70 @@ class Engine(BaseEngine):
         if self.soil is not None:
             self.soil.zerofy()
 
+    # ------------------------------------------------------------------ CUDA graph mode
+    def enable_cuda_graph(self):
+        """Replay each simulated day as one captured CUDA graph (inference only: no gradients).
+
+        Signals are then sent every step with masks (static control flow). The first two steps
+        after enabling (or after a reset / parameter change) run eagerly to record the state; the
+        third is captured. Results are identical to eager mode.
+        """
+        from .batch.graph import StepGraph
+        if self.ctx.device.type != "cuda":
+            raise exc.PCSEError("CUDA graph mode needs a CUDA device")
+        self.timer.static_control = True
+        self.agromanager.static_control = True
+        self._actions.static = True
+        self._graph = StepGraph(self, self._run_eager, skip=(self.weatherdataprovider.provider,
+                                                            self.parameterprovider))
+        self._graph_stage = 0            # 0: warm-up step, 1: recorded step, 2: capture, 3: replay
+
+    def disable_cuda_graph(self):
+        self._graph = None
+        self.timer.static_control = False
+        self.agromanager.static_control = False
+        self._actions.static = False
+
+    def _graph_dirty(self, rerecord=True):
+        """Eager changes (reset, parameters, variables): capture again before the next replay."""
+        if self._graph is not None:
+            self._graph_stage = 0 if rerecord else min(self._graph_stage, 2)
+
     def _run(self):
         """Make one time step of the simulation."""
+        g = self._graph
+        if g is None:
+            return self._run_eager()
+        if self._graph_stage == 3 and (self._outputs.n >= self._outputs.cap or self._actions.new_signal):
+            if self._outputs.n >= self._outputs.cap:
+                self._outputs._grow()
+            self._graph_stage = 1            # buffers changed: record and capture again
+        if self._graph_stage == 0:
+            with torch.no_grad():
+                self._run_eager()
+            self._graph_stage = 1
+        elif self._graph_stage == 1:
+            with torch.no_grad():
+                g.record()
+            self._graph_stage = 2
+        elif self._graph_stage == 2:
+            self._actions.new_signal = False
+            self._outputs.grown = False
+            g.capture()                      # the step's Python ran during capture ...
+            g.replay()                       # ... and its kernels run now
+            self._graph_stage = 3
+        else:
+            g.replay()
+            # host-side bookkeeping of the step (the replay runs no Python)
+            t = self.timer
+            t._step += 1
+            t.day_counter += 1
+            self._outputs.n += 1
+            self._actions.pending.clear()
+            self.day.host = t.ords_host
+
+    def _run_eager(self):
+        """Make one time step of the simulation (eager)."""
         bops.set_dtype(self.ctx.dtype)
         self.day, delt = self.timer()
         self.ctx.day = self.day
@@ -288,12 +362,10 @@ class Engine(BaseEngine):
         i.e. with the same timing as scheduled agromanagement events. Payload tensors (N,) may
         require gradients; an optional ``mask`` restricts the action to some environments
         (default: all, with zero amounts acting as no-ops)."""
-        self._queued_actions.append((signal, payload))
+        self._actions.set(signal, payload)
 
     def _send_queued_actions(self):
-        q, self._queued_actions = self._queued_actions, []
-        for signal, payload in q:
-            self._send_signal(signal=signal, **payload)
+        self._actions.dispatch(self._send_signal, static=self.timer.static_control)
 
     def run(self, days=1):
         """Advances the system state with given number of days"""
@@ -311,7 +383,7 @@ class Engine(BaseEngine):
     def run_till(self, rday):
         """Runs until every environment has reached date ``rday`` (or its end date)."""
         rday = check_date(rday).toordinal()
-        while self.timer.any_running() and min(self.timer._ord_host) < rday:
+        while self.timer.any_running() and int(self.timer.ords_host.min()) < rday:
             self._run()
 
     # ------------------------------------------------------------------ signal handlers
@@ -353,12 +425,8 @@ class Engine(BaseEngine):
         self.ctx.masks["env"] = self.ctx.masks["env"] & ~mask
 
     def _get_driving_variables(self, day):
-        drv = self.weatherdataprovider(day)
-        if not hasattr(drv, "TEMP"):
-            drv.add_variable("TEMP", (drv.TMIN + drv.TMAX) / 2., "Celcius")
-        if not hasattr(drv, "DTEMP"):
-            drv.add_variable("DTEMP", (drv.TEMP + drv.TMAX) / 2., "Celcius")
-        return drv
+        # TEMP, DTEMP and the astronomical drivers are precomputed in the weather table
+        return self.weatherdataprovider(day)
 
     # ------------------------------------------------------------------ variables
     def _lookup(self, varname):
@@ -401,6 +469,10 @@ class Engine(BaseEngine):
         return decode(decl, tmpl.__dict__.get(varname), i)
 
     def set_param(self, name, value):
+        self._graph_dirty()
+        return self._set_param(name, value)
+
+    def _set_param(self, name, value):
         """Replace parameter ``name`` in every component that uses it (e.g. with a tensor that
         requires grad). ``value``: scalar, (N,) tensor, or for AFGEN tables a BatchAfgen / flat
         (N, 2K) tensor. Returns the number of components updated."""
@@ -493,12 +565,13 @@ class Engine(BaseEngine):
         drv = self._get_driving_variables(self.day)
         self.agromanager(self.day, drv)
         for i in idx:
-            self._out_from[i] = len(self._saved_output)
+            self._out_from[i] = self._outputs.n
         self.flag_output = self.timer.generate_output
         self.calc_rates(self.day, drv)
         _tree_merge(pre, ~m)
         ctx.masks["env"] = env_after
         self.drv = drv
+        self._graph_dirty()
 
     def _new_definitions(self, idx, years, agromanagement, generator):
         from .agromanager import shift_agromanagement
@@ -535,6 +608,7 @@ class Engine(BaseEngine):
         return self._base_spans[i]
 
     def set_variable(self, varname, value):
+        self._graph_dirty()
         increments = {}
         if self.soil is not None:
             self.soil.set_variable(varname, value, increments)
@@ -551,73 +625,59 @@ class Engine(BaseEngine):
     # ------------------------------------------------------------------ outputs
     def _save_output(self, day):
         self.flag_output = False
-        states = {"day": day, "_crop": self.ctx.masks["crop"].clone(), "_env": self.ctx.masks["env"].clone()}
-        for var in self.mconf.OUTPUT_VARS:
-            r = self._lookup(var)
-            states[var] = None if r is None else (r[0], r[2], r[1].__dict__.get(var))
-        self._saved_output.append(states)
+        self._outputs.write(day, self.ctx.masks["env"], self.ctx.masks["crop"])
 
-    @staticmethod
-    def _store(store, name, m, value):
-        old = store.get(name)
-        if not isinstance(value, torch.Tensor):
-            return
-        if old is None:
-            store[name] = value.detach().clone() if not value.requires_grad else value
-            return
-        mm = m if value.ndim == 1 else m.reshape(-1, *([1] * (value.ndim - 1)))
-        store[name] = torch.where(mm, value, old)
+    def _resolved(self, names):
+        """[(var, template)] of the variables that exist (resolved once)."""
+        key = id(names)
+        cache = self.__dict__.setdefault("_resolved_cache", {})
+        if key not in cache:
+            cache[key] = [(v, r[1]) for v, r in ((v, self._lookup(v)) for v in names) if r is not None]
+        return cache[key]
 
     def _save_summary_output(self, mask):
-        for var in self.mconf.SUMMARY_OUTPUT_VARS:
-            r = self._lookup(var)
-            if r is not None:
-                self._store(self._summary_store, var, mask, r[1].__dict__.get(var))
+        self._summary_store.update(mask)
         self._summary_set = self._summary_set | mask
 
     def _save_terminal_output(self, mask):
-        crop_on = self.ctx.masks["crop"]
-        for var in self.mconf.TERMINAL_OUTPUT_VARS:
-            r = self._lookup(var)
-            if r is not None:
-                self._store(self._terminal_store, var, mask, r[1].__dict__.get(var))
-                self._store(self._terminal_store, "_crop_on|" + var, mask, crop_on)
+        self._terminal_store.update(mask)
+        self._terminal_crop_on = torch.where(mask, self.ctx.masks["crop"], self._terminal_crop_on)
         self._terminal_set = self._terminal_set | mask
 
     def get_output(self):
-        """List (one entry per output day) of dicts {var: (N,) tensor}; crop variables of
-        environments without an active crop are NaN."""
+        """List (one entry per output day) of dicts {"day": [N dates], var: (N,) tensor}; crop
+        variables of environments without an active crop are NaN."""
+        o = self._outputs
         out = []
-        for rec in self._saved_output:
-            d = {"day": rec["day"]}
+        ords = o.ords[:o.n].cpu().numpy()
+        crop = o.flags[:o.n, 1]
+        for k in range(o.n):
+            d = {"day": [dt.date.fromordinal(int(x)) for x in ords[k]]}
             for var in self.mconf.OUTPUT_VARS:
-                v = rec.get(var)
-                if v is None:
-                    d[var] = None
-                    continue
-                group, decl, t = v
-                if group == "crop" and isinstance(t, torch.Tensor) and t.is_floating_point() and t.ndim == 1:
-                    t = torch.where(rec["_crop"], t, torch.full_like(t, float("nan")))
+                t = o.column(var, k)
+                if t is not None and o.spec[var][0] == "crop" and t.is_floating_point() and t.ndim == 1:
+                    t = torch.where(crop[k], t, torch.full_like(t, float("nan")))
                 d[var] = t
             out.append(d)
         return out
 
     def get_output_env(self, i):
         """Output of environment ``i`` as in scalar PCSE (list of dicts of plain values; only
-        days on which the environment was running)."""
+        days on which the environment was running, since its last reset)."""
+        o = self._outputs
+        ords, flags, cols = o.host()
+        start = self._out_from[i]
+        rows = [k for k in range(start, o.n) if flags[k, 0, i] or k == start]
         out = []
-        for rec in self._saved_output[self._out_from[i]:]:
-            if not bool(rec["_env"][i]) and out:
-                continue
-            d = {"day": dt.date.fromordinal(rec["day"].host[i])}
-            crop_on = bool(rec["_crop"][i])
+        for k in rows:
+            d = {"day": dt.date.fromordinal(int(ords[k, i]))}
+            crop_on = bool(flags[k, 1, i])
             for var in self.mconf.OUTPUT_VARS:
-                v = rec.get(var)
-                if v is None:
+                if var not in cols:
                     d[var] = None
                     continue
-                group, decl, t = v
-                d[var] = None if (group == "crop" and not crop_on) else _date_or_value(decl, t, i)
+                group, tmpl, decl = o.spec[var]
+                d[var] = None if (group == "crop" and not crop_on) else _date_or_value(decl, cols[var][k], i)
             out.append(d)
         return out
 
@@ -657,7 +717,7 @@ class Engine(BaseEngine):
                 r = self._lookup(var)
                 if r is None:
                     rec[var] = None
-                elif r[0] == "crop" and not bool(self._terminal_store["_crop_on|" + var][i]):
+                elif r[0] == "crop" and not bool(self._terminal_crop_on[i]):
                     rec[var] = None
                 else:
                     rec[var] = _date_or_value(r[2], self._terminal_store.get(var), i)

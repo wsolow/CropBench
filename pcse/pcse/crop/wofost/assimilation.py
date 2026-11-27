@@ -22,8 +22,31 @@ _XGAUSS = [0.1127017, 0.5000000, 0.8872983]
 _WGAUSS = [0.2777778, 0.4444444, 0.2777778]
 
 
+def _gauss(like):
+    """Gaussian points and weights as cached constants of the batch dtype/device."""
+    key = (like.dtype, like.device)
+    g = _GAUSS_T.get(key)
+    if g is None:
+        g = _GAUSS_T[key] = (torch.tensor(_XGAUSS, dtype=like.dtype, device=like.device),
+                             torch.tensor(_WGAUSS, dtype=like.dtype, device=like.device))
+    return g
+
+
+_GAUSS_T = {}
+
+
+def _wsum3(F, W):
+    """Left-fold weighted sum over the last axis of length 3 (same rounding as the scalar loop)."""
+    return F[..., 0] * W[0] + F[..., 1] * W[1] + F[..., 2] * W[2]
+
+
 def assim8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, CO2AMAX, TMPF, EFF, KN, LAI, NLV, KDIF, SINB, PARDIR, PARDIF):
-    """Batched ``assim8`` (same arithmetic; divisions are guarded for gated-off envs)."""
+    """Batched ``assim8`` over all canopy depths at once (same arithmetic as the scalar loop;
+    divisions are guarded for gated-off envs).
+
+    Per-env inputs have shape (N, 1, 1); SINB, PARDIR, PARDIF (N, H, 1) for H Gaussian hours; the
+    canopy depth is the last axis (3). Returns FGROS of shape (N, H)."""
+    XG, WG = _gauss(LAI)
     SCV = 0.2
     REFH = (1.-math.sqrt(1.-SCV))/(1.+math.sqrt(1.-SCV))
     SINBs = where(SINB > 0., SINB, 1.)
@@ -34,44 +57,42 @@ def assim8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, CO2AMAX, TMPF, EFF, KN, LAI, NLV,
     big = LAI >= 0.01
     LAIb = where(big, LAI, 1.)
     LAIs = where(LAI > 0., LAI, 1.)
-    FGROS = 0.
-    for i in range(3):
-        LAIC = LAI*_XGAUSS[i]
-        SLN = where(big, NLV * KN * torch.exp(-KN * LAIb*_XGAUSS[i]) / (1 - torch.exp(-KN * LAIb)),
-                    NLV/LAIs)
-        AMAX = CO2AMAX * TMPF * tmin(AMAX_REF, tmax(0, AMAX_SLP * (SLN - AMAX_LNB)))
-        VISDF  = (1.-REFS)*PARDIF*KDIF  *torch.exp(-KDIF  *LAIC)
-        VIST   = (1.-REFS)*PARDIR*KDIRT *torch.exp(-KDIRT *LAIC)
-        VISD   = (1.-SCV) *PARDIR*KDIRBL*torch.exp(-KDIRBL*LAIC)
-        VISSHD = VISDF+VIST-VISD
-        FGRSH  = AMAX*(1.-torch.exp(-VISSHD*EFF/tmax(2.0, AMAX)))
-        VISPP  = (1.-SCV)*PARDIR/SINBs
-        pos = VISPP > 0.
-        VISPPs = where(pos, VISPP, 1.)
-        FGRSUN = where(pos, AMAX*(1.-(AMAX-FGRSH)*(1.-torch.exp(-VISPPs*EFF/tmax(2.0, AMAX))) / (EFF*VISPPs)),
-                       FGRSH)
-        FSLLA  = torch.exp(-KDIRBL*LAIC)
-        FGL    = FSLLA*FGRSUN+(1.-FSLLA)*FGRSH
-        FGROS = FGROS + FGL*_WGAUSS[i]
-    FGROS = FGROS*LAI
-    return FGROS
+    LAIC = LAI*XG                                                    # (N, 1, 3)
+    SLN = where(big, NLV * KN * torch.exp(-KN * LAIb*XG) / (1 - torch.exp(-KN * LAIb)), NLV/LAIs)
+    AMAX = CO2AMAX * TMPF * tmin(AMAX_REF, tmax(0, AMAX_SLP * (SLN - AMAX_LNB)))
+    VISDF  = (1.-REFS)*PARDIF*KDIF  *torch.exp(-KDIF  *LAIC)         # (N, H, 3)
+    VIST   = (1.-REFS)*PARDIR*KDIRT *torch.exp(-KDIRT *LAIC)
+    VISD   = (1.-SCV) *PARDIR*KDIRBL*torch.exp(-KDIRBL*LAIC)
+    VISSHD = VISDF+VIST-VISD
+    AMAX2 = tmax(2.0, AMAX)
+    FGRSH  = AMAX*(1.-torch.exp(-VISSHD*EFF/AMAX2))
+    VISPP  = (1.-SCV)*PARDIR/SINBs
+    pos = VISPP > 0.
+    VISPPs = where(pos, VISPP, 1.)
+    FGRSUN = where(pos, AMAX*(1.-(AMAX-FGRSH)*(1.-torch.exp(-VISPPs*EFF/AMAX2)) / (EFF*VISPPs)), FGRSH)
+    FSLLA  = torch.exp(-KDIRBL*LAIC)
+    FGL    = FSLLA*FGRSUN+(1.-FSLLA)*FGRSH
+    FGROS = _wsum3(FGL, WG)
+    return FGROS*LAI[..., 0]
 
 
 def totass8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, DAYL, CO2AMAX, TMPF, EFF, KN, LAI, NLV, KDIF, AVRAD,
                   DIFPP, DSINBE, SINLD, COSLD):
-    """Batched ``totass8``: Gaussian integration over the day (gated where LAI or DAYL is 0)."""
+    """Batched ``totass8``: Gaussian integration over the day, all three hours at once (gated
+    where LAI or DAYL is 0). Inputs (N,), returns DTGA (N,)."""
+    XG, WG = _gauss(LAI)
+    c = lambda t: t.unsqueeze(-1) if isinstance(t, torch.Tensor) else t   # (N,) -> (N, 1)
     gate = (LAI > 0.) & (DAYL > 0.)
     DSINBEs = where(DSINBE != 0., DSINBE, 1.)
-    DTGA = 0.
-    for i in range(3):
-        HOUR   = 12.0+0.5*DAYL*_XGAUSS[i]
-        SINB   = tmax(0., SINLD+COSLD*torch.cos(2.*math.pi*(HOUR+12.)/24.))
-        PAR    = 0.5*AVRAD*SINB*(1.+0.4*SINB)/DSINBEs
-        PARDIF = tmin(PAR, SINB*DIFPP)
-        PARDIR = PAR-PARDIF
-        FGROS = assim8_batch(AMAX_LNB, AMAX_REF, AMAX_SLP, CO2AMAX, TMPF, EFF, KN, LAI, NLV, KDIF,
-                             SINB, PARDIR, PARDIF)
-        DTGA = DTGA + FGROS*_WGAUSS[i]
+    HOUR   = 12.0+0.5*c(DAYL)*XG                                     # (N, 3)
+    SINB   = tmax(0., c(SINLD)+c(COSLD)*torch.cos(2.*math.pi*(HOUR+12.)/24.))
+    PAR    = 0.5*c(AVRAD)*SINB*(1.+0.4*SINB)/c(DSINBEs)
+    PARDIF = tmin(PAR, SINB*c(DIFPP))
+    PARDIR = PAR-PARDIF
+    cc = lambda t: c(c(t))                                           # (N,) -> (N, 1, 1)
+    FGROS = assim8_batch(cc(AMAX_LNB), cc(AMAX_REF), cc(AMAX_SLP), cc(CO2AMAX), cc(TMPF), cc(EFF), cc(KN),
+                         cc(LAI), cc(NLV), cc(KDIF), c(SINB), c(PARDIR), c(PARDIF))
+    DTGA = _wsum3(FGROS, WG)
     DTGA = where(gate, DTGA, 0.)
     DTGA = DTGA * DAYL
     return DTGA
@@ -127,8 +148,8 @@ class WOFOST81_Assimilation(SimulationObject):
         self._TMNSAV = buf
         self._TMNSAV_N = n
 
-        # Astronomical parameters
-        a = astro_batch(day, drv.LAT, drv.IRRAD)
+        # Astronomical parameters: precomputed with the weather (drv.DAYL, drv.DIFPP, ...)
+        a = drv
 
         # gross assimilation and correction for sub-optimum average day temperature
         CO2AMAX = p.CO2AMAXTB(p.CO2)

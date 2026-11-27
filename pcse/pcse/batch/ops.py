@@ -24,11 +24,28 @@ def _is_t(*xs):
     return any(isinstance(x, Tensor) for x in xs)
 
 
-def _ref(*xs):
-    for x in xs:
-        if isinstance(x, Tensor):
-            return x
-    return None
+# 0-d device constants for Python-number operands, created once per (value, dtype, device).
+# A Python scalar passed to torch.where is materialised on the device on every call (a fill kernel);
+# a cached constant costs nothing (measured: 20 us -> 10 us per where on CUDA at N = 6).
+_CONST = {}
+
+
+def const(v, like):
+    """Cached 0-d tensor with value ``v`` and the dtype/device of ``like`` (bool ``like`` ->
+    the batch float dtype)."""
+    if isinstance(v, bool):
+        dt = torch.bool
+    elif like.is_floating_point():
+        dt = like.dtype
+    elif isinstance(v, int) and like.dtype != torch.bool:
+        dt = like.dtype
+    else:
+        dt = _DTYPE[0]
+    key = (v, type(v), dt, like.device)
+    c = _CONST.get(key)
+    if c is None:
+        c = _CONST[key] = torch.full((), v, dtype=dt, device=like.device)   # device fill, no host copy
+    return c
 
 
 def as_t(x, ref):
@@ -40,27 +57,20 @@ def as_t(x, ref):
 
 
 def where(cond, a, b):
-    """torch.where that accepts Python numbers for a/b and Python bools for cond.
-
-    Python numbers are passed to torch directly (or filled on the device), so no host->device
-    copy (and no CUDA synchronisation) happens."""
+    """torch.where accepting Python numbers for a/b (as cached device constants) and Python
+    bools for cond."""
     if not isinstance(cond, Tensor):
         return a if cond else b
-    ta, tb = isinstance(a, Tensor), isinstance(b, Tensor)
-    if ta and tb:
-        return torch.where(cond, a, b)
-    if ta or tb:
-        ref = a if ta else b
-        if ref.is_floating_point():
-            return torch.where(cond, a, b)          # scalar operand broadcast by torch
-        return torch.where(cond, as_t(a, ref) if not ta else a, as_t(b, ref) if not tb else b)
-    dt = _DTYPE[0]
-    return torch.where(cond, torch.full_like(cond, a, dtype=dt), torch.full_like(cond, b, dtype=dt))
+    if not isinstance(a, Tensor):
+        a = const(a, b if isinstance(b, Tensor) else cond)
+    if not isinstance(b, Tensor):
+        b = const(b, a)
+    return torch.where(cond, a, b)
 
 
 def limit(vmin, vmax, v):
     """Scalar ``limit``: vmin if v < vmin, v if v < vmax, else vmax."""
-    if not _is_t(vmin, vmax, v):
+    if not isinstance(v, Tensor) and not _is_t(vmin, vmax):
         if vmin > vmax:
             raise RuntimeError("Min value (%f) larger than max (%f)" % (vmin, vmax))
         return vmin if v < vmin else (v if v < vmax else vmax)
@@ -71,7 +81,7 @@ def tmin(*xs):
     """Builtin ``min`` semantics (first minimal element wins on ties)."""
     out = xs[0]
     for x in xs[1:]:
-        if _is_t(out, x):
+        if isinstance(out, Tensor) or isinstance(x, Tensor):
             out = where(x < out, x, out)
         else:
             out = x if x < out else out
@@ -82,7 +92,7 @@ def tmax(*xs):
     """Builtin ``max`` semantics (first maximal element wins on ties)."""
     out = xs[0]
     for x in xs[1:]:
-        if _is_t(out, x):
+        if isinstance(out, Tensor) or isinstance(x, Tensor):
             out = where(x > out, x, out)
         else:
             out = x if x > out else out
@@ -91,11 +101,12 @@ def tmax(*xs):
 
 def safe_div(a, b, fill=0.0):
     """a / b where b != 0, else ``fill``; the gradient stays finite where b == 0."""
-    if not _is_t(a, b):
-        return fill if b == 0 else a / b
-    bz = (b == 0) if isinstance(b, Tensor) else torch.as_tensor(b == 0)
-    bs = where(bz, 1.0, b)
-    return where(bz, fill, a / bs)
+    if not isinstance(b, Tensor):
+        if not isinstance(a, Tensor):
+            return fill if b == 0 else a / b
+        return torch.full_like(a, fill) if b == 0 else a / b
+    bz = b == 0
+    return where(bz, fill, a / where(bz, 1.0, b))
 
 
 def _f(tfun, mfun):
@@ -148,5 +159,5 @@ def seq_sum(t, dim=-1, mask=None):
     padded entries (adding 0.0 does not change a sum).
     """
     if mask is not None:
-        t = torch.where(mask, t, torch.zeros((), dtype=t.dtype, device=t.device))
+        t = torch.where(mask, t, const(0., t))
     return torch.cumsum(t, dim=dim).select(dim, -1)

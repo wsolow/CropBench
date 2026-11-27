@@ -25,7 +25,8 @@ class BatchContext:
         if n_envs < 1:
             raise ValueError("n_envs must be >= 1")
         self.n = int(n_envs)
-        self.device = torch.device(device)
+        # the concrete device (e.g. cuda:0), so that comparisons with tensor.device hold
+        self.device = torch.empty(0, device=device).device
         self.dtype = dtype
         self.masks = {"env": torch.ones(self.n, dtype=torch.bool, device=self.device),
                       "crop": torch.zeros(self.n, dtype=torch.bool, device=self.device)}
@@ -120,7 +121,7 @@ class BatchDate:
 
     def __init__(self, ords, calendar, host=None):
         self.ord = ords
-        self.host = host          # list of the same ordinals on the host (maintained by the Timer)
+        self.host = host          # NumPy array of the same ordinals on the host (from the Timer)
         self._cal = calendar
         idx = (ords - calendar.base).clamp(0, calendar.doy.shape[0] - 1)
         self.doy = calendar.doy[idx]
@@ -134,8 +135,7 @@ class BatchDate:
         return self.ord
 
     def __add__(self, days):
-        return BatchDate(self.ord + int(days), self._cal,
-                         None if self.host is None else [o + int(days) for o in self.host])
+        return BatchDate(self.ord + int(days), self._cal, None if self.host is None else self.host + int(days))
 
     def __repr__(self):
         ds = self.dates()

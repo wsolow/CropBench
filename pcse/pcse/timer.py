@@ -54,62 +54,79 @@ class Timer(AncillaryObject):
     def initialize(self, kiosk, start_dates, end_dates, mconf, calendar):
         """Per-environment clocks on a shared step counter.
 
+        Host side, the clocks are NumPy arrays of offsets (``ord = ord0 + step``), so the daily
+        bookkeeping is O(1): no Python loops over the environments.
+
         :param start_dates, end_dates: lists of N dates
         :param calendar: ``BatchCalendar`` for decoding dates on the device
         """
+        import numpy as np
         import torch
         self.kiosk = kiosk
         ctx = kiosk.ctx
         self.calendar = calendar
-        self._start_host = [d.toordinal() for d in start_dates]
-        self._end_host = [d.toordinal() for d in end_dates]
-        self._ord_host = list(self._start_host)
-        self._ord = torch.tensor(self._ord_host, dtype=torch.int64, device=ctx.device)
-        self._end_ord = torch.tensor(self._end_host, dtype=torch.int64, device=ctx.device)
+        self.static_control = False      # CUDA graph mode: send masked signals every step
+        self._step = 0
+        self._ord0 = np.array([d.toordinal() for d in start_dates], dtype=np.int64)
+        self._end = np.array([d.toordinal() for d in end_dates], dtype=np.int64)
+        self._update_bounds()
+        self._ord = torch.tensor(self._ord0, dtype=torch.int64, device=ctx.device)
+        self._end_ord = torch.tensor(self._end, dtype=torch.int64, device=ctx.device)
         self.generate_output = bool(mconf.OUTPUT_VARS)
         if mconf.OUTPUT_INTERVAL.lower() != "daily":
             raise exc.PCSEError("Batched PCSE supports OUTPUT_INTERVAL = 'daily' only")
         self.interval_days = mconf.OUTPUT_INTERVAL_DAYS
         self.time_step = datetime.timedelta(days=1)
 
+    def _update_bounds(self):
+        rem = self._end - self._ord0            # step at which each env reaches its end date
+        self._first_end_step = int(rem.min())
+        self._last_end_step = int(rem.max())
+
+    @property
+    def ords_host(self):
+        """Current per-env ordinals on the host (NumPy array)."""
+        return self._ord0 + self._step
+
     @property
     def end_date(self):
-        return datetime.date.fromordinal(max(self._end_host))
+        return datetime.date.fromordinal(int(self._end.max()))
 
     def any_running(self):
-        """Host-side: some environment has not reached its end date."""
-        return any(o < e for o, e in zip(self._ord_host, self._end_host))
+        """Host-side: some environment has not reached its end date (O(1))."""
+        return self._step < self._last_end_step
 
     def current(self):
         from .batch.context import BatchDate
-        return BatchDate(self._ord, self.calendar, list(self._ord_host))
+        return BatchDate(self._ord, self.calendar, self.ords_host)
 
     def reset_envs(self, mask_host, start_dates, end_dates):
-        """Restart the clocks of the envs in ``mask_host`` (list of bool) at new start dates."""
+        """Restart the clocks of the envs in ``mask_host`` (bool array) at new start dates."""
+        import numpy as np
         import torch
-        for i, m in enumerate(mask_host):
-            if m:
-                self._start_host[i] = start_dates[i].toordinal()
-                self._end_host[i] = end_dates[i].toordinal()
-                self._ord_host[i] = self._start_host[i]
+        m = np.asarray(mask_host, dtype=bool)
+        new0 = np.array([d.toordinal() for d in start_dates], dtype=np.int64) - self._step
+        self._ord0 = np.where(m, new0, self._ord0)
+        self._end = np.where(m, np.array([d.toordinal() for d in end_dates], dtype=np.int64), self._end)
+        self._update_bounds()
         dev = self._ord.device
-        mt = torch.tensor(mask_host, dtype=torch.bool, device=dev)
-        self._ord = torch.where(mt, torch.tensor(self._ord_host, dtype=torch.int64, device=dev), self._ord)
-        self._end_ord = torch.tensor(self._end_host, dtype=torch.int64, device=dev)
+        mt = torch.as_tensor(m, device=dev)
+        self._ord = torch.where(mt, torch.as_tensor(self._ord0 + self._step, device=dev), self._ord)
+        self._end_ord = torch.as_tensor(self._end, device=dev)
 
     def __call__(self):
         if self.first_call is True:
             self.first_call = False
         else:
             self._ord = self._ord + 1
-            self._ord_host = [o + 1 for o in self._ord_host]
+            self._step += 1
             self.day_counter += 1
 
         if self.generate_output and (self.day_counter % self.interval_days) == 0:
             self._send_signal(signal=signals.output)
 
         # environments that reached their end date terminate (masked, no device sync)
-        if any(o >= e for o, e in zip(self._ord_host, self._end_host)):
+        if self.static_control or self._step >= self._first_end_step:
             self._send_signal(signal=signals.terminate, mask=self._ord >= self._end_ord)
 
         return self.current(), float(self.time_step.days)

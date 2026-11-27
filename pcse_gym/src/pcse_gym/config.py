@@ -89,6 +89,7 @@ class WofostEnvConfig:
     model_config: str = "Wofost81_NWLP_CWB_CNB"
     device: str | torch.device = "cpu"
     dtype: torch.dtype = torch.float32
+    cuda_graph: bool = False         # replay each simulated day as a CUDA graph (fast, no gradients)
     intervention_interval: int = 1   # simulated days per env step
     max_steps: int | None = None     # truncation; None = run until the engine terminates
     observation: ObservationConfig = field(default_factory=ObservationConfig)

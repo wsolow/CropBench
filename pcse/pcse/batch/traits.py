@@ -107,18 +107,18 @@ def coerce(decl, value, ctx):
         return torch.full((n,), float(value), dtype=ctx.dtype, device=dev)
     if k == "bool":
         if isinstance(value, torch.Tensor):
-            t = value.to(device=dev, dtype=torch.bool)
+            t = value if (value.dtype == torch.bool and value.device == dev) else value.to(device=dev, dtype=torch.bool)
             return t.expand(n) if t.ndim == 0 else t
         return torch.full((n,), bool(value), dtype=torch.bool, device=dev)
     if k == "date":
         if isinstance(value, torch.Tensor):
-            t = value.to(device=dev, dtype=torch.int64)
+            t = value if (value.dtype == torch.int64 and value.device == dev) else value.to(device=dev, dtype=torch.int64)
             return t.expand(n) if t.ndim == 0 else t
         o = -1 if value is None else value.toordinal()
         return torch.full((n,), o, dtype=torch.int64, device=dev)
     if k == "enum":
         if isinstance(value, torch.Tensor):
-            t = value.to(device=dev, dtype=torch.int64)
+            t = value if (value.dtype == torch.int64 and value.device == dev) else value.to(device=dev, dtype=torch.int64)
             return t.expand(n) if t.ndim == 0 else t
         if value is None:
             idx = -1
@@ -139,12 +139,20 @@ def coerce(decl, value, ctx):
     return value
 
 
+_ZEROS = {}
+
+
 def zero_value(decl, ctx, like=None):
+    """Shared all-zero (N,) tensor of the declaration's kind (created once per context; never
+    modified in place, so it can be shared by every rate)."""
     k = decl.kind
-    if k in ("float", "int"):
-        return torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device)
-    if k == "bool":
-        return torch.zeros(ctx.n, dtype=torch.bool, device=ctx.device)
+    if k in ("float", "int", "bool"):
+        dt = torch.bool if k == "bool" else ctx.dtype
+        key = (ctx.n, dt, ctx.device)
+        z = _ZEROS.get(key)
+        if z is None:
+            z = _ZEROS[key] = torch.zeros(ctx.n, dtype=dt, device=ctx.device)
+        return z
     return None
 
 

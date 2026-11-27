@@ -398,13 +398,19 @@ class WeatherDataProvider(object):
 
 
 
+def _is_num(v):
+    """Real number (Python or NumPy scalar, not bool / NaN-free check left to the table)."""
+    import numbers
+    return isinstance(v, numbers.Real) and not isinstance(v, bool)
+
+
 class BatchDrivingVariables(object):
     """Daily driving variables for a batch: every numeric field is a tensor of shape (N,).
 
-    ``DAY`` is the (shared) calendar date.
+    One persistent object per engine; ``DAY`` is the per-environment ``BatchDate``.
     """
 
-    def __init__(self, DAY, **fields):
+    def __init__(self, DAY=None, **fields):
         self.DAY = DAY
         for k, v in fields.items():
             setattr(self, k, v)
@@ -420,17 +426,24 @@ class BatchWeatherDataProvider(object):
     """Batched weather from one location, with a different date (year) per environment.
 
     At construction every available day of the (cached) scalar ``provider`` is loaded once into
-    a device table of shape (D, V) indexed by date, plus a validity mask (missing days). A call
-    with a ``BatchDate`` gathers the rows of each environment's date: ``drv.RAIN``, ``drv.TMAX``,
-    ... are (N,) tensors that differ per environment (repeated years are allowed). No per-day host
-    work or host->device transfer happens.
+    a device table of shape (V, D) (variables x days), together with the derived drivers that
+    depend only on the date and the weather (TEMP, DTEMP and the astronomical quantities DAYL,
+    DAYLP, SINLD, COSLD, DIFPP, ATMTR, DSINBE, ANGOT). A daily call is one ``index_select`` of the
+    environments' dates; ``drv.RAIN``, ``drv.TMAX``, ... are rows of that result ((N,) tensors,
+    different per environment, repeated years allowed). Date validity is checked on the host when
+    the seasons are set (engine setup / reset), so nothing else runs per day.
 
-    The scalar providers keep their on-disk caches unchanged.
+    Works with every scalar provider that fills ``provider.store`` (CABO, CSV, Excel, NASA POWER,
+    AgERA5, Open-Meteo); their on-disk caches are unchanged.
     """
     fields = WeatherDataContainer.sitevar + WeatherDataContainer.required + WeatherDataContainer.optional
+    ASTRO = ("DAYL", "DAYLP", "SINLD", "COSLD", "DIFPP", "ATMTR", "DSINBE", "ANGOT")
 
     def __init__(self, provider, ctx):
+        import numpy as np
         import torch
+        from types import SimpleNamespace
+        from ..batch.astro import astro
         if isinstance(provider, (list, tuple)):
             uniq = {id(p) for p in provider}
             if len(uniq) != 1:
@@ -439,37 +452,49 @@ class BatchWeatherDataProvider(object):
             provider = provider[0]
         self.provider = provider
         self.ctx = ctx
-        days = sorted({k[0] for k in provider.store.keys()})
-        if not days:
+        # member 0 of the store (ensembles: the first member)
+        conts = {k[0]: wdc for k, wdc in provider.store.items() if k[1] == 0}
+        if not conts:
             raise exc.PCSEError("Weather provider holds no data")
+        days = sorted(conts)
         self.first, self.last = days[0], days[-1]
         self.base = self.first.toordinal()
         D = (self.last - self.first).days + 1
-        # variables present on every available day
-        conts = {d: provider(d) for d in days}
+        # numeric variables present on every available day
         names = None
         for wdc in conts.values():
-            have = {k for k in self.fields if hasattr(wdc, k) and isinstance(getattr(wdc, k), (int, float))}
-            have |= {k for k, v in getattr(wdc, "__dict__", {}).items() if isinstance(v, (int, float))}
+            have = {k for k in self.fields if _is_num(getattr(wdc, k, None))}
+            have |= {k for k, v in getattr(wdc, "__dict__", {}).items() if _is_num(v)}
             names = have if names is None else names & have
-        self.names = sorted(names)
-        import math
-        table = [[math.nan] * len(self.names) for _ in range(D)]
-        valid = [False] * D
-        for d, wdc in conts.items():
-            j = d.toordinal() - self.base
-            table[j] = [float(getattr(wdc, k)) for k in self.names]
-            valid[j] = True
-        self.table = torch.tensor(table, dtype=ctx.dtype, device=ctx.device)
-        self.valid = torch.tensor(valid, dtype=torch.bool, device=ctx.device)
-        self._valid_host = valid
+        names = sorted(names)
+        tbl = np.full((len(names), D), np.nan)
+        valid = np.zeros(D, dtype=bool)
+        cols = np.array([d.toordinal() - self.base for d in days])
+        tbl[:, cols] = np.array([[float(getattr(conts[d], k)) for d in days] for k in names])
+        valid[cols] = True
+        t = torch.tensor(tbl, dtype=ctx.dtype, device=ctx.device)
+        col = {k: t[i] for i, k in enumerate(names)}
+        # derived drivers (same formulas and operation order as the former per-day code)
+        if "TEMP" not in col:
+            col["TEMP"] = (col["TMIN"] + col["TMAX"]) / 2.
+        col["DTEMP"] = (col["TEMP"] + col["TMAX"]) / 2.
+        doy = torch.tensor([(self.first + dt.timedelta(days=i)).timetuple().tm_yday for i in range(D)],
+                           dtype=torch.int64, device=ctx.device)
+        a = astro(SimpleNamespace(doy=doy), col["LAT"], col["IRRAD"])
+        for k in self.ASTRO:
+            col[k] = getattr(a, k)
+        self.names = sorted(col)
         self._col = {k: i for i, k in enumerate(self.names)}
+        self.table = torch.stack([col[k] for k in self.names]).contiguous()     # (V, D)
+        self._valid_host = valid
+        self._valid_cum = np.concatenate([[0], np.cumsum(valid)])
+        self._drv = BatchDrivingVariables()
 
     # ------------------------------------------------------------------ queries
     def available(self, start, end):
-        """True if every day of [start, end] has weather."""
+        """True if every day of [start, end] has weather (O(1), host only)."""
         a, b = start.toordinal() - self.base, end.toordinal() - self.base
-        return a >= 0 and b < len(self._valid_host) and all(self._valid_host[a:b + 1])
+        return a >= 0 and b < len(self._valid_host) and self._valid_cum[b + 1] - self._valid_cum[a] == b - a + 1
 
     def valid_year_shifts(self, start, end):
         """Whole-year shifts dy such that the season [start, end] moved by dy years has complete
@@ -492,12 +517,15 @@ class BatchWeatherDataProvider(object):
 
     # ------------------------------------------------------------------ daily call
     def __call__(self, day):
-        idx = (day.ord - self.base).clamp(0, self.table.shape[0] - 1)
-        self.ctx.check(self.valid[idx] & (day.ord >= self.base) &
-                       (day.ord - self.base < self.table.shape[0]), "Weather: no data for date")
-        rows = self.table[idx]                      # (N, V): one gather per day
-        fields = {k: rows[:, j] for k, j in self._col.items()}
-        return BatchDrivingVariables(day, **fields)
+        """Drivers of every environment's date: one gather; ``drv`` is a persistent object whose
+        fields are the rows of the gathered (V, N) block."""
+        rows = self.table.index_select(1, (day.ord - self.base).clamp_(0, self.table.shape[1] - 1))
+        drv = self._drv
+        drv.DAY = day
+        d = drv.__dict__
+        for k, j in self._col.items():
+            d[k] = rows[j]
+        return drv
 
     def __str__(self):
         return "BatchWeatherDataProvider(%s, %s..%s)" % (type(self.provider).__name__, self.first, self.last)
