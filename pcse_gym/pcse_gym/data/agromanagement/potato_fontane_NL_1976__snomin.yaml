@@ -1,5 +1,5 @@
 # potato / Fontane, weather group NL_1976, management of the
-# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_1976__potato_fontane.
+# validation scenario Wofost81_NWLP_MLWB_SNOMIN__NL_1976__potato_fontane.
 AgroManagement:
 - 1976-01-01:
     CropCalendar: {crop_name: potato, variety_name: Fontane, crop_start_date: 1976-04-15, crop_start_type: sowing,

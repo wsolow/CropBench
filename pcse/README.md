@@ -6,10 +6,12 @@ simulates **N fields at once**. Every parameter, state and rate is a `torch.Tens
 device and dtype. The whole simulation is differentiable: gradients reach crop and soil
 parameters (including AFGEN tables) and management actions.
 
-Verification: every golden scenario recorded from the frozen scalar oracle (`reference/pcse_ref`)
-is reproduced in float64 on CPU. Each comparison covers every state, rate and hidden variable of
-every component on every day, plus summary, terminal and daily outputs, at rtol = atol = 1e-9.
-See `CropBench/PLAN_batched_pcse.md` and `CropBench/tests/`.
+Verification: during development, every scenario recorded from a frozen copy of scalar PCSE was
+reproduced in float64 on CPU, comparing every state, rate and hidden variable of every component
+on every day, plus summary, terminal and daily outputs, at rtol = atol = 1e-9. The oracle and its
+recordings are no longer part of the repository. `CropBench/tests/` keeps the regression tests
+that need no oracle: CUDA graph vs eager, gradients vs finite differences, batch properties,
+per-env clocks and resets, weather readers, batch primitives and lint rules.
 
 ## Scope
 

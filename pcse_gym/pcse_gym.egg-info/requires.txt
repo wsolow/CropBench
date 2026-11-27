@@ -1,9 +1,0 @@
-gymnasium>=1.0
-torch>=2.0
-numpy>=1.24
-pcse
-pyyaml
-omegaconf>=2.3
-
-[test]
-pytest>=7

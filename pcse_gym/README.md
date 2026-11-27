@@ -20,7 +20,7 @@ In continuous action mode the reward is differentiable with respect to the actio
 - **`model_config`**: one of the six WOFOST 8.1 configurations (`pcse_gym.MODEL_CONFIGS`): `Wofost81_PP`, `Wofost81_WLP_CWB`, `Wofost81_NWLP_CWB_CNB`, `Wofost81_WLP_MLWB`, `Wofost81_NWLP_MLWB_CNB`, `Wofost81_NWLP_MLWB_SNOMIN`.
 - **Input files**: `agromanagement`, `soil` and `site` name a file in the matching folder of `config.data` (`DataPaths`; defaults: the files in `pcse_gym/data/`, see its README). Each can be one file for all envs or a list (env i gets entry i mod the list length). `soil` and `site` default to the model's type: a classic soil and site, or a layered profile and the SNOMIN site.
 - **Crop parameters**: read from `data.crops`. The crop and variety come from the agromanagement file.
-- **`weather`** (`WeatherConfig`): CABO station files (default: NL1, bundled with pcse), NASA POWER (latitude/longitude), or CSV/Excel files.
+- **`weather`** (`WeatherConfig`): CABO station files (default: NL1 1976-1999, in `pcse_gym/data/weather`), NASA POWER (latitude/longitude), or CSV/Excel files.
 - **Overrides**: `soil_overrides`, `site_overrides` and `param_overrides` (any parameter, including crop parameters and Afgen tables) apply to every env. `engine_kwargs` passes extra Engine arguments (`output_vars`, ...).
 - **Layered configurations**: OMEGAC defaults to 0.8 (it is not in the 8.1 crop files). The crop's RDMCR is snapped to a soil layer boundary, as the model requires.
 
@@ -33,11 +33,23 @@ Envs with the same (agromanagement, soil, site) share one `ParameterProvider`. T
 - **Layered soil observations**: per-layer variables such as SM are `(N, n_layers)` in the layered configurations. `ObsVar(layer=k)` observes one layer, and `ObsVar(reduce="mean"|"sum"|"min"|"max")` reduces over the layers (unweighted; the default is the mean).
 - **`cuda_graph=True`**: replays each simulated day as a CUDA graph. This is fast but gives no gradients.
 
-| Action | Status |
+| Action | Signal sent to the engine |
 |---|---|
-| Irrigation (`irrigate` signal: amount, efficiency) | supported |
-| N fertilization (`apply_n`, or `apply_n_snomin` for SNOMIN) | supported |
-| Planting / harvesting | config placeholder (`CropCalendarActionConfig`); needs per-env crop start/finish entry points in the engine |
+| Irrigation | `irrigate` (amount, efficiency) |
+| N fertilization | `apply_n`, or `apply_n_snomin` for SNOMIN |
+| Planting (on by default) | `crop_start` for the envs that plant |
+| Harvesting (on by default) | `crop_finish` (finish type "harvest") for the envs that harvest |
+
+### Planting and harvesting
+
+`ActionConfig.calendar` (`CropCalendarActionConfig(planting=True, harvesting=True)`) makes planting and harvesting agent actions. The crop and variety still come from the agromanagement file (one crop per season).
+
+- **Engine flags**: the engine is built with `manual_crop_start` / `manual_crop_finish`. The crop calendar then neither sows on `crop_start_date` nor harvests on `crop_end_date`, and the crop is not removed at maturity. `max_duration` still ends the crop.
+- **Plant**: starts the crop on the next simulated day, by sowing or emergence (the calendar's `crop_start_type`). It has effect only once per season (`info["planted"]`). The first day of a season is simulated by `reset()`, so the earliest planting day is the second day.
+- **Harvest**: removes the crop on the next simulated day. It has effect only while a crop is in the field (`info["harvested"]`). Then, as with a calendar harvest, the env terminates if nothing else is scheduled.
+- **Equivalence with the calendar**: a season with plant/harvest actions on days D/H is identical to a season whose crop calendar sows on D and harvests on H (`tests/test_crop_calendar_actions.py`).
+- **Calendar behaviour**: set `planting=False` / `harvesting=False` to let the agromanagement file sow / harvest.
+- **Reward**: the default reward (increase of TWSO) does not depend on harvesting. A harvest only ends the crop.
 
 ## Configuration
 
@@ -64,6 +76,15 @@ env.reset(options={"reset_mask": term | trunc})  # per-env reset (autoreset is d
 
 For SNOMIN, set `FertilizationConfig(signal="apply_n_snomin")`; the amounts are kg of material per ha.
 
+### Factory
+
+`pcse_gym.factory.make_config(model_config, **options)` builds a `WofostEnvConfig` from flat keyword options, and `make_env(...)` builds the env (both also exported from `pcse_gym`). Examples of options: `n_envs`, `agromanagement`, `soil`, `weather="cabo"|"nasapower"`, `wav`, `co2`, `navaili`, `rootable_depth`, `action_mode`, `irrigation_levels`, `planting`, `harvesting`. It applies the model-dependent rules: for SNOMIN, fertilization sends `apply_n_snomin` and NAVAILI/NSOILBASE are dropped; RDMSOL applies to classic soils only. `CropBench/plot_wofost.py` builds its env this way.
+
+```python
+from pcse_gym import make_env
+env = make_env("Wofost81_WLP_CWB", n_envs=16, agromanagement="maize_NL_8485.yaml", wav=8.0)
+```
+
 ### YAML configs
 
 `pcse_gym.load_config(path, overrides)` reads a config from YAML with OmegaConf, and `WofostEnv.from_yaml(path, overrides)` builds the env from it.
@@ -71,24 +92,25 @@ For SNOMIN, set `FertilizationConfig(signal="apply_n_snomin")`; the amounts are 
 - **Composition**: `extends:` composes files.
 - **Overrides**: dotlists such as `["n_envs=64", "device=cuda"]`.
 - **Data folder**: `${pcse_gym_data:}` is the shipped data folder.
-- **Examples**: `CropBench/_config/` (see its README).
+- **Examples**: `CropBench/_config/_env_config/` (see its README).
+- **RL training**: `pcse_gym.rsl_rl_env.RslRlVecEnv` adapts the env to the rsl_rl `VecEnv` interface (TensorDict observations, autoreset into random years); `CropBench/scripts/rl/train.py` trains PPO with it (`python scripts/rl/train.py n_envs=256`).
 - **Plain dicts**: `config_from_dict(d)` converts a dict.
 
-- **Discrete mode:** one `Discrete(K)` action per env. Index 0 is the no-op, followed by each level of each enabled action kind.
-- **Continuous mode:** a `Box` per env with one amount per enabled kind, clamped to `[0, max_amount]`.
+- **Discrete mode:** one `Discrete(K)` action per env. Index 0 is the no-op, followed by each level of each enabled amount kind, then "plant" and "harvest" (`env.action_names` lists them).
+- **Continuous mode:** a `Box` per env with one amount per enabled kind, clamped to `[0, max_amount]`, then one entry in `[0, 1]` each for "plant" and "harvest" (> 0.5 acts).
 - **Finished envs:** they receive no-op actions and zero reward.
 
 ## Install and test
 
 ```bash
 pip install -e ".[test]"
-python -m pytest                       # 34 tests, about 1 min (CUDA tests skip without a GPU)
+python -m pytest                       # 38 tests, about 40 s (CUDA tests skip without a GPU)
 python -m benchmarks.profile_env       # step time vs N, seasons with resets -> benchmarks/PROFILE.md
 ```
 
 The package lives in `pcse_gym/pcse_gym/`. Pytest puts this folder on the path (`pythonpath = ["."]`), so the tests also run without installing. From the CropBench root, add `pcse_gym/` to `sys.path` (as `plot_wofost.py` does) or install the package.
 
+- `tests/test_crop_calendar_actions.py`: plant/harvest actions equal the crop calendar with the same dates (four models), plant once, harvest needs a crop, mature crop stays until harvested, CUDA graph equal to eager.
 - `tests/test_wofost_env.py`: construction from the config for all six models, per-env files and overrides, layer reduction, actions, truncation, resets.
 - `tests/test_real_engine.py`: full seasons, gradients, partial reset, and CUDA graph equal to eager.
 - `tests/test_yaml_config.py`: every `_config/*.yaml` builds an env; `extends`, overrides and validation of the loader.
-- `tests/test_golden_outputs.py`: for one harness scenario per model, the env configured only from the data files reproduces the oracle's golden outputs (rtol 1e-9). Needs the CropBench harness.

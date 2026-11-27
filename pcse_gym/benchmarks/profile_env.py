@@ -10,6 +10,7 @@ Usage (from pcse_gym/):  python -m benchmarks.profile_env [--quick] [--out bench
 Envs cycle through the six NL_8485 crop calendars (calendar-only agromanagement files), model
 Wofost81_NWLP_CWB_CNB, float32.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,9 +20,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))           # pcse_gym source folder
+sys.path.insert(0, str(HERE.parent))  # pcse_gym source folder
 ROOT = HERE.parent.parent
-sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]   # ./pcse shadowing
+sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]  # ./pcse shadowing
 
 import logging  # noqa: E402
 
@@ -30,8 +31,14 @@ import torch  # noqa: E402
 from pcse_gym import WofostEnv, WofostEnvConfig  # noqa: E402
 
 logging.disable(logging.WARNING)
-AGRO = ["ww103_NL_8485.yaml", "barley_NL_8485.yaml", "maize_NL_8485.yaml", "potato_maxdur_NL_8485.yaml",
-        "sugarbeet_earliest_NL_8485.yaml", "ww106_emerg_harvest_NL_8485.yaml"]
+AGRO = [
+    "ww103_NL_8485.yaml",
+    "barley_NL_8485.yaml",
+    "maize_NL_8485.yaml",
+    "potato_maxdur_NL_8485.yaml",
+    "sugarbeet_earliest_NL_8485.yaml",
+    "ww106_emerg_harvest_NL_8485.yaml",
+]
 
 
 def sync(device):
@@ -40,8 +47,9 @@ def sync(device):
 
 
 def make_env(n, device, graph=False, **kw):
-    cfg = WofostEnvConfig(n_envs=n, device=device, cuda_graph=graph,
-                          agromanagement=[AGRO[i % len(AGRO)] for i in range(n)], **kw)
+    cfg = WofostEnvConfig(
+        n_envs=n, device=device, cuda_graph=graph, agromanagement=[AGRO[i % len(AGRO)] for i in range(n)], **kw
+    )
     return WofostEnv(cfg)
 
 
@@ -58,7 +66,7 @@ def scaling(n, device, graph, steps, warmup):
     env.reset()
     sync(device)
     t_reset = time.perf_counter() - t0
-    for _ in range(warmup):                       # includes the graph capture in graph mode
+    for _ in range(warmup):  # includes the graph capture in graph mode
         env.step(random_actions(env, gen))
     sync(device)
     t0 = time.perf_counter()
@@ -115,9 +123,14 @@ def rolling(n, device, graph, total_steps):
             t_reset += time.perf_counter() - t0
             n_resets += int(done.sum())
             n_calls += 1
-    return dict(steps=total_steps, step_ms=t_step / total_steps * 1e3, reset_calls=n_calls,
-                envs_reset=n_resets, reset_ms_per_call=t_reset / max(n_calls, 1) * 1e3,
-                reset_share=t_reset / (t_reset + t_step))
+    return dict(
+        steps=total_steps,
+        step_ms=t_step / total_steps * 1e3,
+        reset_calls=n_calls,
+        envs_reset=n_resets,
+        reset_ms_per_call=t_reset / max(n_calls, 1) * 1e3,
+        reset_share=t_reset / (t_reset + t_step),
+    )
 
 
 def main(argv=None):
@@ -129,45 +142,69 @@ def main(argv=None):
     modes = [("cpu", False)] + ([("cuda", False), ("cuda", True)] if cuda else [])
     ns = [1, 4, 16, 64, 256, 1024, 4096] if not a.quick else [2, 64]
     steps, warmup = (60, 20) if not a.quick else (10, 5)
-    lines = ["# WofostEnv profile", "",
-             f"torch {torch.__version__}, " + (torch.cuda.get_device_name(0) if cuda else "no CUDA") +
-             f", CPU threads {torch.get_num_threads()}. Model Wofost81_NWLP_CWB_CNB, float32, envs cycle "
-             "through 6 NL_8485 crop calendars, random discrete actions (irrigation / N every step).", "",
-             "## Step time vs number of envs", "",
-             "| N | mode | build [s] | first reset [ms] | ms / step | env-steps / s |", "|---|---|---|---|---|---|"]
+    lines = [
+        "# WofostEnv profile",
+        "",
+        f"torch {torch.__version__}, "
+        + (torch.cuda.get_device_name(0) if cuda else "no CUDA")
+        + f", CPU threads {torch.get_num_threads()}. Model Wofost81_NWLP_CWB_CNB, float32, envs cycle "
+        "through 6 NL_8485 crop calendars, random discrete actions (irrigation / N every step).",
+        "",
+        "## Step time vs number of envs",
+        "",
+        "| N | mode | build [s] | first reset [ms] | ms / step | env-steps / s |",
+        "|---|---|---|---|---|---|",
+    ]
     for n in ns:
         for device, graph in modes:
             if device == "cpu" and n > 1024:
                 continue
             r = scaling(n, device, graph, steps, warmup)
             mode = "cuda graph" if graph else f"{device} eager"
-            lines.append(f"| {n} | {mode} | {r['build']:.2f} | {r['reset']*1e3:.1f} | {r['step_ms']:.2f} | "
-                         f"{r['env_steps_per_s']:,.0f} |")
+            lines.append(
+                f"| {n} | {mode} | {r['build']:.2f} | {r['reset']*1e3:.1f} | {r['step_ms']:.2f} | "
+                f"{r['env_steps_per_s']:,.0f} |"
+            )
             print(lines[-1], flush=True)
 
-    lines += ["", "## Seasons with full resets", "",
-              "Back-to-back seasons (until every env terminated), `env.reset()` before each.", "",
-              "| N | mode | episode | reset [ms] | season [s] | steps | ms / step |", "|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "## Seasons with full resets",
+        "",
+        "Back-to-back seasons (until every env terminated), `env.reset()` before each.",
+        "",
+        "| N | mode | episode | reset [ms] | season [s] | steps | ms / step |",
+        "|---|---|---|---|---|---|---|",
+    ]
     ep_n = [2, 256] if not a.quick else [2]
     for n in ep_n:
         for device, graph in modes:
             for r in episodes(n, device, graph, 3 if not a.quick else 2):
                 mode = "cuda graph" if graph else f"{device} eager"
-                lines.append(f"| {n} | {mode} | {r['episode']} | {r['reset']*1e3:.1f} | {r['season']:.2f} | "
-                             f"{r['steps']} | {r['step_ms']:.2f} |")
+                lines.append(
+                    f"| {n} | {mode} | {r['episode']} | {r['reset']*1e3:.1f} | {r['season']:.2f} | "
+                    f"{r['steps']} | {r['step_ms']:.2f} |"
+                )
                 print(lines[-1], flush=True)
 
-    lines += ["", "## Rolling partial resets", "",
-              "Finished envs are reset individually (`reset_mask`, random year with complete weather) while "
-              "the others continue; 2 seasons worth of steps.", "",
-              "| N | mode | ms / step | reset calls | envs reset | ms / reset call | reset share of time |",
-              "|---|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "## Rolling partial resets",
+        "",
+        "Finished envs are reset individually (`reset_mask`, random year with complete weather) while "
+        "the others continue; 2 seasons worth of steps.",
+        "",
+        "| N | mode | ms / step | reset calls | envs reset | ms / reset call | reset share of time |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for n in ep_n:
         for device, graph in modes:
             r = rolling(n, device, graph, 730 if not a.quick else 400)
             mode = "cuda graph" if graph else f"{device} eager"
-            lines.append(f"| {n} | {mode} | {r['step_ms']:.2f} | {r['reset_calls']} | {r['envs_reset']} | "
-                         f"{r['reset_ms_per_call']:.1f} | {r['reset_share']:.0%} |")
+            lines.append(
+                f"| {n} | {mode} | {r['step_ms']:.2f} | {r['reset_calls']} | {r['envs_reset']} | "
+                f"{r['reset_ms_per_call']:.1f} | {r['reset_share']:.0%} |"
+            )
             print(lines[-1], flush=True)
     Path(a.out).write_text("\n".join(lines) + "\n")
     print("wrote", a.out)

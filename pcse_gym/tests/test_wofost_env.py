@@ -1,10 +1,11 @@
 """WofostEnv construction, spaces, actions, truncation and resets on the real engine (N >= 2)."""
+
 import pytest
 import torch
 
 from pcse import signals
 from pcse.engine import Engine
-from pcse_gym import MODEL_CONFIGS, ActionConfig, ObservationConfig, ObsVar, WofostEnv
+from pcse_gym import MODEL_CONFIGS, ActionConfig, CropCalendarActionConfig, ObservationConfig, ObsVar, WofostEnv
 
 
 def test_engine_built_in_init(make_cfg):
@@ -15,11 +16,16 @@ def test_engine_built_in_init(make_cfg):
 
 def test_spaces_from_config(make_cfg):
     env = WofostEnv(make_cfg(action=ActionConfig(mode="discrete")))
-    assert env.single_action_space.n == 1 + 3 + 3          # no-op + 3 irrigation + 3 N levels
+    assert env.single_action_space.n == 1 + 3 + 3 + 2  # no-op + 3 irrigation + 3 N levels + plant, harvest
+    assert env.action_names[-2:] == ["plant", "harvest"]
     assert env.observation_space.shape == (3, 10)
     env = WofostEnv(make_cfg(action=ActionConfig(mode="continuous")))
-    assert env.single_action_space.shape == (2,)
-    assert env.action_space.shape == (3, 2)
+    assert env.single_action_space.shape == (4,)  # irrigation, N, plant, harvest
+    assert env.action_space.shape == (3, 4)
+    assert env.action_names == ["irrigation", "fertilization", "plant", "harvest"]
+    no_calendar = CropCalendarActionConfig(planting=False, harvesting=False)
+    env = WofostEnv(make_cfg(action=ActionConfig(mode="discrete", calendar=no_calendar)))
+    assert env.single_action_space.n == 1 + 3 + 3
 
 
 def test_config_errors(make_cfg):
@@ -44,17 +50,23 @@ def test_every_model_config_builds_and_steps(make_cfg, model):
 
 
 def test_per_env_files_and_overrides(make_cfg):
-    cfg = make_cfg(agromanagement=["maize204_NL_1976.yaml"] + ["potato_fontane_NL_1976.yaml"] * 2,
-                   soil=["texture_1_coarse.yaml", "texture_4_fine.yaml", "texture_4_fine.yaml"],
-                   site_overrides={"WAV": 3.0}, soil_overrides={"RDMSOL": 90.0},
-                   param_overrides={"TSUM1": 777.0})
+    cfg = make_cfg(
+        agromanagement=["maize204_NL_1976.yaml"] + ["potato_fontane_NL_1976.yaml"] * 2,
+        soil=["texture_1_coarse.yaml", "texture_4_fine.yaml", "texture_4_fine.yaml"],
+        site_overrides={"WAV": 3.0},
+        soil_overrides={"RDMSOL": 90.0},
+        param_overrides={"TSUM1": 777.0},
+    )
     env = WofostEnv(cfg)
     pp = env.engine.parameterprovider
     assert pp.per_env("SMW") == [0.04, 0.16, 0.16]
     assert pp.per_env("WAV") == [3.0] * 3 and pp.per_env("RDMSOL") == [90.0] * 3
-    assert pp.providers[1] is pp.providers[2] is not pp.providers[0]   # identical inputs share
-    assert [a[0][next(iter(a[0]))]["CropCalendar"]["crop_name"] for a in env.engine._init_args[2]] == \
-        ["maize", "potato", "potato"]
+    assert pp.providers[1] is pp.providers[2] is not pp.providers[0]  # identical inputs share
+    assert [a[0][next(iter(a[0]))]["CropCalendar"]["crop_name"] for a in env.engine._init_args[2]] == [
+        "maize",
+        "potato",
+        "potato",
+    ]
 
 
 def test_layered_variables_reduced_per_field(make_cfg):
@@ -88,7 +100,7 @@ def test_discrete_actions_reach_engine(make_cfg):
     calls = []
     apply = env.engine.apply_action
     env.engine.apply_action = lambda sig, **kw: (calls.append((sig, kw)), apply(sig, **kw))[1]
-    obs, r, term, trunc, info = env.step(torch.tensor([0, 2, 5]))   # no-op, irrigation 1 cm, 40 kg N
+    obs, r, term, trunc, info = env.step(torch.tensor([0, 2, 5]))  # no-op, irrigation 1 cm, 40 kg N
     assert r.shape == term.shape == trunc.shape == (3,)
     sent = dict(calls)
     f64 = dict(dtype=torch.float64)
@@ -112,11 +124,11 @@ def test_full_reset_restarts_original_inputs(make_cfg):
     o0, _ = env.reset()
     d0 = env.engine.day.dates()
     for _ in range(40):
-        env.step(torch.tensor([[1.0, 5.0]] * 3, dtype=torch.float64))
+        env.step(torch.tensor([[1.0, 5.0, 1.0, 0.0]] * 3, dtype=torch.float64))  # plant on day 1
     assert env.engine.day.dates() != d0
     o1, _ = env.reset()
     assert env.engine.day.dates() == d0
-    assert torch.equal(torch.nan_to_num(o0, nan=-1.), torch.nan_to_num(o1, nan=-1.))
+    assert torch.equal(torch.nan_to_num(o0, nan=-1.0), torch.nan_to_num(o1, nan=-1.0))
 
 
 def test_close_then_reset_rebuilds_engine(make_cfg):

@@ -1,6 +1,7 @@
-golden/
-reference/
 .claude/
 **/__pycache__/
 cropbench.egg-info/
 .vscode/
+**.egg-info/
+
+**.pytest_cache

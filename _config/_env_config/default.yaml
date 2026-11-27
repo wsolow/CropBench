@@ -1,0 +1,70 @@
+# Default WofostEnv config: every field spelled out. Load with
+#   pcse_gym.load_config("_config/_env_config/default.yaml", overrides=["n_envs=8"])   or
+#   pcse_gym.WofostEnv.from_yaml("_config/_env_config/default.yaml")
+# Other files here start from this one with `extends: default.yaml` and change a few fields.
+
+n_envs: 2
+model_config: Wofost81_NWLP_CWB_CNB   # Wofost81_PP | _WLP_CWB | _NWLP_CWB_CNB | _WLP_MLWB | _NWLP_MLWB_CNB | _NWLP_MLWB_SNOMIN
+device: cuda                          # cpu | cuda
+dtype: float32                        # float32 | float64
+cuda_graph: false                     # replay each simulated day as a CUDA graph (cuda only, no gradients)
+intervention_interval: 1              # simulated days per env.step
+max_steps: null                       # truncation; null = until the engine terminates
+
+# Input files, by name in the `data` folders (or absolute paths). A list gives one file per env,
+# repeated round-robin if shorter than n_envs. soil/site null = the model's default
+# (texture_3_medium_fine.yaml / layered_base.yaml, classic.yaml / snomin.yaml).
+agromanagement: ww103_NL_8485.yaml    # winter wheat 103, 1984-10-01 .. 1985-09-30, no scheduled events
+soil: null
+site: null
+data:                                 # folders; the shipped files are in pcse_gym/pcse_gym/data
+  crops: ${pcse_gym_data:}/crops
+  soils: ${pcse_gym_data:}/soils
+  sites: ${pcse_gym_data:}/sites
+  agromanagement: ${pcse_gym_data:}/agromanagement
+weather:
+  source: cabo                        # cabo | nasapower | csv | excel
+  name: NL1                           # CABO station (default folder: the files bundled with pcse)
+  path: null
+  latitude: null
+  longitude: null
+soil_overrides: {}                    # e.g. {RDMSOL: 100.0}
+site_overrides: {}                    # e.g. {WAV: 5.0, CO2: 400.0}
+param_overrides: {}                   # any model parameter, incl. crop parameters / Afgen tables
+engine_kwargs: {}
+
+observation:
+  variables:
+    - {name: DVS, low: -0.1, high: 2.0}
+    - {name: LAI, low: 0.0, high: 15.0}
+    - {name: TAGP, low: 0.0, high: 50000.0}
+    - {name: TWSO, low: 0.0, high: 30000.0}
+    - {name: SM, low: 0.0, high: 1.0}          # layered models: mean over the layers (see `reduce`, `layer`)
+    - {name: NAVAIL, low: 0.0, high: 1000.0}
+    - {name: TMIN, low: -50.0, high: 60.0, source: weather}
+    - {name: TMAX, low: -50.0, high: 60.0, source: weather}
+    - {name: RAIN, low: 0.0, high: 25.0, source: weather}
+    - {name: IRRAD, low: 0.0, high: 40000000.0, source: weather}
+
+action:
+  mode: discrete                      # discrete: no-op + each level + plant, harvest | continuous: one amount per kind + plant, harvest flags
+  irrigation:
+    enabled: true
+    levels: [0.5, 1.0, 2.0]           # cm (discrete)
+    max_amount: 5.0                   # cm (continuous)
+    efficiency: 0.7
+  fertilization:
+    enabled: true
+    levels: [20.0, 40.0, 80.0]        # kg N/ha (discrete)
+    max_amount: 100.0
+    recovery: 0.7
+    signal: apply_n                   # apply_n (classic N balance) | apply_n_snomin (SNOMIN)
+  calendar:                           # plant/harvest actions (discrete: last two indices)
+    planting: true                    # false: the agromanagement's crop calendar sows
+    harvesting: true                  # false: the calendar harvests (crop_end_date / maturity)
+
+reward:
+  yield_var: TWSO                     # reward = increase of this variable ...
+  yield_weight: 1.0
+  irrigation_cost: 0.0                # ... minus cost per cm water
+  fertilizer_cost: 0.0                # ... minus cost per kg N (SNOMIN: kg material)

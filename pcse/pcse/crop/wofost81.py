@@ -242,7 +242,7 @@ class Wofost81(SimulationObject):
         self._check_TDWI(mask)
 
     def _check_carbon_balance(self, day, DMI, GASS, MRES, CVF, pf, mask):
-        (FR, FL, FS, FO) = pf
+        FR, FL, FS, FO = pf
         checksum = (GASS - MRES - (FR + (FL + FS + FO) * (1.0 - FR)) * DMI / CVF) * 1.0 / (tmax(0.0001, GASS))
         self.ctx.check(~mask | (abs(checksum) < 0.0001), "Wofost81: carbon balance")
 

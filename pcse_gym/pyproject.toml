@@ -9,7 +9,7 @@ description = "Gymnasium wrapper around the batched (tensor, GPU) PCSE/WOFOST 8.
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 authors = [
   { name = "Jared Wilber" },
   { name = "William Solow" },
@@ -37,7 +37,7 @@ where = ["."]
 include = ["pcse_gym*"]
 
 [tool.setuptools.package-data]
-pcse_gym = ["data/**/*.yaml", "data/**/*.txt", "data/**/*.md"]
+pcse_gym = ["data/**/*.yaml", "data/**/*.txt", "data/**/*.md", "data/weather/NL1.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

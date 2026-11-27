@@ -17,6 +17,12 @@ the env does not convert to numpy, so no host copies happen and, in continuous m
 reward stays differentiable with respect to the action amounts (gradients flow through the
 engine to irrigation/fertilizer actions).
 
+Actions: irrigation and N fertilization amounts, and (``action.calendar``, on by default)
+planting and harvesting. A plant action sends ``signals.crop_start`` and a harvest action
+``signals.crop_finish`` (finish type "harvest") to the engine for the envs concerned; the engine
+is then built with ``manual_crop_start`` / ``manual_crop_finish``, so the crop calendar does not
+sow or harvest by itself.
+
 Autoreset is disabled. Reset finished envs with
 ``env.reset(options={"reset_mask": mask})``.
 """
@@ -35,6 +41,8 @@ from pcse.engine import Engine
 from pcse import signals
 from pcse_gym.config import FertilizationConfig, WofostEnvConfig, load_config
 from pcse_gym.inputs import build_inputs
+
+CROP_FINISH_HARVEST = signals.FINISH_TYPES.index("harvest")
 
 
 class WofostEnv(VectorEnv):
@@ -56,6 +64,7 @@ class WofostEnv(VectorEnv):
         n = self.num_envs
         self._steps = torch.zeros(n, dtype=torch.long, device=self.device)
         self._prev_yield = torch.zeros(n, dtype=self.dtype, device=self.device)
+        self._planted = torch.zeros(n, dtype=torch.bool, device=self.device)  # plant action taken
 
     @classmethod
     def from_yaml(cls, path, overrides=()) -> WofostEnv:
@@ -75,6 +84,8 @@ class WofostEnv(VectorEnv):
             device=cfg.device,
             dtype=cfg.dtype,
             cuda_graph=cfg.cuda_graph,
+            manual_crop_start=cfg.action.calendar.planting,
+            manual_crop_finish=cfg.action.calendar.harvesting,
             **cfg.engine_kwargs,
         )
 
@@ -89,32 +100,42 @@ class WofostEnv(VectorEnv):
 
     def _build_action_space(self):
         a = self.cfg.action
-        if a.calendar.planting or a.calendar.harvesting:
-            raise NotImplementedError("planting/harvesting actions are not supported yet")
         kinds = []
         if a.irrigation.enabled:
             kinds.append(("irrigation", a.irrigation))
         if a.fertilization.enabled:
             kinds.append(("fertilization", a.fertilization))
         self._kinds = [k for k, _ in kinds]
+        # crop calendar actions (flags, not amounts)
+        self._flags = [k for k, on in (("plant", a.calendar.planting), ("harvest", a.calendar.harvesting)) if on]
 
         if a.mode == "discrete":
-            # index 0 = no-op, then each level of each enabled action kind
-            table = {k: [0.0] for k in self._kinds}
+            # index 0 = no-op, then each level of each enabled amount kind, then each flag
+            rows = [{}]
             for kind, cfg in kinds:
-                for lvl in cfg.levels:
-                    for k in self._kinds:
-                        table[k].append(float(lvl) if k == kind else 0.0)
-            self._action_table = {k: torch.tensor(v, dtype=self.dtype, device=self.device) for k, v in table.items()}
-            n_actions = 1 + sum(len(cfg.levels) for _, cfg in kinds)
-            self.single_action_space = spaces.Discrete(n_actions)
+                rows += [{kind: float(lvl)} for lvl in cfg.levels]
+            rows += [{flag: 1.0} for flag in self._flags]
+            self._action_table = {
+                k: torch.tensor([r.get(k, 0.0) for r in rows], dtype=self.dtype, device=self.device)
+                for k in self._kinds + self._flags
+            }
+            self._action_names = ["noop"] + [f"{kind}:{lvl:g}" for kind, cfg in kinds for lvl in cfg.levels]
+            self._action_names += self._flags
+            self.single_action_space = spaces.Discrete(len(rows))
         elif a.mode == "continuous":
-            high = np.array([cfg.max_amount for _, cfg in kinds], dtype=np.float32)
+            high = np.array([cfg.max_amount for _, cfg in kinds] + [1.0] * len(self._flags), dtype=np.float32)
             self._action_high = torch.tensor(high, dtype=self.dtype, device=self.device)
+            self._action_names = self._kinds + self._flags
             self.single_action_space = spaces.Box(np.zeros_like(high), high, dtype=np.float32)
         else:
             raise ValueError(a.mode)
         self.action_space = batch_space(self.single_action_space, self.num_envs)
+
+    @property
+    def action_names(self) -> list[str]:
+        """Discrete mode: the meaning of each action index ("noop", "irrigation:0.5", ...,
+        "plant", "harvest"). Continuous mode: the meaning of each action column."""
+        return list(self._action_names)
 
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
         """Reset options:
@@ -145,6 +166,7 @@ class WofostEnv(VectorEnv):
             self.engine.reset(mask)
         self._reset_called = True
         self._steps = torch.where(mask, torch.zeros_like(self._steps), self._steps)
+        self._planted = self._planted & ~mask
         y = self._read_yield()
         self._prev_yield = torch.where(mask, y, self._prev_yield)
         return self._observe(), {"reset_mask": mask}
@@ -153,11 +175,27 @@ class WofostEnv(VectorEnv):
         eng = self._require_engine()
         active = ~eng.terminated
         amounts = self._decode_actions(actions, active)
+        flags = {k: amounts.pop(k) > 0.5 for k in self._flags}
 
         if "irrigation" in amounts:
             self._irrigate(amounts["irrigation"])
         if "fertilization" in amounts:
             self._fertilize(amounts["fertilization"], self.cfg.action.fertilization)
+        planted = harvested = None
+        if "plant" in flags:
+            # one crop per season: only envs that have not planted yet
+            planted = flags["plant"] & ~self._planted
+            self._planted = self._planted | planted
+            self._send_flag(signals.crop_start, planted)
+        if "harvest" in flags:
+            # only envs with a crop in the field (a crop_finish without a crop would end the season)
+            harvested = flags["harvest"] & eng.crop_active
+            self._send_flag(
+                signals.crop_finish,
+                harvested,
+                finish_type=torch.full_like(self._steps, CROP_FINISH_HARVEST),
+                crop_delete=True,
+            )
 
         eng.run(days=self.cfg.intervention_interval)
         self._fresh = False
@@ -171,6 +209,10 @@ class WofostEnv(VectorEnv):
         else:
             truncated = (self._steps >= self.cfg.max_steps) & ~terminated
         info = {"amounts": amounts, "active": active}
+        if planted is not None:
+            info["planted"] = planted
+        if harvested is not None:
+            info["harvested"] = harvested
         return obs, reward, terminated, truncated, info
 
     def close(self, **kwargs):
@@ -197,17 +239,25 @@ class WofostEnv(VectorEnv):
             kw = {k: torch.full_like(amount, v) for k, v in cfg.snomin_kwargs.items()}
             self.engine.apply_action(signals.apply_n_snomin, amount=amount, **kw)
 
+    def _send_flag(self, signal, mask: torch.Tensor, **payload) -> None:
+        """Queue a crop calendar signal for the envs in ``mask``. Eager mode skips steps where no
+        env acts (a crop_start re-initialises the crop state of the masked envs: not free); in
+        CUDA graph mode every registered signal is sent each step anyway."""
+        if self.cfg.cuda_graph or bool(mask.any()):
+            self.engine.apply_action(signal, mask=mask, **payload)
+
     def _decode_actions(self, actions, active: torch.Tensor) -> dict[str, torch.Tensor]:
-        """Map actions to per-kind amounts (N,). Finished envs get 0 (no-op)."""
+        """Map actions to per-kind amounts (N,) (flags: 1 = act). Finished envs get 0 (no-op)."""
         if self.cfg.action.mode == "discrete":
             idx = torch.as_tensor(actions, device=self.device).long().reshape(self.num_envs)
             out = {k: tbl[idx] for k, tbl in self._action_table.items()}
         else:
             a = actions if isinstance(actions, torch.Tensor) else torch.as_tensor(actions)
-            a = a.to(device=self.device, dtype=self.dtype).reshape(self.num_envs, len(self._kinds))
+            names = self._kinds + self._flags
+            a = a.to(device=self.device, dtype=self.dtype).reshape(self.num_envs, len(names))
             # clamp keeps gradients for amounts inside [0, max]
             a = torch.minimum(torch.clamp(a, min=0.0), self._action_high)
-            out = {k: a[:, i] for i, k in enumerate(self._kinds)}
+            out = {k: a[:, i] for i, k in enumerate(names)}
         return {k: torch.where(active, v, torch.zeros_like(v)) for k, v in out.items()}
 
     def _observe(self) -> torch.Tensor:

@@ -1,5 +1,5 @@
 # sugarbeet / Sugarbeet_601, weather group NL_8485, management of the
-# harness scenario Wofost81_WLP_MLWB__NL_8485__sugarbeet_earliest.
+# validation scenario Wofost81_WLP_MLWB__NL_8485__sugarbeet_earliest.
 AgroManagement:
 - 1984-10-01:
     CropCalendar: {crop_name: sugarbeet, variety_name: Sugarbeet_601, crop_start_date: 1985-04-10, crop_start_type: sowing,

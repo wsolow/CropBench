@@ -1,4 +1,0 @@
-Source: https://github.com/ajwdewit/WOFOST_crop_parameters branch wofost81
-Commit: 4b816681e9bf38bdf558a3964bafe7151ae00f3b
-Fetched: 2026-11-26
-Pinned for CropBench golden data. Load with YAMLCropDataProvider(model, fpath=<this dir>).

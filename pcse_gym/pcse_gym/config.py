@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Literal
 
@@ -95,19 +95,29 @@ class FertilizationConfig:
 
 @dataclass
 class CropCalendarActionConfig:
-    """Planting and harvesting as agent actions. Not wired to the engine yet: the batched
-    engine needs a per-env crop_start/crop_finish entry point first (PLAN §3.5/3.6)."""
+    """Planting and harvesting as agent actions (one crop per season, crop and variety from the
+    agromanagement file).
 
-    planting: bool = False
-    harvesting: bool = False
-    crop_name: str | None = None
-    variety_name: str | None = None
+    * ``planting``: the crop calendar's start date is ignored; the "plant" action starts the crop
+      (sowing or emergence, the calendar's ``crop_start_type``) on the next simulated day. It
+      has effect only while the env has not planted yet this season.
+    * ``harvesting``: the calendar's harvest date is ignored and the crop is not removed at
+      maturity; the "harvest" action removes the crop on the next simulated day. It has effect
+      only while a crop is in the field. The calendar's ``max_duration`` still ends the crop.
+
+    Disabled kinds keep the agromanagement behaviour (sowing on ``crop_start_date``; harvest on
+    ``crop_end_date`` or removal at maturity)."""
+
+    planting: bool = True
+    harvesting: bool = True
 
 
 @dataclass
 class ActionConfig:
-    # "discrete": a single Discrete(K) per env: 0 = no-op, then each level of each enabled action.
-    # "continuous": a Box per env with one amount per enabled action. Amounts stay tensors, so
+    # "discrete": a single Discrete(K) per env: 0 = no-op, then each level of each enabled amount
+    #             action (irrigation, fertilization), then "plant" and "harvest" if enabled.
+    # "continuous": a Box per env with one amount per enabled amount action, then one entry in
+    #               [0, 1] each for "plant" and "harvest" (> 0.5 = do it). Amounts stay tensors, so
     #               gradients can flow from the engine back to the actions.
     mode: Literal["discrete", "continuous"] = "discrete"
     irrigation: IrrigationConfig = field(default_factory=IrrigationConfig)
@@ -139,8 +149,8 @@ class DataPaths:
 
 @dataclass
 class WeatherConfig:
-    """Weather provider: "cabo" (station ``name`` in folder ``path``; default: the NL1 files bundled
-    with pcse), "nasapower" (``latitude``/``longitude``; downloads and caches), "csv" / "excel"
+    """Weather provider: "cabo" (station ``name`` in folder ``path``; default: the NL1 files in
+    pcse_gym/data/weather), "nasapower" (``latitude``/``longitude``; downloads and caches), "csv" / "excel"
     (file ``name`` in folder ``path``, in the pcse reader formats)."""
 
     source: Literal["cabo", "nasapower", "csv", "excel"] = "cabo"
@@ -219,6 +229,24 @@ def config_from_dict(d: dict) -> WofostEnvConfig:
     ``dtype`` is a string such as "float32"; observation variables are mappings of ObsVar fields
     or plain names."""
     return _build(WofostEnvConfig, dict(d), "config")
+
+
+def config_to_dict(cfg: WofostEnvConfig) -> dict:
+    """Plain nested dict of a config (YAML-safe: dtype as a string, paths as strings, tuples as
+    lists); ``config_from_dict(config_to_dict(cfg))`` rebuilds it."""
+
+    def plain(v):
+        if isinstance(v, torch.dtype):
+            return str(v).replace("torch.", "")
+        if isinstance(v, torch.device | Path):
+            return str(v)
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items()}
+        if isinstance(v, list | tuple):
+            return [plain(x) for x in v]
+        return v
+
+    return plain(asdict(cfg))
 
 
 def _load_yaml_tree(path: Path, seen=()):

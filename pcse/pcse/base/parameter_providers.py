@@ -300,7 +300,9 @@ class BatchParameterProvider:
         self.providers = list(providers)
         self.ctx = ctx
         if len(self.providers) != ctx.n:
-            raise exc.PCSEError("Need one ParameterProvider per environment (%i != %i)" % (len(self.providers), ctx.n))  # noqa: UP031
+            raise exc.PCSEError(
+                "Need one ParameterProvider per environment (%i != %i)" % (len(self.providers), ctx.n)
+            )  # noqa: UP031
         self._override = {}
         self._derived = {}
         self._cache = {}

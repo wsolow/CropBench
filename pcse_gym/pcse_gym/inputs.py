@@ -25,11 +25,10 @@ from pcse.input import (
     YAMLCropDataProvider,
 )
 
-import pcse
 from pcse import models
 from pcse_gym.config import LAYERED_MODELS, MODEL_CONFIGS, WofostEnvConfig
 
-CABO_DIR = Path(pcse.__file__).parent / "tests" / "test_data"  # NL1 weather bundled with pcse
+CABO_DIR = Path(__file__).resolve().parent / "data" / "weather"  # CABO NL1 (Wageningen) 1976-1999, from pcse
 
 DEFAULT_SOIL = {"classic": "texture_3_medium_fine.yaml", "layered": "layered_base.yaml"}
 DEFAULT_SITE = {"classic": "classic.yaml", "snomin": "snomin.yaml"}

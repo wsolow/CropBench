@@ -1,5 +1,5 @@
 # maize / Grain_maize_204, weather group NL_1976, management of the
-# harness scenario Wofost81_NWLP_MLWB_CNB__NL_1976__maize204.
+# validation scenario Wofost81_NWLP_MLWB_CNB__NL_1976__maize204.
 AgroManagement:
 - 1976-01-01:
     CropCalendar: {crop_name: maize, variety_name: Grain_maize_204, crop_start_date: 1976-04-20, crop_start_type: sowing,

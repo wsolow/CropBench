@@ -1,5 +1,5 @@
 # wheat / Winter_wheat_103, weather group NL_8485, management of the
-# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__ww103_residues.
+# validation scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__ww103_residues.
 AgroManagement:
 - 1984-10-01:
     CropCalendarWithCropResidues: {crop_name: wheat, variety_name: Winter_wheat_103, crop_start_date: 1984-10-15,

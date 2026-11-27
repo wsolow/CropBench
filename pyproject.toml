@@ -26,7 +26,9 @@ license-files = [
 dependencies = [
     "pcse",
     "pcse_gym",
-    "omegaconf>=2.3",     # YAML env configs in _config/ (pcse_gym.load_config)
+    "omegaconf>=2.3",    
+    "plotly",
+    "discrete_rsl_rl"
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -41,7 +43,7 @@ classifiers = [
 
 [project.optional-dependencies]
 plot = ["plotly>=5", "kaleido>=1", "pandas"]            # plot_wofost.py
-test = ["pytest>=7", "pandas", "pyarrow", "pyyaml"]     # tests/ and the golden data (parquet)
+test = ["pytest>=7", "pyyaml"]                         # tests/
 
 [dependency-groups]
 docs = [
@@ -55,10 +57,12 @@ documentation = "https://pcse.readthedocs.io"
 repository = "https://github.com/ajwdewit/pcse.git"
 
 [tool.setuptools]
-# The root project bundles no package: it pins the dependencies. harness/, tests/, _config/ and
-# plot_wofost.py are used from the checkout.
+# The root project bundles no package: it pins the dependencies. tests/, _config/ and scripts/
+# are used from the checkout.
 packages = []
 
 [tool.uv.sources]
 pcse = { path = "pcse", editable = true }
-pcse-gym = { path = "pcse_gym", editable = true }
+pcse_gym = { path = "pcse_gym", editable = true }
+discrete_rsl_rl = { path = "discrete_rsl_rl", editable = true }
+

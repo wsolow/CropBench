@@ -1,5 +1,5 @@
 # potato / Potato_701, weather group NL_8485, management of the
-# harness scenario Wofost81_NWLP_MLWB_CNB__NL_8485__potato_maxdur.
+# validation scenario Wofost81_NWLP_MLWB_CNB__NL_8485__potato_maxdur.
 AgroManagement:
 - 1984-10-01:
     CropCalendar: {crop_name: potato, variety_name: Potato_701, crop_start_date: 1985-05-01, crop_start_type: emergence,

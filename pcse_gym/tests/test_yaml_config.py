@@ -1,5 +1,6 @@
 """YAML configs (OmegaConf): the files in CropBench/_config load and build envs; extends,
 overrides, interpolation and validation of the loader."""
+
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,7 @@ import torch
 from pcse_gym import WofostEnv, load_config
 from pcse_gym.config import DATA_DIR, ObsVar
 
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "_config"
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "_config" / "_env_config"
 FILES = sorted(CONFIG_DIR.glob("*.yaml"))
 OFFLINE = [f for f in FILES if "nasapower" not in f.name]
 
@@ -27,10 +28,10 @@ def test_config_files_build_envs(path):
 def test_extends_and_overrides():
     base = load_config(CONFIG_DIR / "default.yaml")
     sn = load_config(CONFIG_DIR / "snomin_layered.yaml", ["n_envs=5", "action.fertilization.recovery=0.5"])
-    assert base.data.crops == DATA_DIR / "crops"                    # ${pcse_gym_data:} resolved
+    assert base.data.crops == DATA_DIR / "crops"  # ${pcse_gym_data:} resolved
     assert sn.model_config == "Wofost81_NWLP_MLWB_SNOMIN" and sn.n_envs == 5
     assert sn.action.fertilization.signal == "apply_n_snomin" and sn.action.fertilization.recovery == 0.5
-    assert sn.action.irrigation == base.action.irrigation           # merged from default.yaml
+    assert sn.action.irrigation == base.action.irrigation  # merged from default.yaml
     assert sn.observation.variables == base.observation.variables
     pm = load_config(CONFIG_DIR / "potential_maize.yaml")
     assert pm.action.irrigation.enabled is False and pm.action.irrigation.levels == (0.5, 1.0, 2.0)

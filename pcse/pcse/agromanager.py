@@ -1089,6 +1089,9 @@ class AgroManager(AncillaryObject):
             raise exc.PCSEError("Need one agromanagement definition per environment")
         self._agro_defs = list(agromanagement_list)
         self.static_control = False  # CUDA graph mode: CROP_START sent every step (masked)
+        # crop start / harvest by actions instead of the calendar dates (set by the Engine)
+        self.manual_crop_start = False
+        self.manual_crop_finish = False
         need = self._build(self._agro_defs)
         ctx.max_amendments, ctx.max_crop_days, ctx.residues_possible = need
         self._need = need
@@ -1096,6 +1099,7 @@ class AgroManager(AncillaryObject):
         self.duration = torch.zeros(n, dtype=torch.int64, device=dev)
         self.in_crop_cycle = torch.zeros(n, dtype=torch.bool, device=dev)
         self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
+        self._connect_signal(self._on_CROP_START, signals.crop_start)
 
     def reset_envs(self, mask_host, new_defs):
         """Replace the agromanagement of the envs in ``mask_host`` (list of bool) by ``new_defs``
@@ -1316,6 +1320,8 @@ class AgroManager(AncillaryObject):
         active = self.has_crop & env & (self._cc_ws <= o) & (o < self._cc_we)
         self.duration = torch.where(active & self.in_crop_cycle, self.duration + 1, self.duration)
         start = active & (self._cc_start == o)
+        if self.manual_crop_start:
+            start = torch.zeros_like(start)
         # signals are always sent with masks (no device sync); the handlers are masked
         self.duration = torch.where(start, torch.zeros_like(self.duration), self.duration)
         self.in_crop_cycle = self.in_crop_cycle | start
@@ -1325,6 +1331,8 @@ class AgroManager(AncillaryObject):
             self._cc_endtype == signals.CROP_END_TYPES.index("earliest")
         )
         fin_h = active & self.in_crop_cycle & harvest_type & (self._cc_end == o)
+        if self.manual_crop_finish:
+            fin_h = torch.zeros_like(fin_h)
         fin_m = active & self.in_crop_cycle & (self.duration == self._cc_maxdur)
         finish = fin_h | fin_m
         ftype = torch.full((ctx.n,), -1, dtype=torch.int64, device=dev)
@@ -1365,6 +1373,14 @@ class AgroManager(AncillaryObject):
             g.prev = torch.where(ev, sign, prev)
             for e in range(fire.shape[1]):
                 self._send_signal(signal=g.signal, mask=fire[:, e], **{k: v[:, e] for k, v in g.payload.items()})
+
+    def _on_CROP_START(self, mask=None):
+        """Crop cycle bookkeeping (duration, for max_duration) for crops started by an action
+        (manual_crop_start); a no-op repeat for the calendar's own CROP_START."""
+        if mask is None:
+            mask = self.ctx.true()
+        self.duration = torch.where(mask, torch.zeros_like(self.duration), self.duration)
+        self.in_crop_cycle = self.in_crop_cycle | mask
 
     def _on_CROP_FINISH(self, day, mask=None):
         """Terminate environments whose crop finished and that have nothing left scheduled

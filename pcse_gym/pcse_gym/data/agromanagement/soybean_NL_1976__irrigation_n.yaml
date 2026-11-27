@@ -1,5 +1,5 @@
 # soybean / Soybean_901, weather group NL_1976, management of the
-# harness scenario Wofost81_NWLP_MLWB_CNB__NL_1976__soybean.
+# validation scenario Wofost81_NWLP_MLWB_CNB__NL_1976__soybean.
 AgroManagement:
 - 1976-01-01:
     CropCalendar: {crop_name: soybean, variety_name: Soybean_901, crop_start_date: 1976-05-10, crop_start_type: sowing,

@@ -2,7 +2,7 @@
 
 Input files that `WofostEnv` loads, selected by name in `WofostEnvConfig`. The folders are the
 defaults of `pcse_gym.config.DataPaths`. Point those paths at your own folders to use other
-files. Generated from the pinned CropBench harness inputs by `python -m harness.export_gym_data`.
+files. They are the inputs of the scenarios the batched engine was validated on.
 
 | Folder | Content | Config field |
 |---|---|---|
@@ -15,7 +15,7 @@ files. Generated from the pinned CropBench harness inputs by `python -m harness.
 
 Names are `<setup>_<weather group>[__<management>].yaml`:
 
-- **`<setup>`**: the harness crop setup, for example:
+- **`<setup>`**: the crop setup, for example:
   - `ww103`: winter wheat 103;
   - `ww106_emerg_harvest`: started at emergence, ended by harvest;
   - `potato_maxdur`: ended by maximum duration;
@@ -27,7 +27,7 @@ Names are `<setup>_<weather group>[__<management>].yaml`:
   - `NL_1976`: 1976-01-01 to 1976-12-31.
   - Both use CABO NL1 weather.
 - **No suffix**: crop calendar only, with no scheduled events. This is the usual choice for an agent that manages the crop.
-- **`__irrigation`, `__irrigation_n`, `__snomin`**: the scheduled irrigation / N events of the harness scenarios for the water-limited, classic N-limited and SNOMIN configurations. `_mlwb` marks variants used with the layered water balance.
+- **`__irrigation`, `__irrigation_n`, `__snomin`**: the scheduled irrigation / N events of the validation scenarios for the water-limited, classic N-limited and SNOMIN configurations. `_mlwb` marks variants used with the layered water balance.
 
 A campaign can be moved to other years with `env.reset(options={"years": ...})` (NL1 has complete
 weather for 1976-1989 and 1992-1999; 1990 and 1991 have gaps).

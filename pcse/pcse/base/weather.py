@@ -264,7 +264,7 @@ class WeatherDataProvider:
         """
 
         with open(cache_fname, "rb") as fp:
-            (store, self.elevation, self.longitude, self.latitude, self.description, ETModel) = pickle.load(fp)
+            store, self.elevation, self.longitude, self.latitude, self.description, ETModel = pickle.load(fp)
 
         # Check if the reference ET from the cache file is calculated with the same model as
         # specified by self.ETmodel

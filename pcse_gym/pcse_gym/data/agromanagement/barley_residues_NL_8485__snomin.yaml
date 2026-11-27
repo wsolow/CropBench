@@ -1,5 +1,5 @@
 # barley / Spring_barley_301, weather group NL_8485, management of the
-# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__barley_residues.
+# validation scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__barley_residues.
 AgroManagement:
 - 1984-10-01:
     CropCalendarWithCropResidues: {crop_name: barley, variety_name: Spring_barley_301, crop_start_date: 1985-03-20,

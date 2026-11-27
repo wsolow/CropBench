@@ -118,18 +118,27 @@ class ActionBuffers:
         self.new_signal = False
         self.static = False  # CUDA graph mode: everything goes through the buffers
 
-    def register(self, signal, keys):
+    def register(self, signal, payload):
+        """Buffers for the keys of ``payload`` (a dict of values, or an iterable of keys). A buffer
+        is float (ctx.dtype) unless the value is an integer/bool tensor (e.g. finish_type)."""
         ctx = self.ctx
+        if not isinstance(payload, dict):
+            payload = dict.fromkeys(payload)
+
+        def buf(v):
+            dt = v.dtype if isinstance(v, torch.Tensor) and not v.is_floating_point() else ctx.dtype
+            return torch.zeros(ctx.n, dtype=dt, device=ctx.device)
+
         if signal in self.sigs:
             _, bufs = self.sigs[signal]
-            for k in keys:
+            for k, v in payload.items():
                 if k not in bufs:
-                    bufs[k] = torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device)
+                    bufs[k] = buf(v)
                     self.new_signal = True
             return
         self.sigs[signal] = (
             torch.zeros(ctx.n, dtype=torch.bool, device=ctx.device),
-            {k: torch.zeros(ctx.n, dtype=ctx.dtype, device=ctx.device) for k in keys},
+            {k: buf(v) for k, v in payload.items()},
         )
         self.new_signal = True
 
@@ -146,7 +155,7 @@ class ActionBuffers:
                 payload["mask"] = mask
             self.direct.append((signal, payload))
             return
-        self.register(signal, payload.keys())
+        self.register(signal, payload)
         m, bufs = self.sigs[signal]
         if mask is None:
             m.fill_(True)

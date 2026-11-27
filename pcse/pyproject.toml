@@ -20,8 +20,7 @@ maintainers = [
   { name="Allard de Wit", email="allard.dewit@wur.nl" },
   { name="Herman Berghuijs", email="herman.berghuijs@wur.nl" },
 ]
-description = 'PCSE is a framework for developing and runnning crop simulation models, it includes an implementation of the WOFOST and LINTUL crop simulation models and the LINGRA grassland simulation model.
-Modified by Will Solow and Jared Wilber (NVIDIA) to support GPU acceleration and autodifferentiation.'
+description = 'PCSE is a framework for developing and runnning crop simulation models, it includes an implementation of the WOFOST and LINTUL crop simulation models and the LINGRA grassland simulation model. Modified by Will Solow and Jared Wilber (NVIDIA) to support GPU acceleration and autodifferentiation.'
 readme = "README.rst"
 requires-python = ">=3.12"
 dependencies = [
@@ -41,9 +40,7 @@ docs = [
 ]
 
 license = "EUPL-1.2"
-license-files = [
-    "LICENSE",
-]
+license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",

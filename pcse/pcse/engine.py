@@ -89,6 +89,11 @@ class Engine(BaseEngine):
     :param n_envs: number of environments when all inputs are shared (default 1 or len of lists)
     :param device: torch device
     :param dtype: torch floating point dtype (default float32; tests use float64)
+    :param manual_crop_start: the crop calendar does not sow/emerge the crop on its start date;
+        the crop is started by a ``signals.crop_start`` action (``apply_action``, with a mask)
+    :param manual_crop_finish: the crop calendar does not harvest on its end date and the crop is
+        not removed at maturity (the crop end type becomes "harvest"); the crop is removed by a
+        ``signals.crop_finish`` action. ``max_duration`` still ends the crop cycle.
     """
 
     # system configuration
@@ -122,6 +127,8 @@ class Engine(BaseEngine):
         dtype=torch.float32,
         param_overrides=None,
         cuda_graph=False,
+        manual_crop_start=False,
+        manual_crop_finish=False,
     ):
 
         BaseEngine.__init__(self)
@@ -138,6 +145,8 @@ class Engine(BaseEngine):
             dtype,
             param_overrides,
             cuda_graph,
+            manual_crop_start,
+            manual_crop_finish,
         )
         self._graph = None
 
@@ -191,6 +200,8 @@ class Engine(BaseEngine):
 
         # Component for agromanagement
         self.agromanager = self.mconf.AGROMANAGEMENT(self.kiosk, agro_list)
+        self.agromanager.manual_crop_start = bool(manual_crop_start)
+        self.agromanager.manual_crop_finish = bool(manual_crop_finish)
         start_dates = self.agromanager.start_dates
         end_dates = self.agromanager.end_dates
 
@@ -199,6 +210,8 @@ class Engine(BaseEngine):
         shared = {}
         for i, pp in enumerate(pp_list):
             spec = self.agromanager.crop_spec(i)
+            if spec is not None and manual_crop_finish:
+                spec = (*spec[:3], "harvest")  # phenology does not end the crop at maturity
             key = (id(pp), spec)
             if key in shared and spec is not None:
                 pps.append(shared[key])
@@ -398,7 +411,12 @@ class Engine(BaseEngine):
         self._actions.set(signal, payload)
 
     def _send_queued_actions(self):
-        self._actions.dispatch(self._send_signal, static=self.timer.static_control)
+        # the day of the step is passed along (crop_start/crop_finish handlers need it; other
+        # handlers ignore it)
+        def send(signal, **payload):
+            self._send_signal(signal=signal, day=self.day, **payload)
+
+        self._actions.dispatch(send, static=self.timer.static_control)
 
     def run(self, days=1):
         """Advances the system state with given number of days"""

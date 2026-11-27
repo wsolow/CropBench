@@ -2,28 +2,26 @@
 soil parameters and management actions (irrigation, N fertilizer) are finite and agree with
 central finite differences. Exact-only branch policy: gradients are those of the branch taken.
 """
+
 import datetime as dt
 
 import pytest
 import torch
-
-import harness
-from harness.inputs import build_inputs
-from harness.scenarios import batch_groups
-from pcse import signals
 from pcse.batch import BatchAfgen
 from pcse.batch.traits import Afgen
 
+from engines import agro_files, make_engine
+
+from pcse import signals
+
 CFG, GRP = "Wofost81_NWLP_CWB_CNB", "NL_1976"
-SCS = batch_groups()[(CFG, GRP)]
+SCS = agro_files(CFG, GRP)  # maize, potato, soybean
 DT = torch.float64
 ACTION_DAY = dt.date(1976, 6, 15)
 
 
 def _engine(overrides=None):
-    built = [build_inputs(sc, "pcse") for sc in SCS]
-    return built[0][0]([b[1] for b in built], built[0][2], [b[3] for b in built],
-                       dtype=DT, param_overrides=overrides)
+    return make_engine(CFG, group=GRP, dtype=DT, param_overrides=overrides)
 
 
 def _simulate(overrides=None, irr=None, nfert=None, detach_every=None):
@@ -47,9 +45,11 @@ def _simulate(overrides=None, irr=None, nfert=None, detach_every=None):
 def base():
     eng = _engine()
     bpp = eng.parameterprovider
-    return {"TSUM1": bpp.tensor("TSUM1").detach().clone(),
-            "SMFCF": bpp.tensor("SMFCF").detach().clone(),
-            "SLATB": bpp.batch_value("SLATB", Afgen())}
+    return {
+        "TSUM1": bpp.tensor("TSUM1").detach().clone(),
+        "SMFCF": bpp.tensor("SMFCF").detach().clone(),
+        "SLATB": bpp.batch_value("SLATB", Afgen()),
+    }
 
 
 def _fd(f, x, h):
@@ -118,7 +118,7 @@ def test_gradients_finite_with_inactive_envs(base):
     not poison gradients (NaN-safety)."""
     x = base["TSUM1"].clone().requires_grad_(True)
     eng = _engine({"TSUM1": x})
-    eng.run(days=110)          # 1976-04-20: potato and maize sown, soybean not yet
+    eng.run(days=110)  # 1976-04-20: potato and maize sown, soybean not yet
     active = eng.crop_active
     assert bool(active.any()) and bool((~active).any()), active
     y = eng.crop.lv_dynamics.states.LAI.sum() + eng.kiosk["SM"].sum()
