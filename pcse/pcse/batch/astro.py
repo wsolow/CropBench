@@ -15,14 +15,21 @@ def _w(c, a, b):
     return torch.where(c, a, b)
 
 
+def _iday(day, like):
+    """Day of year as a float tensor: per environment for a BatchDate, broadcast for a date."""
+    if hasattr(day, "doy"):
+        return day.doy.to(like.dtype)
+    return torch.full_like(like, float(doy(day)))
+
+
 def daylength(day, latitude, angle=-4):
-    """latitude: tensor (N,). Returns DAYLP (N,)."""
-    IDAY = doy(day)
+    """latitude: tensor (N,); day: BatchDate (per-env day of year) or date. Returns DAYLP (N,)."""
+    IDAY = _iday(day, latitude)
     RAD = math.radians(1.)
     LAT = latitude
-    DEC = -math.asin(math.sin(23.45 * RAD) * math.cos(2. * math.pi * (float(IDAY) + 10.) / 365.))
-    SINLD = torch.sin(RAD * LAT) * math.sin(DEC)
-    COSLD = torch.cos(RAD * LAT) * math.cos(DEC)
+    DEC = -torch.asin(math.sin(23.45 * RAD) * torch.cos(2. * math.pi * (IDAY + 10.) / 365.))
+    SINLD = torch.sin(RAD * LAT) * torch.sin(DEC)
+    COSLD = torch.cos(RAD * LAT) * torch.cos(DEC)
     AOB = (-math.sin(angle * RAD) + SINLD) / COSLD
     inside = torch.abs(AOB) <= 1.0
     AOBs = torch.where(inside, AOB, torch.zeros_like(AOB))
@@ -33,14 +40,14 @@ def daylength(day, latitude, angle=-4):
 def astro(day, latitude, radiation):
     """latitude, radiation: tensors (N,). Returns ``astro_nt`` of (N,) tensors."""
     LAT = latitude
-    IDAY = doy(day)
+    IDAY = _iday(day, latitude)
     AVRAD = radiation
     RAD = math.radians(1.)
     ANGLE = -4.
-    DEC = -math.asin(math.sin(23.45 * RAD) * math.cos(2. * math.pi * (float(IDAY) + 10.) / 365.))
-    SC = 1370. * (1. + 0.033 * math.cos(2. * math.pi * float(IDAY) / 365.))
-    SINLD = torch.sin(RAD * LAT) * math.sin(DEC)
-    COSLD = torch.cos(RAD * LAT) * math.cos(DEC)
+    DEC = -torch.asin(math.sin(23.45 * RAD) * torch.cos(2. * math.pi * (IDAY + 10.) / 365.))
+    SC = 1370. * (1. + 0.033 * torch.cos(2. * math.pi * IDAY / 365.))
+    SINLD = torch.sin(RAD * LAT) * torch.sin(DEC)
+    COSLD = torch.cos(RAD * LAT) * torch.cos(DEC)
     AOB = SINLD / COSLD
     inside = torch.abs(AOB) <= 1.0
     AOBs = torch.where(inside, AOB, torch.zeros_like(AOB))

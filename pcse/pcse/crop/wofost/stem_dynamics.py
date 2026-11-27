@@ -1,18 +1,10 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), April 2024
-
-from pcse.traitlets import Float, Int, Instance
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.util import limit, AfgenTrait
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-    SimulationObject, VariableKiosk
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
+
 
 class WOFOST_Stem_Dynamics(SimulationObject):
     """Implementation of stem biomass dynamics (batched)."""
@@ -81,5 +73,3 @@ class WOFOST_Stem_Dynamics(SimulationObject):
         # Calculate Stem Area Index (SAI)
         DVS = self.kiosk["DVS"]
         states.SAI = states.WST * params.SSATB(DVS)
-
-

@@ -2,20 +2,15 @@
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 from collections import namedtuple
-
 from pcse.base import StatesTemplate, ParamTemplate, SimulationObject, RatesTemplate
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.traitlets import HasTraits, Float, Int, Instance
-from pcse.util import AfgenTrait
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
+from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
+from pcse.batch.ops import tmin, tmax, where, safe_div
+
 
 MaxNutrientConcentrations = namedtuple("MaxNutrientConcentrations",
                                        ["NMAXLV","NMAXST", "NMAXRT", "NMAXSO"])
+
 
 class N_Demand_Uptake(SimulationObject):
     """Calculates the crop N demand and its uptake from the soil (batched).
@@ -133,5 +128,3 @@ class N_Demand_Uptake(SimulationObject):
         NMAXLV = p.NMAXLV_TB(k.DVS)
         return MaxNutrientConcentrations(NMAXLV=NMAXLV, NMAXST=(p.NMAXST_FR * NMAXLV),
                                          NMAXRT=p.NMAXRT_FR * NMAXLV, NMAXSO=p.NMAXSO)
-
-

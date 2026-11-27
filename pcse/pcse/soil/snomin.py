@@ -1,17 +1,12 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), January 2024
-
-import numpy as np
 from .. import exceptions as exc
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-    SimulationObject
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse import signals
-from ..traitlets import Float, Int, Instance, Bool
-# ---- batched PCSE (CropBench 2026)
 import torch
-from ..batch.traits import Float as BFloat, Bool as BBool, Tensor as BTensor
+from ..batch.traits import Float as BFloat, Tensor as BTensor
 from ..batch.ops import tmin, tmax, where
 
 
@@ -52,7 +47,6 @@ def _app_amount(amount, depth, frac, thickness, zmax, zmin):
     """calculate_*_application_amount: (N,) inputs per layer."""
     return _w(depth > zmax, (thickness / depth) * frac * amount,
               _w((zmin <= depth) & (depth <= zmax), ((depth - zmin) / depth) * frac * amount, 0.))
-# from .soiln_profile import SoilNProfile
 
 
 class SNOMIN(SimulationObject):
@@ -242,6 +236,7 @@ class SNOMIN(SimulationObject):
         self._frac_SO_harvested = self._as_tensor(0.)
         self._ploughing_depth = self._as_tensor(0.)
 
+        self._residues_possible = bool(getattr(ctx, "residues_possible", True))
         self._connect_signal(self._on_APPLY_N_SNOMIN, signals.apply_n_snomin)
         self._connect_signal(self._APPLY_CROP_RESIDUES, signals.apply_crop_residues_snomin)
 
@@ -261,7 +256,7 @@ class SNOMIN(SimulationObject):
         delt = 1.0
 
         # Crop residues (CropCalendarWithCropResidues): added as amendments
-        if bool(self._flag_include_crop_residues.any()):
+        if self._residues_possible:   # static: some env has a crop calendar with residues
             m = self._flag_include_crop_residues
             self._flag_include_crop_residues = self._flag_include_crop_residues & False
             self._include_crop_residues(m)
@@ -618,5 +613,3 @@ class SNOMIN(SimulationObject):
             wb = self.kiosk._engine.soil.waterbalance
             return wb.trace_value("H", "soil_profile", i)
         return None
-
-

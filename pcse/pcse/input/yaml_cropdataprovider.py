@@ -10,7 +10,7 @@ import time
 import yaml
 import requests
 
-from ..models import Wofost72_PP
+from ..models import Wofost81_PP
 from ..base import MultiCropDataProvider
 from .. import exceptions as exc
 from .. import settings
@@ -22,7 +22,7 @@ class YAMLCropDataProvider(MultiCropDataProvider):
 
         :param model: a `model` import from `pcse.models`. This will allow the YAMLCropDataProvider
          to select the correct branch for each model version. If not provided then
-         `pcse.models.Wofost72_PP` will be used as default.
+         `pcse.models.Wofost81_PP` will be used as default.
         :param fpath: full path to directory containing YAML files
         :param repository: URL to repository containg YAML files. This url should be
          the *raw* content (e.g. starting with 'https://raw.githubusercontent.com')
@@ -102,7 +102,7 @@ class YAMLCropDataProvider(MultiCropDataProvider):
     # Compatibility of data provider with YAML parameter file version
     compatible_version = "1.0.0"
 
-    def __init__(self, model=Wofost72_PP, fpath=None, repository=None, force_reload=False):
+    def __init__(self, model=Wofost81_PP, fpath=None, repository=None, force_reload=False):
         MultiCropDataProvider.__init__(self)
 
         if force_reload is True or self._load_cache(fpath, model) is False:  # either force a reload or load cache fails

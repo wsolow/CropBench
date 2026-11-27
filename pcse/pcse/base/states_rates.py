@@ -212,13 +212,6 @@ class StatesTemplate(StatesRatesCommon):
             setattr(self, name, masked_merge(mask, new, d.get(name)))
 
 
-class StatesWithImplicitRatesTemplate(StatesTemplate):
-    """Not supported in the batched version (no WOFOST 8.1 component uses it)."""
-
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("StatesWithImplicitRatesTemplate is not available in batched PCSE")
-
-
 class RatesTemplate(StatesRatesCommon):
     """Rate variables; Float/Int/Bool rates start at zero and are zeroed by ``zerofy()``.
     Tensor-valued rates keep their value (like array rates in scalar PCSE) and start as None.
@@ -227,6 +220,7 @@ class RatesTemplate(StatesRatesCommon):
 
     def __init__(self, kiosk=None, publish=None):
         StatesRatesCommon.__init__(self, kiosk, publish)
+        self.__dict__["_zeros"] = {}   # name -> zero tensor set by zerofy (identity marks "untouched")
         for name, decl in self._decls.items():
             self.__dict__[name] = zero_value(decl, self._ctx)
         self.zerofy()
@@ -238,6 +232,7 @@ class RatesTemplate(StatesRatesCommon):
             if decl.kind in ("float", "int", "bool"):
                 z = zero_value(decl, ctx)
                 d[name] = z
+                d["_zeros"][name] = z
                 if name in d["_published"]:
                     d["_kiosk"].set_variable(id(self), name, z)
 
@@ -246,9 +241,12 @@ class RatesTemplate(StatesRatesCommon):
         tensor rates keep their previous value."""
         d = self.__dict__
         ctx = d["_ctx"]
+        zeros = d["_zeros"]
         for name, decl in d["_decls"].items():
             new = d.get(name)
             if decl.kind in ("float", "int", "bool"):
+                if new is zeros.get(name):      # untouched since zerofy: still zero everywhere
+                    continue
                 z = zero_value(decl, ctx)
                 setattr(self, name, torch.where(mask, new, z))
             elif decl.kind == "tensor":

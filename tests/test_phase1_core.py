@@ -12,7 +12,7 @@ import torch
 import harness  # noqa: F401  (sys.path fix)
 from harness import CROP_PARAM_DIR
 
-import pcse.util as putil
+import pcse_ref.util as putil   # scalar reference helpers (oracle)
 from pcse.base import VariableKiosk, StatesTemplate, RatesTemplate, ParamTemplate, SimulationObject
 from pcse.base.parameter_providers import ParameterProvider, BatchParameterProvider
 from pcse.batch import BatchContext, BatchAfgen, ops

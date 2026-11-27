@@ -1,23 +1,19 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
+from ..traitlets import Float, Int
+from ..decorators import prepare_rates, prepare_states
+from ..batch.ops import limit, tmin, tmax, where, safe_sqrt
+from ..batch.afgen import BatchAfgen
+from ..batch.traits import Float, Int
+from ..base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from .. import signals
+
+
 """Python implementations of the WOFOST waterbalance modules for simulation
 of potential production (`WaterbalancePP`) and water-limited production
 (`WaterbalanceFD`) under freely draining conditions.
 """
-from math import sqrt
-
-from ..traitlets import Float, Int, Instance, Enum, Unicode, Bool, List
-from ..decorators import prepare_rates, prepare_states
-from ..util import Afgen
-from ..batch.ops import limit, tmin, tmax, where, safe_sqrt
-from ..batch.afgen import BatchAfgen
-from ..batch.traits import Float, Int, Bool
-from ..base import ParamTemplate, StatesTemplate, RatesTemplate, \
-     SimulationObject
-from .. import signals
-from .. import exceptions as exc
-from .snowmaus import SnowMAUS
 
 
 class WaterbalancePP(SimulationObject):
@@ -44,10 +40,13 @@ class WaterbalancePP(SimulationObject):
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
         self.rates = self.RateVariables(kiosk, publish="EVS")
-        self.states = self.StateVariables(kiosk, SM=self.params.SMFCF,
-                                          publish=["SM", "DSOS"], DSOS=0, EVST=0, WTRAT=0)
-        self.DSLR = self._as_tensor(1.)
-        self.RAINold = self._as_tensor(0.)
+        vals = self._init_states(day)
+        self.DSLR = self._as_tensor(vals.pop("DSLR"))
+        self.RAINold = self._as_tensor(vals.pop("RAINold"))
+        self.states = self.StateVariables(kiosk, publish=["SM", "DSOS"], **vals)
+
+    def _init_states(self, day):
+        return dict(SM=self.params.SMFCF, DSOS=0, EVST=0, WTRAT=0, DSLR=1., RAINold=0.)
 
     @prepare_rates
     def calc_rates(self, day, drv):
@@ -143,14 +142,26 @@ class WaterbalanceFD(SimulationObject):
 
     def initialize(self, day, kiosk, parvalues):
         self.params = self.Parameters(parvalues)
-        p = self.params
-        SMLIM = limit(p.SMW, p.SM0, parvalues.tensor("SMLIM"))
+        self._SMLIM_par = parvalues.tensor("SMLIM")
+        ctx = kiosk.ctx
+        self._NINFTB = BatchAfgen.from_tables([[0.0, 0.0, 0.5, 0.0, 1.5, 1.0]] * ctx.n,
+                                             dtype=ctx.dtype, device=ctx.device)
+        vals = self._init_states(day)
+        for k in self._hidden:
+            setattr(self, k, self._as_tensor(vals.pop(k)))
+        self.states = self.StateVariables(kiosk, publish=["SM", "DSOS"], **vals)
+        self.rates = self.RateVariables(kiosk, publish="EVS")
+        self._connect_signal(self._on_CROP_START, signals.crop_start)
+        self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
+        self._connect_signal(self._on_IRRIGATE, signals.irrigate)
 
-        self.DEFAULT_RD = self._as_tensor(10.)
-        RD = self.DEFAULT_RD
+    def _init_states(self, day):
+        """Initial states and hidden state (also used for per-environment resets)."""
+        p = self.params
+        SMLIM = limit(p.SMW, p.SM0, self._SMLIM_par)
+
+        RD = self._as_tensor(10.)
         RDM = tmax(RD, p.RDMSOL)
-        self.RDold = RD
-        self.RDM = RDM
 
         SS = p.SSI
         SM = limit(p.SMW, SMLIM, (p.SMW + p.WAV/RD))
@@ -159,26 +170,14 @@ class WaterbalanceFD(SimulationObject):
         WLOW = limit(0., p.SM0*(RDM - RD), (p.WAV + RDM*p.SMW - W))
         WLOWI = WLOW
         WWLOW = W + WLOW
-        self.DSLR = where(SM >= (p.SMW + 0.5*(p.SMFCF-p.SMW)), 1., 5.)
-        self.RINold = self._as_tensor(0.)
-        self.in_crop_cycle = self._as_tensor(False)
-        self.rooted_layer_needs_reset = self._as_tensor(False)
-        self._RIRR = self._as_tensor(0.)
-        self._RIRR_APPLIED = self._as_tensor(0.)
-        ctx = kiosk.ctx
-        self._NINFTB = BatchAfgen.from_tables([[0.0, 0.0, 0.5, 0.0, 1.5, 1.0]] * ctx.n,
-                                             dtype=ctx.dtype, device=ctx.device)
-
-        self.states = self.StateVariables(kiosk, publish=["SM", "DSOS"], SM=SM, SS=SS,
-                           SSI=p.SSI, W=W, WI=WI, WLOW=WLOW, WLOWI=WLOWI,
-                           WWLOW=WWLOW, WTRAT=0., EVST=0., EVWT=0., TSR=0.,
-                           RAINT=0., WDRT=0., TOTINF=0., TOTIRR=0., CTOTIRR=0., CTOTIRR_APPLIED=0.,
-                           CTOTIRR_EVENTS=0, DSOS=0, PERCT=0., LOSST=0., WBALRT=-999., WBALTT=-999.)
-        self.rates = self.RateVariables(kiosk, publish="EVS")
-
-        self._connect_signal(self._on_CROP_START, signals.crop_start)
-        self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
-        self._connect_signal(self._on_IRRIGATE, signals.irrigate)
+        return dict(SM=SM, SS=SS, SSI=p.SSI, W=W, WI=WI, WLOW=WLOW, WLOWI=WLOWI,
+                    WWLOW=WWLOW, WTRAT=0., EVST=0., EVWT=0., TSR=0.,
+                    RAINT=0., WDRT=0., TOTINF=0., TOTIRR=0., CTOTIRR=0., CTOTIRR_APPLIED=0.,
+                    CTOTIRR_EVENTS=0, DSOS=0, PERCT=0., LOSST=0., WBALRT=-999., WBALTT=-999.,
+                    DEFAULT_RD=RD, RDold=RD, RDM=RDM,
+                    DSLR=where(SM >= (p.SMW + 0.5*(p.SMFCF-p.SMW)), 1., 5.),
+                    RINold=0., in_crop_cycle=False, rooted_layer_needs_reset=False,
+                    _RIRR=0., _RIRR_APPLIED=0.)
 
     @prepare_rates
     def calc_rates(self, day, drv):
@@ -335,56 +334,3 @@ class WaterbalanceFD(SimulationObject):
         actual_amount = tmin(amount, remaining_irrigation_amount)
         self._RIRR_APPLIED = where(mask, actual_amount, self._RIRR_APPLIED)
         self._RIRR = where(mask, actual_amount * efficiency, self._RIRR)
-
-
-class WaterbalanceFDSnow(SimulationObject):
-    """SimulationObject combining the SnowMAUS and WaterbalanceFD objects.
-
-    Note that the snow module and the water balance are currently treated as
-    independent simulations: we are just accumulating a snow pack while
-    the soil water balance accumulates the rainfall as if there is no snow.
-    This needs to be changed, but the snow module then needs to be integrated
-    in a more generic surface storage simulation object that includes all the
-    options for storing water on the soil surface: water (ponding), snow and
-    also maybe interception by the canopy which is currently lacking.
-    """
-    waterbalance = Instance(SimulationObject)
-    snowcover = Instance(SimulationObject)
-
-    # use observed snow depth
-    use_observed_snow_depth = Bool(False)
-    # Helper variable for observed snow depth
-    _SNOWDEPTH = Float()
-
-    class StateVariables(StatesTemplate):
-        SNOWDEPTH = Float()
-
-    def initialize(self, day, kiosk, parvalues):
-        self.waterbalance = WaterbalanceFD(day, kiosk, parvalues)
-
-        # Determine of observed or simulated snow depth should be used
-        if "ISNOWSRC" not in parvalues:
-            msg = "Parameter for selecting observed(0)/simulated(1) snow depth ('ISNOWSRC') missing!"
-            raise exc.ParameterError(msg)
-        else:
-            self.use_observed_snow_depth = True if parvalues["ISNOWSRC"] == 0 else False
-
-        if self.use_observed_snow_depth:
-            self.states = self.StateVariables(kiosk, SNOWDEPTH=0.)
-        else:
-            self.snowcover = SnowMAUS(day, kiosk, parvalues)
-
-    def calc_rates(self, day, drv):
-        self.waterbalance.calc_rates(day, drv)
-        if self.use_observed_snow_depth:
-            self._SNOWDEPTH = drv.SNOWDEPTH
-        else:
-            self.snowcover.calc_rates(day, drv)
-
-    @prepare_states
-    def integrate(self, day, delt=1.0):
-        self.waterbalance.integrate(day, delt)
-        if self.use_observed_snow_depth:
-            self.states.SNOWDEPTH = self._SNOWDEPTH
-        else:
-            self.snowcover.integrate(day, delt)

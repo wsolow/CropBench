@@ -35,7 +35,7 @@ from .traitlets import Instance, Bool, List, Dict
 from .base import (VariableKiosk, WeatherDataProvider, AncillaryObject, SimulationObject,
                    BaseEngine, ParameterProvider, BatchParameterProvider, BatchWeatherDataProvider)
 from .base import ConfigurationLoader
-from .batch.context import BatchContext
+from .batch.context import BatchContext, BatchCalendar
 from .batch.traits import decode
 from .batch import ops as bops
 from .util import check_date
@@ -95,14 +95,12 @@ class Engine(BaseEngine):
     ctx = None  # BatchContext
     kiosk = Instance(VariableKiosk)
     timer = Instance(Timer)
-    day = Instance(dt.date)
+    day = None   # BatchDate: per-environment dates
 
     flag_output = Bool(False)
 
     # placeholders for variables saved during model execution
     _saved_output = List()
-    _saved_summary_output = List()
-    _saved_terminal_output = List()
 
     def __init__(self, parameterprovider, weatherdataprovider, agromanagement, config=None,
                  output_vars=None, summary_vars=None, terminal_vars=None,
@@ -147,8 +145,11 @@ class Engine(BaseEngine):
 
         self._queued_actions = []
         self._saved_output = list()
-        self._saved_summary_output = [list() for _ in range(n)]
-        self._saved_terminal_output = [dict() for _ in range(n)]
+        # summary / terminal output: per-env tensor stores (one crop per env), decoded on request
+        self._summary_store = {}
+        self._summary_set = self.ctx.false()
+        self._terminal_store = {}
+        self._terminal_set = self.ctx.false()
 
         self._connect_signal(self._on_CROP_START, signal=signals.crop_start)
         self._connect_signal(self._on_CROP_FINISH, signal=signals.crop_finish)
@@ -157,7 +158,7 @@ class Engine(BaseEngine):
 
         # Component for agromanagement
         self.agromanager = self.mconf.AGROMANAGEMENT(self.kiosk, agro_list)
-        start_date = self.agromanager.start_date
+        start_dates = self.agromanager.start_dates
         end_dates = self.agromanager.end_dates
 
         # Parameters: one provider per env with its crop activated (no rotations)
@@ -178,13 +179,17 @@ class Engine(BaseEngine):
         for name, value in (param_overrides or {}).items():
             self.parameterprovider.set_override(name, value, check=False)
 
-        # Timer: starting day, final day and model output
-        self.timer = Timer(self.kiosk, start_date, end_dates, self.mconf)
+        # Weather: all available days loaded once into a device table
+        self.weatherdataprovider = BatchWeatherDataProvider(weatherdataprovider, self.ctx)
+        wdp = self.weatherdataprovider
+        first = min([wdp.first] + list(start_dates))
+        last = max([wdp.last] + list(end_dates)) + dt.timedelta(days=1)
+        self.ctx.calendar = BatchCalendar(first, last, self.ctx.device)
+
+        # Timer: per-environment clocks on a shared step counter
+        self.timer = Timer(self.kiosk, start_dates, end_dates, self.mconf, self.ctx.calendar)
         self.day, delt = self.timer()
         self.ctx.day = self.day
-
-        # Driving variables
-        self.weatherdataprovider = BatchWeatherDataProvider(weatherdataprovider, self.ctx)
         self.drv = self._get_driving_variables(self.day)
 
         # Component for simulation of soil processes
@@ -197,6 +202,12 @@ class Engine(BaseEngine):
                 raise exc.PCSEError("Batched PCSE requires a crop calendar in every environment.")
             self.crop = self.mconf.CROP(self.day, self.kiosk, self.parameterprovider)
             self.crop._mask_key = "crop"
+
+        # initial model state (before any rate calculation): restored for envs that are reset
+        self._init_snap = _tree_snapshot(self.soil, self.crop)
+        self._init_masks = {k: v.clone() for k, v in self.ctx.masks.items()}
+        self._base_defs = list(self.agromanager._agro_defs)
+        self._out_from = [0] * n
 
         # Call AgroManagement module for management actions at initialization
         self.agromanager(self.day, self.drv)
@@ -237,8 +248,8 @@ class Engine(BaseEngine):
         if self.flag_output:
             self._save_output(day)
 
-        if bool(self._flag_crop_finish.any()):
-            self._finish_cropsimulation(day)
+        # crop finish step (masked; no host sync)
+        self._finish_cropsimulation(day)
 
     def integrate(self, day, delt):
         if self.crop is not None:
@@ -267,8 +278,7 @@ class Engine(BaseEngine):
         self._send_queued_actions()
         self.calc_rates(self.day, self.drv)
         new_term = self._flag_terminate & ~self._terminated_done
-        if bool(new_term.any()):
-            self._terminate_simulation(self.day, new_term)
+        self._terminate_simulation(self.day, new_term)
 
     def apply_action(self, signal, **payload):
         """Queue a management action (e.g. ``signals.irrigate`` with ``amount``/``efficiency``,
@@ -287,27 +297,21 @@ class Engine(BaseEngine):
 
     def run(self, days=1):
         """Advances the system state with given number of days"""
-        days_done = 0
-        while (days_done < days) and not self.flag_terminate:
-            days_done += 1
+        for _ in range(days):
+            if not self.timer.any_running():
+                break
             self._run()
 
     def run_till_terminate(self):
         """Runs the system until all environments have terminated."""
-        while not self.flag_terminate:
+        # the end dates are known on the host: no per-day device sync
+        while self.timer.any_running():
             self._run()
 
     def run_till(self, rday):
-        """Runs the system until rday is reached."""
-        try:
-            rday = check_date(rday)
-        except KeyError:
-            print("run_till() function needs a date object as input")
-            return
-        if rday <= self.day:
-            print("date argument for run_till() function before current model date.")
-            return
-        while not self.flag_terminate and self.day < rday:
+        """Runs until every environment has reached date ``rday`` (or its end date)."""
+        rday = check_date(rday).toordinal()
+        while self.timer.any_running() and min(self.timer._ord_host) < rday:
             self._run()
 
     # ------------------------------------------------------------------ signal handlers
@@ -318,7 +322,7 @@ class Engine(BaseEngine):
     def _on_CROP_START(self, day, mask=None, crop_name=None, variety_name=None,
                        crop_start_type=None, crop_end_type=None):
         mask = self.ctx.true() if mask is None else mask
-        if bool((mask & self.ctx.masks["crop"]).any()):
+        if self.ctx.debug and bool((mask & self.ctx.masks["crop"]).any()):
             msg = ("A CROP_START signal was received for an environment which still has an "
                    "active crop.")
             raise exc.PCSEError(msg)
@@ -333,6 +337,8 @@ class Engine(BaseEngine):
         self.flag_output = True
 
     def _finish_cropsimulation(self, day):
+        if self.crop is None:
+            return
         m = self._flag_crop_finish & self.ctx.masks["crop"]
         self._flag_crop_finish = self.ctx.false()
         self.crop.finalize(day, m)
@@ -413,14 +419,120 @@ class Engine(BaseEngine):
                 stack.extend(obj.subSimObjects)
         return count
 
-    def reset(self, mask=None):
-        """Restart the simulation. With a shared calendar only a full reset (all environments)
-        is possible; per-environment resets require per-environment clocks (planned)."""
-        if mask is not None and not bool(torch.as_tensor(mask).all()):
-            raise NotImplementedError("Per-environment reset needs per-environment clocks "
-                                      "(shared calendar in this version); reset all environments.")
-        args = self._init_args
-        self.__init__(*args)
+    def reset(self, mask=None, years=None, agromanagement=None, generator=None):
+        """Restart all or some environments.
+
+        * ``reset()``: full restart with the original inputs (rebuilds the engine).
+        * ``reset(mask, ...)``: restart only the envs in ``mask`` ((N,) bool, list or tensor); the
+          other envs continue untouched (bit-identical). The restarted envs get a new season:
+
+          - ``agromanagement``: new definitions (list of N, or dict env -> definition), or
+          - ``years``: target year(s) of the campaign start (int, or one per env); the original
+            agromanagement of the env is shifted by whole years, or
+          - neither: a random year with complete weather for the whole (shifted) season
+            (``generator``: optional ``torch.Generator``).
+
+          Soil states are re-initialised, the crop is removed (it is re-sown by its calendar),
+          the clock restarts at the new campaign start, the summary/terminal outputs and the
+          daily output of those envs are cleared.
+
+        Same crop/variety per env and the capacities fixed at construction (SNOMIN amendment rows,
+        leaf buffer length) are required.
+        """
+        if mask is None and years is None and agromanagement is None:
+            self.__init__(*self._init_args)
+            return
+        n = self.ctx.n
+        if mask is None:
+            mask_host = [True] * n
+        elif isinstance(mask, torch.Tensor):
+            mask_host = [bool(v) for v in mask.tolist()]
+        else:
+            mask_host = [bool(v) for v in mask]
+        idx = [i for i, v in enumerate(mask_host) if v]
+        if not idx:
+            return
+        new_defs = self._new_definitions(idx, years, agromanagement, generator)
+
+        # schedules and clocks
+        self.agromanager.reset_envs(mask_host, new_defs)
+        am = self.agromanager
+        wdp = self.weatherdataprovider
+        for i in idx:
+            if not wdp.available(am.start_dates[i], am.end_dates[i]):
+                raise exc.PCSEError("No complete weather for env %i between %s and %s"
+                                    % (i, am.start_dates[i], am.end_dates[i]))
+        cal = self.ctx.calendar
+        lo, hi = min(am.start_dates), max(am.end_dates) + dt.timedelta(days=1)
+        if not (cal.contains(lo) and cal.contains(hi)):
+            self.ctx.calendar = cal = BatchCalendar(min(lo, cal.first), max(hi, cal.last), self.ctx.device)
+            self.timer.calendar = cal
+        self.timer.reset_envs(mask_host, am.start_dates, am.end_dates)
+
+        m = torch.tensor(mask_host, dtype=torch.bool, device=self.ctx.device)
+        ctx = self.ctx
+        # model state of the reset envs back to the initial state
+        _tree_merge(self._init_snap, m)
+        for k, v in list(ctx.masks.items()):
+            init = self._init_masks.get(k, torch.zeros_like(v))
+            ctx.masks[k] = torch.where(m, init, v)
+        self._flag_terminate = self._flag_terminate & ~m
+        self._terminated_done = self._terminated_done & ~m
+        self._flag_crop_finish = self._flag_crop_finish & ~m
+        self._summary_set = self._summary_set & ~m
+        self._terminal_set = self._terminal_set & ~m
+        ctx.violations = {k: v & ~m for k, v in ctx.violations.items()}
+
+        # first day of the new season, for the reset envs only (as in __init__): management at
+        # the start date and initial rates; everything else is restored afterwards
+        env_after = ctx.masks["env"]
+        pre = _tree_snapshot(self.soil, self.crop)
+        ctx.masks["env"] = m
+        self.day = self.timer.current()
+        ctx.day = self.day
+        drv = self._get_driving_variables(self.day)
+        self.agromanager(self.day, drv)
+        for i in idx:
+            self._out_from[i] = len(self._saved_output)
+        self.flag_output = self.timer.generate_output
+        self.calc_rates(self.day, drv)
+        _tree_merge(pre, ~m)
+        ctx.masks["env"] = env_after
+        self.drv = drv
+
+    def _new_definitions(self, idx, years, agromanagement, generator):
+        from .agromanager import shift_agromanagement
+        am = self.agromanager
+        out = {}
+        if agromanagement is not None:
+            for i in idx:
+                out[i] = agromanagement[i]
+            return out
+        for k, i in enumerate(idx):
+            b = self._base_defs[i]
+            b_start, b_end = self._base_span(i)
+            if years is None:
+                shifts = self.weatherdataprovider.valid_year_shifts(b_start, b_end)
+                if not shifts:
+                    raise exc.PCSEError("No year with complete weather for env %i" % i)
+                j = int(torch.randint(len(shifts), (1,), generator=generator))
+                dy = shifts[j]
+            else:
+                y = years[i] if isinstance(years, (list, tuple)) else \
+                    (int(years[i]) if isinstance(years, torch.Tensor) else int(years))
+                dy = int(y) - b_start.year
+            out[i] = shift_agromanagement(b, dy)
+        return out
+
+    def _base_span(self, i):
+        if not hasattr(self, "_base_spans"):
+            self._base_spans = {}
+        if i not in self._base_spans:
+            from .agromanager import ScalarAgroManager
+            from .base import VariableKiosk as _VK
+            sam = ScalarAgroManager(_VK(), self._base_defs[i])
+            self._base_spans[i] = (sam.start_date, sam.end_date)
+        return self._base_spans[i]
 
     def set_variable(self, varname, value):
         increments = {}
@@ -439,30 +551,38 @@ class Engine(BaseEngine):
     # ------------------------------------------------------------------ outputs
     def _save_output(self, day):
         self.flag_output = False
-        states = {"day": day, "_crop": self.ctx.masks["crop"].clone()}
+        states = {"day": day, "_crop": self.ctx.masks["crop"].clone(), "_env": self.ctx.masks["env"].clone()}
         for var in self.mconf.OUTPUT_VARS:
             r = self._lookup(var)
             states[var] = None if r is None else (r[0], r[2], r[1].__dict__.get(var))
         self._saved_output.append(states)
 
+    @staticmethod
+    def _store(store, name, m, value):
+        old = store.get(name)
+        if not isinstance(value, torch.Tensor):
+            return
+        if old is None:
+            store[name] = value.detach().clone() if not value.requires_grad else value
+            return
+        mm = m if value.ndim == 1 else m.reshape(-1, *([1] * (value.ndim - 1)))
+        store[name] = torch.where(mm, value, old)
+
     def _save_summary_output(self, mask):
-        idx = torch.nonzero(mask).flatten().tolist()
-        for i in idx:
-            states = {}
-            for var in self.mconf.SUMMARY_OUTPUT_VARS:
-                r = self._lookup(var)
-                states[var] = None if r is None else _date_or_value(r[2], r[1].__dict__.get(var), i)
-            self._saved_summary_output[i].append(states)
+        for var in self.mconf.SUMMARY_OUTPUT_VARS:
+            r = self._lookup(var)
+            if r is not None:
+                self._store(self._summary_store, var, mask, r[1].__dict__.get(var))
+        self._summary_set = self._summary_set | mask
 
     def _save_terminal_output(self, mask):
-        idx = torch.nonzero(mask).flatten().tolist()
-        for i in idx:
-            for var in self.mconf.TERMINAL_OUTPUT_VARS:
-                r = self._lookup(var)
-                if r is None or (r[0] == "crop" and not bool(self.ctx.masks["crop"][i])):
-                    self._saved_terminal_output[i][var] = None
-                else:
-                    self._saved_terminal_output[i][var] = _date_or_value(r[2], r[1].__dict__.get(var), i)
+        crop_on = self.ctx.masks["crop"]
+        for var in self.mconf.TERMINAL_OUTPUT_VARS:
+            r = self._lookup(var)
+            if r is not None:
+                self._store(self._terminal_store, var, mask, r[1].__dict__.get(var))
+                self._store(self._terminal_store, "_crop_on|" + var, mask, crop_on)
+        self._terminal_set = self._terminal_set | mask
 
     def get_output(self):
         """List (one entry per output day) of dicts {var: (N,) tensor}; crop variables of
@@ -483,10 +603,13 @@ class Engine(BaseEngine):
         return out
 
     def get_output_env(self, i):
-        """Output of environment ``i`` as in scalar PCSE (list of dicts of plain values)."""
+        """Output of environment ``i`` as in scalar PCSE (list of dicts of plain values; only
+        days on which the environment was running)."""
         out = []
-        for rec in self._saved_output:
-            d = {"day": rec["day"]}
+        for rec in self._saved_output[self._out_from[i]:]:
+            if not bool(rec["_env"][i]) and out:
+                continue
+            d = {"day": dt.date.fromordinal(rec["day"].host[i])}
             crop_on = bool(rec["_crop"][i])
             for var in self.mconf.OUTPUT_VARS:
                 v = rec.get(var)
@@ -499,12 +622,47 @@ class Engine(BaseEngine):
         return out
 
     def get_summary_output(self):
-        """List of N lists with the summary output records of each environment."""
-        return self._saved_summary_output
+        """List of N lists with the summary output record of each environment (empty if the crop
+        did not finish). Decoded from the per-env tensor store (host transfer on request)."""
+        out = []
+        set_ = self._summary_set.tolist()
+        for i in range(self.ctx.n):
+            if not set_[i]:
+                out.append([])
+                continue
+            rec = {}
+            for var in self.mconf.SUMMARY_OUTPUT_VARS:
+                r = self._lookup(var)
+                rec[var] = None if r is None else _date_or_value(r[2], self._summary_store.get(var), i)
+            out.append([rec])
+        return out
+
+    def get_summary_tensor(self, var):
+        """Summary variable as an (N,) tensor (NaN where the crop has not finished)."""
+        t = self._summary_store.get(var)
+        if t is None or not t.is_floating_point():
+            return t
+        return torch.where(self._summary_set, t, torch.full_like(t, float("nan")))
 
     def get_terminal_output(self):
-        """List of N dicts with the terminal output of each environment."""
-        return self._saved_terminal_output
+        """List of N dicts with the terminal output of each environment ({} if not terminated)."""
+        out = []
+        set_ = self._terminal_set.tolist()
+        for i in range(self.ctx.n):
+            if not set_[i]:
+                out.append({})
+                continue
+            rec = {}
+            for var in self.mconf.TERMINAL_OUTPUT_VARS:
+                r = self._lookup(var)
+                if r is None:
+                    rec[var] = None
+                elif r[0] == "crop" and not bool(self._terminal_store["_crop_on|" + var][i]):
+                    rec[var] = None
+                else:
+                    rec[var] = _date_or_value(r[2], self._terminal_store.get(var), i)
+            out.append(rec)
+        return out
 
     def get_annotated_output(self):
         return dict(
@@ -513,8 +671,8 @@ class Engine(BaseEngine):
                           n_envs=self.ctx.n, device=str(self.ctx.device), dtype=str(self.ctx.dtype)),
             environment=dict(host=socket.getfqdn(), user=getpass.getuser(),
                              timestamp=dt.datetime.today().isoformat(), python=sys.version),
-            output=dict(terminal_output=self._saved_terminal_output,
-                        summary_output=self._saved_summary_output,
+            output=dict(terminal_output=self.get_terminal_output(),
+                        summary_output=self.get_summary_output(),
                         output=[self.get_output_env(i) for i in range(self.ctx.n)]))
 
 
@@ -528,6 +686,42 @@ def _date_or_value(decl, t, i):
     return decode(decl, t, i)
 
 
-class CGMSEngine(Engine):
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("CGMSEngine is not available in batched PCSE")
+def _walk(*tops):
+    stack = [t for t in tops if t is not None]
+    while stack:
+        obj = stack.pop()
+        yield obj
+        stack.extend(obj.subSimObjects)
+
+
+def _tree_snapshot(*tops):
+    """References to all states, rates and hidden states of the component trees."""
+    out = []
+    for obj in _walk(*tops):
+        out.append((obj,
+                    obj.states.snapshot() if obj.states is not None else None,
+                    obj.rates.snapshot() if obj.rates is not None else None,
+                    obj._snapshot_hidden()))
+    return out
+
+
+def _tree_merge(snap, mask):
+    """Put the snapshot values back where ``mask`` is True (other envs keep their values)."""
+    from .base.states_rates import masked_merge
+    for obj, s, r, h in snap:
+        for tmpl, vals in ((obj.states, s), (obj.rates, r)):
+            if tmpl is None:
+                continue
+            decls = tmpl._decls
+            for name, v in vals.items():
+                if decls[name].kind == "object" or not isinstance(v, torch.Tensor):
+                    continue
+                cur = tmpl.__dict__.get(name)
+                if cur is v:
+                    continue
+                setattr(tmpl, name, masked_merge(mask, v, cur))
+        for k, v in h.items():
+            cur = obj.__dict__.get(k)
+            if cur is v or not isinstance(v, torch.Tensor):
+                continue
+            obj.__dict__[k] = masked_merge(mask, v, cur)

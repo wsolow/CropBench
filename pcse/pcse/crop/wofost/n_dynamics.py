@@ -1,19 +1,12 @@
 #!/usr/bin/env python
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), April 2024
-
-from pcse import exceptions as exc
-from pcse.traitlets import Float, Int, Instance
+from pcse.traitlets import Instance
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-    SimulationObject
-from pcse.util import AfgenTrait
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse.crop.wofost.n_demand_uptake import N_Demand_Uptake
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
+from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
+from pcse.batch.ops import where, safe_div
+
 
 class N_Crop_Dynamics(SimulationObject):
     """Implementation of overall N crop dynamics (batched)."""
@@ -121,5 +114,3 @@ class N_Crop_Dynamics(SimulationObject):
                        (self.NamountLVI + self.NamountSTI + self.NamountRTI + self.NamountSOI) -
                        (s.NamountLV + s.NamountST + s.NamountRT + s.NamountSO + s.NlossesTotal))
         self.ctx.check(~self._get_mask() | (abs(checksum) < 1.0), "N_Crop_Dynamics: N balance")
-
-

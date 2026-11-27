@@ -1,31 +1,26 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), January 2024
-
-import datetime
-
-from ..traitlets import Float, Instance, Unicode
+from ..traitlets import Instance
 import torch
 from ..batch.traits import Float as BFloat, Date as BDate, Enum as BEnum
 from ..batch.ops import tmin, tmax, where
 from pcse.crop.wofost.phenology import EMERGING
 from ..decorators import prepare_rates, prepare_states
-from ..base import ParamTemplate, StatesTemplate, RatesTemplate, \
-     SimulationObject
+from ..base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from .. import signals
-from .. import exceptions as exc
 from pcse.crop.wofost.phenology import DVS_Phenology as Phenology
 from pcse.crop.wofost.respiration import WOFOST_Maintenance_Respiration as MaintenanceRespiration
 from pcse.crop.wofost.stem_dynamics import WOFOST_Stem_Dynamics as Stem_Dynamics
 from pcse.crop.wofost.root_dynamics import WOFOST_Root_Dynamics as Root_Dynamics
 from pcse.crop.wofost.leaf_dynamics import WOFOST_Leaf_Dynamics_N as Leaf_Dynamics
-from pcse.crop.wofost.storage_organ_dynamics import WOFOST_Storage_Organ_Dynamics as \
-    Storage_Organ_Dynamics
+from pcse.crop.wofost.storage_organ_dynamics import WOFOST_Storage_Organ_Dynamics as Storage_Organ_Dynamics
 from pcse.crop.wofost.assimilation import WOFOST81_Assimilation as Assimilation
 from pcse.crop.wofost.partitioning import DVS_Partitioning_N as Partitioning
 from pcse.crop.wofost.evapotranspiration import EvapotranspirationWrapper as Evapotranspiration
 from pcse.crop.wofost.n_dynamics import N_Crop_Dynamics as N_crop
 from pcse.crop.wofost.n_stress import N_Stress as N_Stress
+
 
 class Wofost81(SimulationObject):
     """Top level object organizing the different components of the WOFOST crop
@@ -353,7 +348,8 @@ class Wofost81(SimulationObject):
         if mask is None:
             return
         s = self.states
-        dord = torch.full((self.ctx.n,), day.toordinal(), dtype=torch.int64, device=self.ctx.device)
+        dord = day.ord if hasattr(day, "ord") else \
+            torch.full((self.ctx.n,), day.toordinal(), dtype=torch.int64, device=self.ctx.device)
         s.DOF = torch.where(mask, dord, s.DOF)
         if finish_type is not None:
             s.FINISH_TYPE = torch.where(mask, finish_type, s.FINISH_TYPE)

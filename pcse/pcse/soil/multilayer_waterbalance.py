@@ -1,120 +1,13 @@
-from math import sqrt
-import numpy as np
-
-from ..traitlets import Float, Int, Instance, Bool
 from ..decorators import prepare_rates, prepare_states
-from ..util import limit
-from ..base import ParamTemplate, StatesTemplate, RatesTemplate, \
-     SimulationObject
+from ..base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from .. import exceptions as exc
 from .. import signals
-
-from .soil_profile import SoilProfile
-# ---- batched PCSE (CropBench 2026)
 import torch
-from ..batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Tensor as BTensor
+from ..batch.traits import Float as BFloat, Int as BInt, Tensor as BTensor
 from ..batch.ops import limit as blimit, tmin, tmax, where, safe_sqrt, seq_sum
 from ..batch.afgen import BatchAfgen
-from .soil_profile import BatchSoilProfile, ROOTED, PARTIALLY_ROOTED, POTENTIALLY_ROOTED, NEVER_ROOTED
+from .soil_profile import BatchSoilProfile, ROOTED, PARTIALLY_ROOTED, POTENTIALLY_ROOTED
 
-
-def _layer_afgen(t, il):
-    """The table of layer ``il`` of an (N, L, K) BatchAfgen."""
-    return BatchAfgen(t.x[:, il], t.y[:, il], t.n_valid[:, il])
-
-REFERENCE_TEST_RUN = False  # set by testing procedure
-
-class WaterBalanceLayered_PP(SimulationObject):
-    _default_RD = Float(10.)  # default rooting depth at 10 cm
-    _RDold = _default_RD
-    _RDM = Float(None)
-    
-    # Counter for Days-Dince-Last-Rain
-    DSLR = Float(1)
-    
-    # rainfall rate of previous day
-    RAINold = Float(0)
-
-    # placeholders for soil object and parameter provider
-    soil_profile = None
-
-    # Indicates that a new crop has started
-    crop_start = Bool(False)
-
-    class Parameters(ParamTemplate):
-        pass
-
-    class StateVariables(StatesTemplate):
-        SM = Instance(np.ndarray)
-        WC = Instance(np.ndarray)
-        WTRAT = Float(-99.)
-        EVST = Float(-99.)
-
-    class RateVariables(RatesTemplate):
-        EVS = Float(-99.)
-        WTRA = Float(-99.)
-
-    def initialize(self, day, kiosk, parvalues):
-        self.soil_profile = SoilProfile(parvalues)
-        parvalues._soildata["soil_profile"] = self.soil_profile
-
-        # Maximum rootable depth
-        self._RDM = self.soil_profile.get_max_rootable_depth()
-        self.soil_profile.validate_max_rooting_depth(self._RDM)
-
-        SM = np.zeros(len(self.soil_profile))
-        WC = np.zeros_like(SM)
-        for il, layer in enumerate(self.soil_profile):
-            SM[il] = layer.SMFCF
-            WC[il] = SM[il] * layer.Thickness
-        
-        WTRAT = 0.
-        EVST = 0.
-
-        states = { "WC": WC, "SM":SM, "EVST": EVST, "WTRAT": WTRAT}
-        self.rates = self.RateVariables(kiosk, publish="EVS")      
-        self.states = self.StateVariables(kiosk, publish=["WC", "SM", "EVST"], **states)
-
-    @prepare_rates
-    def calc_rates(self, day, drv):
-        r = self.rates
-        # Transpiration and maximum soil and surface water evaporation rates
-        # are calculated by the crop Evapotranspiration module.
-        # However, if the crop is not yet emerged then set TRA=0 and use
-        # the potential soil/water evaporation rates directly because there is
-        # no shading by the canopy.
-        if "TRA" not in self.kiosk:
-            r.WTRA = 0.
-            EVSMX = drv.ES0
-        else:
-            r.WTRA = self.kiosk["TRA"]
-            EVSMX = self.kiosk["EVSMX"]
-
-        # Actual evaporation rates
-
-        if self.RAINold >= 1:
-            # If rainfall amount >= 1cm on previous day assume maximum soil
-            # evaporation
-            r.EVS = EVSMX
-            self.DSLR = 1.
-        else:
-            # Else soil evaporation is a function days-since-last-rain (DSLR)
-            self.DSLR += 1
-            EVSMXT = EVSMX * (sqrt(self.DSLR) - sqrt(self.DSLR - 1))
-            r.EVS = min(EVSMX, EVSMXT + self.RAINold)
-
-        # Hold rainfall amount to keep track of soil surface wetness and reset self.DSLR if needed
-        self.RAINold = drv.RAIN
-        
-    @prepare_states
-    def integrate(self, day, delt=1.0):
-        self.states.SM = self.states.SM
-        self.states.WC = self.states.WC
-
-        # Accumulated transpiration and soil evaporation amounts
-        self.states.EVST += self.rates.EVS * delt
-        self.states.WTRAT += self.rates.WTRA * delt
-        
 
 class WaterBalanceLayered(SimulationObject):
     """Multi-layer water balance (batched; free drainage, no groundwater).
@@ -187,8 +80,12 @@ class WaterBalanceLayered(SimulationObject):
         sp = BatchSoilProfile(parvalues, ctx)
         self.soil_profile = sp
         parvalues.set_derived("soil_profile", sp)
-        self._mfp = [_layer_afgen(sp.MFPfromPF, il) for il in range(sp.L)]
-        self._smpf = [_layer_afgen(sp.SMfromPF, il) for il in range(sp.L)]
+        self._diff_pairs = (~sp.same_as_prev).any(dim=0).tolist()   # host-side, once
+        self._any_diff = any(self._diff_pairs[1:])
+        # tables of the upper / lower layer of every layer pair (il-1, il), shape (N, L-1, K)
+        pair = lambda t, a, b: BatchAfgen(t.x[:, a:b], t.y[:, a:b], t.n_valid[:, a:b])
+        self._mfp_up, self._mfp_lo = pair(sp.MFPfromPF, 0, sp.L - 1), pair(sp.MFPfromPF, 1, sp.L)
+        self._smpf_up, self._smpf_lo = pair(sp.SMfromPF, 0, sp.L - 1), pair(sp.SMfromPF, 1, sp.L)
 
         # Maximum rootable depth
         self._RDM = sp.max_rootable_depth()
@@ -262,9 +159,8 @@ class WaterBalanceLayered(SimulationObject):
         delt = 1.0
 
         # Update rooting setup if a new crop has started
-        if bool(self.crop_start.any()):
-            self._setup_new_crop(self.crop_start)
-            self.crop_start = self.crop_start & False
+        self._setup_new_crop(self.crop_start)        # masked, every day (no device sync)
+        self.crop_start = self.crop_start & False
 
         # Irrigation and rainfall
         r.RIRR = self._RIRR
@@ -304,27 +200,28 @@ class WaterBalanceLayered(SimulationObject):
 
         TSL = sp.Thickness
         WC = s.WC
-        EqualPotAmount = torch.zeros_like(s.SS)
+        # Limits for the flow between every pair of layers (il-1, il), computed for all pairs at
+        # once (they do not depend on the FlowMX recursion below), shape (N, L-1)
+        T1, T2 = TSL[:, :-1], TSL[:, 1:]
+        LIMWET_p = (T1 + T2) / (T1 / conductivity[:, :-1] + T2 / conductivity[:, 1:])
+        same = sp.same_as_prev[:, 1:]
+        # equal soil types: flow from the MFP difference
+        LIMDRY_p = 2.0 * (matricfluxpot[:, :-1] - matricfluxpot[:, 1:]) / (T1 + T2)
+        MeanSM = (WC[:, :-1] + WC[:, 1:]) / (T1 + T2)
+        EPA_p = WC[:, :-1] - T1 * MeanSM
+        if self._any_diff:   # static: some env has different soil types at a boundary
+            LIMDRY_diff, EPA_diff = self._flow_different_layers(pF, matricfluxpot, WC, TSL, ~same)
+            LIMDRY_p = where(same, LIMDRY_p, LIMDRY_diff)
+            EPA_p = where(same, EPA_p, EPA_diff)
+
         for il in reversed(range(L)):
             if il == 0:
                 LIMWET = sp.SurfaceConductivity
                 LIMDRY = torch.zeros_like(LIMWET)
             else:
-                LIMWET = (TSL[:, il-1]+TSL[:, il]) / (TSL[:, il-1]/conductivity[:, il-1] + TSL[:, il]/conductivity[:, il])
-                same = sp.same_as_prev[:, il]
-
-                # equal soil types: flow from the MFP difference
-                LIMDRY_same = 2.0 * (matricfluxpot[:, il-1]-matricfluxpot[:, il]) / (TSL[:, il-1]+TSL[:, il])
-                MeanSM = (WC[:, il-1] + WC[:, il]) / (TSL[:, il-1]+TSL[:, il])
-                EPA_same = WC[:, il-1] - TSL[:, il-1] * MeanSM
-
-                if bool((~same).any()):
-                    LIMDRY_diff, EPA_diff = self._flow_different_layers(il, pF, matricfluxpot, WC, TSL, ~same)
-                else:
-                    LIMDRY_diff, EPA_diff = LIMDRY_same, EPA_same
-                LIMDRY = where(same, LIMDRY_same, LIMDRY_diff)
-                EPA_new = where(same, EPA_same, EPA_diff)
-                EqualPotAmount = where(LIMDRY < 0.0, EPA_new, EqualPotAmount)
+                LIMWET = LIMWET_p[:, il-1]
+                LIMDRY = LIMDRY_p[:, il-1]
+                EqualPotAmount = EPA_p[:, il-1]
 
             FlowDown = torch.ones_like(LIMDRY, dtype=torch.bool)
             neg = LIMDRY < 0.0
@@ -395,19 +292,20 @@ class WaterBalanceLayered(SimulationObject):
         RDSOS = where(is_oxygen_stress, where(s.DSOS < 4, 1., 0.), -s.DSOS)
         r.DSOS = RDSOS   # undeclared rate attribute, as in scalar PCSE
 
-    def _flow_different_layers(self, il, pF, mfp, WC, TSL, need):
-        """LIMDRY and the equal-potential amount between two layers with different soil types
-        (two bisection searches, vectorized with per-element convergence)."""
-        il1, il2 = il - 1, il
-        PF1, PF2 = pF[:, il1], pF[:, il2]
-        MFP1, MFP2 = mfp[:, il1], mfp[:, il2]
+    def _flow_different_layers(self, pF, mfp, WC, TSL, need):
+        """LIMDRY and the equal-potential amount for all layer pairs (il-1, il) with different
+        soil types: two bisection searches with a fixed number of iterations (converged elements
+        are frozen, so the result equals the scalar early exit), vectorised over (N, L-1)."""
+        PF1, PF2 = pF[:, :-1], pF[:, 1:]
+        MFP1, MFP2 = mfp[:, :-1], mfp[:, 1:]
+        T1, T2 = TSL[:, :-1], TSL[:, 1:]
         done = ~need
         Flow1 = torch.zeros_like(PF1)
         Flow2 = torch.zeros_like(PF1)
         for z in range(self.MaxFlowIter):
             PFx = (PF1 + PF2) / 2.0
-            F1 = 2.0 * (+ MFP1 - self._mfp[il1](PFx)) / TSL[:, il1]
-            F2 = 2.0 * (- MFP2 + self._mfp[il2](PFx)) / TSL[:, il2]
+            F1 = 2.0 * (+ MFP1 - self._mfp_up(PFx)) / T1
+            F2 = 2.0 * (- MFP2 + self._mfp_lo(PFx)) / T2
             nd = ~done
             Flow1 = where(nd, F1, Flow1)
             Flow2 = where(nd, F2, Flow2)
@@ -416,23 +314,21 @@ class WaterBalanceLayered(SimulationObject):
             PF2 = where(upd & (abs(F1) > abs(F2)), PFx, PF2)
             PF1 = where(upd & (abs(F1) < abs(F2)), PFx, PF1)
             done = done | conv
-            if bool(done.all()):
-                break
-        self.ctx.check(done, "WaterBalanceLayered: LIMDRY flow iteration failed")
+        self.ctx.check(done.all(dim=1), "WaterBalanceLayered: LIMDRY flow iteration failed")
         LIMDRY = (Flow1 + Flow2) / 2.0
 
         need2 = need & (LIMDRY < 0.0)
-        Eq1 = -WC[:, il2]
+        Eq1 = -WC[:, 1:]
         Eq2 = torch.zeros_like(Eq1)
         EPA = torch.zeros_like(Eq1)
         done = ~need2
         for z in range(self.MaxFlowIter):
             E = (Eq1 + Eq2) / 2.0
-            SM1 = (WC[:, il1] - E) / TSL[:, il1]
-            SM2 = (WC[:, il2] + E) / TSL[:, il2]
+            SM1 = (WC[:, :-1] - E) / T1
+            SM2 = (WC[:, 1:] + E) / T2
             # NB: scalar PCSE evaluates SMfromPF at soil moisture values here (kept as is)
-            P1 = self._smpf[il1](SM1)
-            P2 = self._smpf[il2](SM2)
+            P1 = self._smpf_up(SM1)
+            P2 = self._smpf_lo(SM2)
             nd = ~done
             EPA = where(nd, E, EPA)
             conv = abs(Eq1 - Eq2) < self.TinyFlow
@@ -441,9 +337,7 @@ class WaterBalanceLayered(SimulationObject):
             Eq2 = where(upd & gt, E, Eq2)
             Eq1 = where(upd & ~gt, E, Eq1)
             done = done | conv
-            if bool(done.all()):
-                break
-        self.ctx.check(done, "WaterBalanceLayered: limiting amount iteration in dry flow failed")
+        self.ctx.check(done.all(dim=1), "WaterBalanceLayered: limiting amount iteration in dry flow failed")
         return LIMDRY, EPA
 
     @prepare_states
@@ -549,5 +443,3 @@ class WaterBalanceLayered(SimulationObject):
         if kind == "H" and name == "soil_profile":
             return self.soil_profile.layer_dicts(i, self._status, self._Wtop, self._Wpot, self._Wund)
         return None
-
-

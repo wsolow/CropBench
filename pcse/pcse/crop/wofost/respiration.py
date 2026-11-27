@@ -1,16 +1,10 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-from pcse.traitlets import Float, Int, Instance, Dict
-from pcse.decorators import prepare_rates, prepare_states
+from pcse.decorators import prepare_rates
 from pcse.base import ParamTemplate, SimulationObject, RatesTemplate
-from pcse.util import AfgenTrait
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
+from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
+
 
 class WOFOST_Maintenance_Respiration(SimulationObject):
     """Maintenance respiration in WOFOST (batched)."""
@@ -44,5 +38,3 @@ class WOFOST_Maintenance_Respiration(SimulationObject):
         TEFF = p.Q10**((drv.TEMP-25.)/10.)
         self.rates.PMRES = RMRES * TEFF
         return self.rates.PMRES
-
-

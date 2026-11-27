@@ -4,8 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["pcse", "pcse.batch", "pcse.conf", "pcse.base", "pcse.crop", "pcse.crop.wofost",
-            "pcse.input", "pcse.settings", "pcse.soil", "pcse.tests",
-            "pcse.tests.test_data"]
+            "pcse.input", "pcse.settings", "pcse.soil"]
+
+[tool.setuptools.package-data]
+pcse = ["conf/*.conf", "tests/test_data/*"]
 
 [project]
 name = "pcse"

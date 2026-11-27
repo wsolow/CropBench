@@ -67,7 +67,8 @@ def snapshot(engine):
     from pcse.batch.traits import decode
     ctx = engine.ctx
     n = ctx.n
-    rows = [{"day": engine.day.isoformat()} for _ in range(n)]
+    dates = engine.day.dates()        # per-environment dates
+    rows = [{"day": dates[i].isoformat()} for i in range(n)]
     crop_on = ctx.masks["crop"].tolist()
     idsl = None
     for path, obj in _walk(engine):
@@ -113,7 +114,7 @@ def snapshot(engine):
         for i in range(n):
             rows[i][f"drv|{k}"] = float(v[i]) if isinstance(v, torch.Tensor) else v
     for i in range(n):
-        rows[i]["drv|DAY"] = drv.DAY.isoformat()
+        rows[i]["drv|DAY"] = dates[i].isoformat()
     return rows
 
 
@@ -127,11 +128,13 @@ def run_group(config, group, dtype=torch.float64, device="cpu", record=True, sce
     if record:
         for i, r in enumerate(snapshot(eng)):
             traces[i].append(r)
-    while not eng.flag_terminate:
+    while eng.timer.any_running():
+        done_before = eng.terminated.tolist()
         eng._run()
         if record:
             for i, r in enumerate(snapshot(eng)):
-                traces[i].append(r)
+                if not done_before[i]:          # rows up to and including the env's terminate day
+                    traces[i].append(r)
     dfs = [pd.DataFrame(t) for t in traces] if record else None
     return eng, scs, dfs
 

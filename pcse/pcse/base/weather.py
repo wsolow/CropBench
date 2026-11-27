@@ -417,42 +417,87 @@ class BatchDrivingVariables(object):
 
 
 class BatchWeatherDataProvider(object):
-    """Batched weather: one scalar WeatherDataProvider shared by all envs (shared weather),
-    or a list of N providers (per-env weather on a shared calendar).
+    """Batched weather from one location, with a different date (year) per environment.
 
-    Returns ``BatchDrivingVariables`` with (N,) tensors on the batch device/dtype. Results are
-    cached per day.
+    At construction every available day of the (cached) scalar ``provider`` is loaded once into
+    a device table of shape (D, V) indexed by date, plus a validity mask (missing days). A call
+    with a ``BatchDate`` gathers the rows of each environment's date: ``drv.RAIN``, ``drv.TMAX``,
+    ... are (N,) tensors that differ per environment (repeated years are allowed). No per-day host
+    work or host->device transfer happens.
+
+    The scalar providers keep their on-disk caches unchanged.
     """
     fields = WeatherDataContainer.sitevar + WeatherDataContainer.required + WeatherDataContainer.optional
 
     def __init__(self, provider, ctx):
-        self.ctx = ctx
-        self.providers = provider if isinstance(provider, (list, tuple)) else None
-        self.provider = None if self.providers is not None else provider
-        if self.providers is not None and len(self.providers) != ctx.n:
-            raise exc.PCSEError("Need one weather provider per environment")
-        self._cache = {}
-
-    def __call__(self, day):
         import torch
-        if day in self._cache:
-            return self._cache[day]
-        ctx = self.ctx
-        if self.provider is not None:
-            wdc = self.provider(day)
-            vals = {k: getattr(wdc, k) for k in self.fields if hasattr(wdc, k)}
-            vals.update({k: v for k, v in getattr(wdc, "__dict__", {}).items()})
-            fields = {k: torch.full((ctx.n,), float(v), dtype=ctx.dtype, device=ctx.device)
-                      for k, v in vals.items() if isinstance(v, (int, float))}
-        else:
-            wdcs = [p(day) for p in self.providers]
-            keys = [k for k in self.fields if all(hasattr(w, k) for w in wdcs)]
-            keys += [k for k in getattr(wdcs[0], "__dict__", {}) if all(k in getattr(w, "__dict__", {}) for w in wdcs)]
-            fields = {k: torch.tensor([float(getattr(w, k)) for w in wdcs], dtype=ctx.dtype, device=ctx.device)
-                      for k in keys}
-        drv = BatchDrivingVariables(day, **fields)
-        self._cache[day] = drv
-        return drv
+        if isinstance(provider, (list, tuple)):
+            uniq = {id(p) for p in provider}
+            if len(uniq) != 1:
+                raise NotImplementedError("Per-environment weather providers (different locations) are not "
+                                          "supported yet; use one provider (one location, different years).")
+            provider = provider[0]
+        self.provider = provider
+        self.ctx = ctx
+        days = sorted({k[0] for k in provider.store.keys()})
+        if not days:
+            raise exc.PCSEError("Weather provider holds no data")
+        self.first, self.last = days[0], days[-1]
+        self.base = self.first.toordinal()
+        D = (self.last - self.first).days + 1
+        # variables present on every available day
+        conts = {d: provider(d) for d in days}
+        names = None
+        for wdc in conts.values():
+            have = {k for k in self.fields if hasattr(wdc, k) and isinstance(getattr(wdc, k), (int, float))}
+            have |= {k for k, v in getattr(wdc, "__dict__", {}).items() if isinstance(v, (int, float))}
+            names = have if names is None else names & have
+        self.names = sorted(names)
+        import math
+        table = [[math.nan] * len(self.names) for _ in range(D)]
+        valid = [False] * D
+        for d, wdc in conts.items():
+            j = d.toordinal() - self.base
+            table[j] = [float(getattr(wdc, k)) for k in self.names]
+            valid[j] = True
+        self.table = torch.tensor(table, dtype=ctx.dtype, device=ctx.device)
+        self.valid = torch.tensor(valid, dtype=torch.bool, device=ctx.device)
+        self._valid_host = valid
+        self._col = {k: i for i, k in enumerate(self.names)}
+
+    # ------------------------------------------------------------------ queries
+    def available(self, start, end):
+        """True if every day of [start, end] has weather."""
+        a, b = start.toordinal() - self.base, end.toordinal() - self.base
+        return a >= 0 and b < len(self._valid_host) and all(self._valid_host[a:b + 1])
+
+    def valid_year_shifts(self, start, end):
+        """Whole-year shifts dy such that the season [start, end] moved by dy years has complete
+        weather (dy = 0 included if available). Used to pick new seasons on reset."""
+        from ..agromanager import _shift_date
+        out = []
+        for y in range(self.first.year - end.year, self.last.year - start.year + 1):
+            if self.available(_shift_date(start, y), _shift_date(end, y)):
+                out.append(y)
+        return out
+
+    def sample_year_shifts(self, start, end, n, generator=None):
+        """n random valid whole-year shifts of the season [start, end] (repeats allowed)."""
+        import torch
+        cands = self.valid_year_shifts(start, end)
+        if not cands:
+            raise exc.PCSEError("No year with a complete season of weather data")
+        idx = torch.randint(len(cands), (n,), generator=generator).tolist()
+        return [cands[i] for i in idx]
+
+    # ------------------------------------------------------------------ daily call
+    def __call__(self, day):
+        idx = (day.ord - self.base).clamp(0, self.table.shape[0] - 1)
+        self.ctx.check(self.valid[idx] & (day.ord >= self.base) &
+                       (day.ord - self.base < self.table.shape[0]), "Weather: no data for date")
+        rows = self.table[idx]                      # (N, V): one gather per day
+        fields = {k: rows[:, j] for k, j in self._col.items()}
+        return BatchDrivingVariables(day, **fields)
 
     def __str__(self):
-        return "BatchWeatherDataProvider(%s)" % (self.provider if self.provider is not None else "per-env")
+        return "BatchWeatherDataProvider(%s, %s..%s)" % (type(self.provider).__name__, self.first, self.last)

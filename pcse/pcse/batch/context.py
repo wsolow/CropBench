@@ -92,3 +92,51 @@ def date_to_ord(d):
 def ord_to_date(o):
     o = int(o)
     return None if o < 0 else dt.date.fromordinal(o)
+
+
+class BatchCalendar:
+    """Day-of-year and year lookup tables for an ordinal range (built once at engine setup), so
+    that per-environment dates can be decoded on the device without host transfers."""
+
+    def __init__(self, first, last, device):
+        self.base = first.toordinal()
+        n = last.toordinal() - self.base + 1
+        days = [dt.date.fromordinal(self.base + i) for i in range(n)]
+        self.doy = torch.tensor([d.timetuple().tm_yday for d in days], dtype=torch.int64, device=device)
+        self.year = torch.tensor([d.year for d in days], dtype=torch.int64, device=device)
+        self.first, self.last = first, last
+
+    def contains(self, d):
+        return self.first <= d <= self.last
+
+
+class BatchDate:
+    """Per-environment dates (one calendar day per env), passed as ``day`` to all components.
+
+    * ``ord``: proleptic ordinals (int64 tensor (N,))
+    * ``doy``: day of year (int64 (N,)), ``year`` (int64 (N,))
+    * ``dates()``: Python dates (host transfer; for outputs and messages only)
+    """
+
+    def __init__(self, ords, calendar, host=None):
+        self.ord = ords
+        self.host = host          # list of the same ordinals on the host (maintained by the Timer)
+        self._cal = calendar
+        idx = (ords - calendar.base).clamp(0, calendar.doy.shape[0] - 1)
+        self.doy = calendar.doy[idx]
+        self.year = calendar.year[idx]
+
+    def dates(self):
+        ords = self.host if self.host is not None else self.ord.tolist()
+        return [dt.date.fromordinal(int(o)) for o in ords]
+
+    def toordinal(self):
+        return self.ord
+
+    def __add__(self, days):
+        return BatchDate(self.ord + int(days), self._cal,
+                         None if self.host is None else [o + int(days) for o in self.host])
+
+    def __repr__(self):
+        ds = self.dates()
+        return "BatchDate(%s .. %s, N=%i)" % (min(ds), max(ds), len(ds))

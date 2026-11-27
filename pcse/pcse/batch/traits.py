@@ -185,9 +185,8 @@ class Afgen(Decl):
 def from_traitlet(tr_obj):
     """Map a (pcse) traitlets declaration to a batch declaration (for unconverted syntax)."""
     import traitlets_pcse as tr
-    from ..util import AfgenTrait as _ScalarAfgenTrait
     name = type(tr_obj).__name__
-    if isinstance(tr_obj, _ScalarAfgenTrait) or name == "AfgenTrait":
+    if name == "AfgenTrait":
         return Afgen()
     if isinstance(tr_obj, tr.Bool):
         return Bool(tr_obj.default_value)

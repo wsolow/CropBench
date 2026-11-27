@@ -47,7 +47,7 @@ class SimulationObject(HasTraits, DispatcherObject):
         HasTraits.__init__(self, *args, **kwargs)
 
         # Check that day variable is specified
-        if not isinstance(day, date):
+        if not (isinstance(day, date) or hasattr(day, "ord")):   # date or BatchDate
             this = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
             msg = ("%s should be instantiated with the simulation start " +
                    "day as first argument!")

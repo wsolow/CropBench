@@ -32,8 +32,9 @@ class BatchedEngine(Protocol):
         """Bool (N,): the simulation of that env has ended (per-env flag_terminate)."""
 
     def reset(self, mask: torch.Tensor) -> None:
-        """Re-initialize the envs where ``mask`` is True. The batched PCSE engine has a shared
-        calendar, so only a full reset (all envs) is supported; partial masks raise."""
+        """Re-initialize the envs where ``mask`` is True (the others continue untouched). The
+        batched PCSE engine restarts them in a random year with complete weather (per-field
+        clocks; ``torch.manual_seed`` makes the choice reproducible)."""
 
     def apply_action(self, signal: str, **kwargs: Any) -> None:
         """Queue a management signal (tensor payloads) for the next step; it is dispatched after

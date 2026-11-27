@@ -31,7 +31,7 @@ def _simulate(overrides=None, irr=None, nfert=None, detach_every=None):
     n = eng.ctx.n
     k = 0
     while not eng.flag_terminate:
-        if eng.day == ACTION_DAY - dt.timedelta(days=1):
+        if eng.day.dates()[0] == ACTION_DAY - dt.timedelta(days=1):
             if irr is not None:
                 eng.apply_action(signals.irrigate, amount=irr, efficiency=torch.full((n,), 0.8, dtype=DT))
             if nfert is not None:

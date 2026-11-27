@@ -1,18 +1,10 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs, January 2024
-
-from pcse.traitlets import Float, Int, Instance
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.util import limit
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-    SimulationObject, VariableKiosk
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from pcse.batch.traits import Float as BFloat
+
 
 class WOFOST_Storage_Organ_Dynamics(SimulationObject):
     """Implementation of storage organ dynamics (batched)."""
@@ -75,5 +67,3 @@ class WOFOST_Storage_Organ_Dynamics(SimulationObject):
 
         # Calculate Pod Area Index (SAI)
         states.PAI = states.WSO * params.SPA
-
-

@@ -18,8 +18,9 @@ See `CropBench/PLAN_batched_pcse.md` and `CropBench/tests/`.
 | `Wofost81_PP`, `Wofost81_WLP_CWB`, `Wofost81_NWLP_CWB_CNB` (classic soil) | Other models (WOFOST 7.x, LINTUL, LINGRA, ALCEPAS, winterkill): set aside |
 | `Wofost81_WLP_MLWB`, `Wofost81_NWLP_MLWB_CNB`, `Wofost81_NWLP_MLWB_SNOMIN` (layered soil) | Crop rotations (one crop calendar per environment) |
 | Per-env parameters (crops, varieties, soils, sites) and management | Environments without a crop calendar (fallow-only) |
-| Timed events, state events (crossing detection), crop residues (SNOMIN) | Per-env calendars/weather locations (shared calendar for now) |
-| float32 (default) / float64, CPU / CUDA | Per-env `reset(mask)` (needs per-env clocks; full reset works) |
+| Timed events, state events (crossing detection), crop residues (SNOMIN) | Per-env weather *locations* (one weather provider per batch) |
+| Per-field clocks: different start dates/years per field, multi-year weather | Changing a field's crop/variety on reset |
+| Partial resets `reset(mask, years=...)`; float32 (default) / float64, CPU / CUDA | |
 
 ## Quick start
 
@@ -29,7 +30,8 @@ from pcse.models import Wofost81_NWLP_CWB_CNB
 from pcse import signals
 
 # one ParameterProvider and one agromanagement definition per field (or a single one shared by
-# all), one weather provider shared by all fields (same calendar)
+# all), one weather provider (one location) shared by all fields; agromanagements may be in
+# different years: every field has its own clock
 eng = Wofost81_NWLP_CWB_CNB(parameterproviders, weatherdataprovider, agromanagements,
                             device="cuda", dtype=torch.float32)
 eng.run_till_terminate()
@@ -67,6 +69,28 @@ calculation, the same as scheduled events. An amount of 0 is a no-op. Payload te
 require gradients. An optional `mask=` restricts an action to some fields. `pcse_gym.WofostEnv`
 uses this API.
 
+### Per-field clocks, multi-year weather and partial resets
+
+```python
+eng.day                       # BatchDate: .ord / .doy / .year are (N,) int64 tensors, .dates() on the host
+eng.drv.RAIN                  # (N,): each field gets the weather of its own date
+eng.reset(done_mask)                          # restart finished fields in random valid years
+eng.reset(mask, years=1991)                   # ... in a given year (or a list of N years)
+eng.reset(mask, agromanagement=new_defs)      # ... with new definitions (same crop per field)
+eng.weatherdataprovider.valid_year_shifts(start, end)   # years with complete weather
+```
+
+* At engine setup the weather provider's days (e.g. 1976-1999) are loaded **once** into a device
+  table `(D, V)`; each day costs one gather `table[day.ord - first]`. No per-day host work or
+  host-to-device copy. The scalar providers and their on-disk caches are unchanged.
+* `reset(mask, ...)` shifts the field's original agromanagement by whole years (29 Feb becomes
+  28 Feb). It restores the field's soil, crop, management schedule and clock to the initial
+  state, runs that field's start-of-season step, and clears its summary, terminal and daily
+  output. The other fields are bit-identical to an engine without the reset (tested). The reset
+  costs host work, but the daily loop stays sync-free.
+* The capacities fixed at construction (SNOMIN amendment rows, leaf class buffer length) bound
+  what a reset may introduce. Reset raises if a new definition needs more.
+
 ## Design (short)
 
 * `pcse.batch`: `BatchContext` (N, device, dtype, activity masks, model-check register),
@@ -84,8 +108,13 @@ uses this API.
   CROP_START (`crop.reset(day, mask)`, in the scalar initialisation order). After CROP_FINISH the
   field's crop is inactive rather than deleted. Soil modules use the explicit `crop` /
   `crop_growing` masks instead of kiosk membership tests.
-* **Signals** carry tensor payloads and a `mask`. Lifecycle signals are sent only when some field
-  is affected.
+* **Signals** carry tensor payloads and a `mask`. They are sent every step with masks (no
+  device-to-host syncs in the daily loop). CROP_START is sent only on steps where the host-known
+  calendar has a sowing or emergence.
+* **Clocks**: shared step counter, per-field date (`BatchDate`). The Timer keeps host copies of
+  the dates (end dates are known), so loop control needs no device sync. The AgroManager compares
+  per-field date tensors: crop calendars, timed events as padded `(N, E)` ordinal tables per signal
+  group, and state-event windows. `astro`/`daylength`/phenology use the per-field day of year.
 * **Model checks** (water, carbon and N balances, asserts) are recorded per field in
   `eng.ctx.violations`. With `eng.ctx.debug = True` they raise.
 

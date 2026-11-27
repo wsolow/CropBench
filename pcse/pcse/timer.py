@@ -8,6 +8,7 @@ from .base import dispatcher
 from .base import AncillaryObject, VariableKiosk
 from .traitlets import HasTraits, Instance, Bool, Int, Enum
 from . import signals
+from . import exceptions as exc
 from .util import is_a_dekad, is_a_month, is_a_week
 
 
@@ -44,65 +45,74 @@ class Timer(AncillaryObject):
     first_call = Bool(True)
     _in_crop_cycle = Bool()
 
-    def initialize(self, kiosk, start_date, end_date, mconf):
-        """
-        :param kiosk: The VariableKiosk (carries the BatchContext)
-        :param start_date: shared start date of the simulation
-        :param end_date: end date, a date or a list of N dates (one per environment); the
-            TERMINATE signal is sent with a mask of the environments whose end date is reached.
-        :param mconf: A ConfigurationLoader object (OUTPUT_INTERVAL, OUTPUT_VARS, ...)
+    def __setattr__(self, attr, value):
+        if self.has_trait(attr) or attr.startswith("_trait"):
+            HasTraits.__setattr__(self, attr, value)
+        else:
+            object.__setattr__(self, attr, value)
+
+    def initialize(self, kiosk, start_dates, end_dates, mconf, calendar):
+        """Per-environment clocks on a shared step counter.
+
+        :param start_dates, end_dates: lists of N dates
+        :param calendar: ``BatchCalendar`` for decoding dates on the device
         """
         import torch
         self.kiosk = kiosk
-        self.start_date = start_date
         ctx = kiosk.ctx
-        ends = end_date if isinstance(end_date, (list, tuple)) else [end_date] * ctx.n
-        self.end_date = max(ends)
-        self._end_ord = torch.tensor([d.toordinal() for d in ends], dtype=torch.int64, device=ctx.device)
-        self.current_date = start_date
+        self.calendar = calendar
+        self._start_host = [d.toordinal() for d in start_dates]
+        self._end_host = [d.toordinal() for d in end_dates]
+        self._ord_host = list(self._start_host)
+        self._ord = torch.tensor(self._ord_host, dtype=torch.int64, device=ctx.device)
+        self._end_ord = torch.tensor(self._end_host, dtype=torch.int64, device=ctx.device)
         self.generate_output = bool(mconf.OUTPUT_VARS)
-        self.interval_type = mconf.OUTPUT_INTERVAL.lower()
-        self.output_weekday = mconf.OUTPUT_WEEKDAY
+        if mconf.OUTPUT_INTERVAL.lower() != "daily":
+            raise exc.PCSEError("Batched PCSE supports OUTPUT_INTERVAL = 'daily' only")
         self.interval_days = mconf.OUTPUT_INTERVAL_DAYS
         self.time_step = datetime.timedelta(days=1)
 
+    @property
+    def end_date(self):
+        return datetime.date.fromordinal(max(self._end_host))
+
+    def any_running(self):
+        """Host-side: some environment has not reached its end date."""
+        return any(o < e for o, e in zip(self._ord_host, self._end_host))
+
+    def current(self):
+        from .batch.context import BatchDate
+        return BatchDate(self._ord, self.calendar, list(self._ord_host))
+
+    def reset_envs(self, mask_host, start_dates, end_dates):
+        """Restart the clocks of the envs in ``mask_host`` (list of bool) at new start dates."""
+        import torch
+        for i, m in enumerate(mask_host):
+            if m:
+                self._start_host[i] = start_dates[i].toordinal()
+                self._end_host[i] = end_dates[i].toordinal()
+                self._ord_host[i] = self._start_host[i]
+        dev = self._ord.device
+        mt = torch.tensor(mask_host, dtype=torch.bool, device=dev)
+        self._ord = torch.where(mt, torch.tensor(self._ord_host, dtype=torch.int64, device=dev), self._ord)
+        self._end_ord = torch.tensor(self._end_host, dtype=torch.int64, device=dev)
+
     def __call__(self):
-        # On first call only return the current date, do not increase time
         if self.first_call is True:
             self.first_call = False
-            self.logger.debug("Model time at first call: %s" % self.current_date)
         else:
-            self.current_date += self.time_step
+            self._ord = self._ord + 1
+            self._ord_host = [o + 1 for o in self._ord_host]
             self.day_counter += 1
-            self.logger.debug("Model time updated to: %s" % self.current_date)
 
-        # Check if output should be generated
-        output = False
-        if self.generate_output:
-            if self.interval_type == "daily":
-                if (self.day_counter % self.interval_days) == 0:
-                    output = True
-            elif self.interval_type == "weekly":
-                if is_a_week(self.current_date, self.output_weekday):
-                    output = True
-            elif self.interval_type == "dekadal":
-                if is_a_dekad(self.current_date):
-                    output = True
-            elif self.interval_type == "monthly":
-                if is_a_month(self.current_date):
-                    output = True
-
-        # Send output signal if True
-        if output:
+        if self.generate_output and (self.day_counter % self.interval_days) == 0:
             self._send_signal(signal=signals.output)
 
-        # Environments whose end date is reached terminate
-        term = self._end_ord <= self.current_date.toordinal()
-        if self.current_date >= self.end_date or bool(term.any()):
-            self.logger.info("Reached end of simulation period as specified by END_DATE.")
-            self._send_signal(signal=signals.terminate, mask=term)
+        # environments that reached their end date terminate (masked, no device sync)
+        if any(o >= e for o, e in zip(self._ord_host, self._end_host)):
+            self._send_signal(signal=signals.terminate, mask=self._ord >= self._end_ord)
 
-        return self.current_date, float(self.time_step.days)
+        return self.current(), float(self.time_step.days)
 
 
 def simple_test():

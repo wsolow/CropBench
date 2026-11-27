@@ -2,27 +2,32 @@
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
 # Batched/tensor version for CropBench (2026).
-"""Phenological development (DVS) including vernalisation, batched.
-
-Stages are integer codes: 0 emerging, 1 vegetative, 2 reproductive, 3 mature.
-"""
 import torch
-
 from pcse.traitlets import Instance
 from pcse.batch.traits import Float, Bool, Date, Enum, Afgen as AfgenTrait
 from pcse.batch.ops import limit, where, safe_div
 from pcse.batch.astro import daylength
 from pcse.decorators import prepare_rates, prepare_states
-from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, \
-     SimulationObject, VariableKiosk
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse import signals
-from pcse import exceptions as exc
+
+
+"""Phenological development (DVS) including vernalisation, batched.
+
+Stages are integer codes: 0 emerging, 1 vegetative, 2 reproductive, 3 mature.
+"""
+
 
 STAGES = ["emerging", "vegetative", "reproductive", "mature"]
+
+
 EMERGING, VEGETATIVE, REPRODUCTIVE, MATURE = range(4)
 
 
 def _day_ord(ctx, day):
+    """Per-environment date ordinals of ``day`` (a BatchDate; a datetime.date is broadcast)."""
+    if hasattr(day, "ord"):
+        return day.ord
     return torch.full((ctx.n,), day.toordinal(), dtype=torch.int64, device=ctx.device)
 
 
@@ -210,16 +215,14 @@ class DVS_Phenology(SimulationObject):
                               torch.where(veg, torch.full_like(stage, REPRODUCTIVE),
                                           torch.where(rep, torch.full_like(stage, MATURE), stage)))
 
-        if bool((em & active).any()):
-            self._send_signal(signals.crop_emerged, mask=em & active)
         endtype_ok = (p.CROP_END_TYPE == signals.CROP_END_TYPES.index("maturity")) | \
                      (p.CROP_END_TYPE == signals.CROP_END_TYPES.index("earliest"))
         fin = rep & endtype_ok & active
-        if bool(fin.any()):
-            ftype = torch.full((ctx.n,), signals.FINISH_TYPES.index("maturity"), dtype=torch.int64,
-                               device=ctx.device)
-            self._send_signal(signal=signals.crop_finish, day=day, mask=fin,
-                              finish_type=ftype, crop_delete=True)
+        # always sent (masked): no device sync
+        ftype = torch.full((ctx.n,), signals.FINISH_TYPES.index("maturity"), dtype=torch.int64,
+                           device=ctx.device)
+        self._send_signal(signal=signals.crop_finish, day=day, mask=fin,
+                          finish_type=ftype, crop_delete=True)
 
     def _on_CROP_FINISH(self, day, mask=None, finish_type=None):
         """Day of harvest (DOH) for envs finished by harvest/earliest."""
@@ -234,4 +237,3 @@ class DVS_Phenology(SimulationObject):
         self._reset_self(day, mask)
         if self.vernalisation is not None:
             self.vernalisation.reset(day, mask)
-

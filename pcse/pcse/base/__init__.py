@@ -10,7 +10,7 @@ from .variablekiosk import VariableKiosk
 from .engine import BaseEngine
 from .parameter_providers import ParameterProvider, MultiCropDataProvider, BatchParameterProvider
 from .simulationobject import SimulationObject, AncillaryObject
-from .states_rates import StatesTemplate, RatesTemplate, StatesWithImplicitRatesTemplate, ParamTemplate
+from .states_rates import StatesTemplate, RatesTemplate, ParamTemplate
 from .weather import WeatherDataContainer, WeatherDataProvider, BatchWeatherDataProvider, BatchDrivingVariables
 from .dispatcher import DispatcherObject
 from .config_loader import ConfigurationLoader

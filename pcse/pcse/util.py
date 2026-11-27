@@ -11,8 +11,6 @@ import tempfile
 import logging
 from math import log10, cos, sin, asin, sqrt, exp, pi, radians
 from collections import namedtuple
-from bisect import bisect_left
-import sqlite3
 if sys.version_info > (3,8):
     from collections.abc import Iterable
 else:
@@ -20,7 +18,6 @@ else:
 
 import dotmap
 from . import exceptions as exc
-from .traitlets import TraitType
 
 Celsius2Kelvin = lambda x: x + 273.16
 hPa2kPa = lambda x: x/10.
@@ -601,97 +598,8 @@ def astro(day, latitude, radiation, _cache={}):
     return retvalue
 
 
-class Afgen(object):
-    """Emulates the AFGEN function in WOFOST.
-
-    :param tbl_xy: List or array of XY value pairs describing the function
-        the X values should be mononically increasing.
-
-    Returns the interpolated value provided with the
-    absicca value at which the interpolation should take place.
-
-    example::
-
-        >>> tbl_xy = [0,0,1,1,5,10]
-        >>> f =  Afgen(tbl_xy)
-        >>> f(0.5)
-        0.5
-        >>> f(1.5)
-        2.125
-        >>> f(5)
-        10.0
-        >>> f(6)
-        10.0
-        >>> f(-1)
-        0.0
-    """
-
-    def _check_x_ascending(self, tbl_xy):
-        """Checks that the x values are strictly ascending.
-
-        Also truncates any trailing (0.,0.) pairs as a results of data coming
-        from a CGMS database.
-        """
-        x_list = tbl_xy[0::2]
-        y_list = tbl_xy[1::2]
-        n = len(x_list)
-
-        # Check if x range is ascending continuously
-        rng = list(range(1, n))
-        x_asc = [True if (x_list[i] > x_list[i-1]) else False for i in rng]
-
-        # Check for breaks in the series where the ascending sequence stops.
-        # Only 0 or 1 breaks are allowed. Use the XOR operator '^' here
-        sum_break = sum([1 if (x0 ^ x1) else 0 for x0,x1 in zip(x_asc, x_asc[1:])])
-        if sum_break == 0:
-            x = x_list
-            y = y_list
-        elif sum_break == 1:
-            x = [x_list[0]]
-            y = [y_list[0]]
-            for i,p in zip(rng, x_asc):
-                if p is True:
-                    x.append(x_list[i])
-                    y.append(y_list[i])
-        else:
-            msg = ("X values for AFGEN input list not strictly ascending: %s"
-                   % x_list)
-            raise ValueError(msg)
-
-        return x, y
-
-    def __init__(self, tbl_xy):
-
-        x_list, y_list = self._check_x_ascending(tbl_xy)
-        x_list = self.x_list = list(map(float, x_list))
-        y_list = self.y_list = list(map(float, y_list))
-        intervals = list(zip(x_list, x_list[1:], y_list, y_list[1:]))
-        self.slopes = [(y2 - y1)/(x2 - x1) for x1, x2, y1, y2 in intervals]
-
-    def __call__(self, x):
-
-        if x <= self.x_list[0]:
-            return self.y_list[0]
-        if x >= self.x_list[-1]:
-            return self.y_list[-1]
-
-        i = bisect_left(self.x_list, x) - 1
-        v = self.y_list[i] + self.slopes[i] * (x - self.x_list[i])
-
-        return v
 
 
-class AfgenTrait(TraitType):
-    """An AFGEN table trait"""
-    default_value = Afgen([0,0,1,1])
-    into_text = "An AFGEN table of XY pairs"
-
-    def validate(self, obj, value):
-        if isinstance(value, Afgen):
-           return value
-        elif isinstance(value, Iterable):
-           return Afgen(value)
-        self.error(obj, value)
 
 
 def is_a_month(day):
@@ -736,16 +644,6 @@ def is_a_dekad(day):
     return False
 
 
-def load_SQLite_dump_file(dump_file_name, SQLite_db_name):
-    """Build an SQLite database <SQLite_db_name> from dump file <dump_file_name>.
-    """
-
-    with open(dump_file_name) as fp:
-        sql_dump = fp.readlines()
-    str_sql_dump = "".join(sql_dump)
-    con = sqlite3.connect(SQLite_db_name)
-    con.executescript(str_sql_dump)
-    con.close()
 
 
 def safe_float(x):
@@ -848,30 +746,3 @@ class DotMap(dotmap.DotMap):
         super().__init__(*args, **kwargs)
 
 
-class DummySoilDataProvider(dict):
-    """This class is to provide some dummy soil parameters for potential production simulation.
-
-    Simulation of potential production levels is independent of the soil. Nevertheless, the model
-    does not some parameter values. This data provider provides some hard coded parameter values for
-    this situation.
-    """
-    _defaults = {"SMFCF":0.3,
-                 "SM0":0.4,
-                 "SMW":0.1,
-                 "RDMSOL":120,
-                 "CRAIRC":0.06,
-                 "K0":10.,
-                 "SOPE":10.,
-                 "KSUB":10.}
-
-    def __init__(self):
-        print("Using this class from pcse.util is deprecated, use pcse.input.DummySoilDataProvider")
-        dict.__init__(self)
-        self.update(self._defaults)
-
-    def copy(self):
-        """
-        Overrides the inherited dict.copy method, which returns a dict.
-        This instead preserves the class and attributes like .header.
-        """
-        return copy.copy(self)

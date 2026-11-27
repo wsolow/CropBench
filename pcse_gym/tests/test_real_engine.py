@@ -64,8 +64,16 @@ def test_discrete_env_until_termination():
         steps += 1
         if bool(term.all()):
             break
-    assert steps == 365       # 1976-01-01 .. 1976-12-31 (shared calendar)
-    with pytest.raises(NotImplementedError):
-        env.reset(options={"reset_mask": torch.tensor([True, False, False])})
-    obs, _ = env.reset()      # full reset works
+    assert steps == 365       # 1976-01-01 .. 1976-12-31
+    # partial reset: field 0 restarts (random year with weather), the others stay terminated
+    torch.manual_seed(0)
+    obs, _ = env.reset(options={"reset_mask": torch.tensor([True, False, False])})
+    assert env.engine.terminated.tolist() == [False, True, True]
+    d0 = env.engine.day.dates()[0]
+    assert (d0.month, d0.day) == (1, 1)
+    for _ in range(10):
+        obs, r, term, trunc, info = env.step(torch.zeros(3, dtype=torch.long))
+    assert env.engine.day.dates()[0] == d0 + __import__("datetime").timedelta(days=10)
+    assert torch.isfinite(obs[0]).all() and not bool(term[0])
+    obs, _ = env.reset()      # full reset
     assert obs.shape == (3, 5)

@@ -32,22 +32,30 @@ def _ref(*xs):
 
 
 def as_t(x, ref):
+    """Tensor version of x (shape/dtype/device of ref), created on the device (no host copy)."""
     if isinstance(x, Tensor):
         return x
-    return torch.as_tensor(x, dtype=ref.dtype if ref.is_floating_point() else _DTYPE[0],
-                           device=ref.device)
+    dt = ref.dtype if ref.is_floating_point() else _DTYPE[0]
+    return torch.full_like(ref, x, dtype=dt)
 
 
 def where(cond, a, b):
-    """torch.where that accepts Python numbers for a/b and Python bools for cond."""
+    """torch.where that accepts Python numbers for a/b and Python bools for cond.
+
+    Python numbers are passed to torch directly (or filled on the device), so no host->device
+    copy (and no CUDA synchronisation) happens."""
     if not isinstance(cond, Tensor):
         return a if cond else b
-    ref = _ref(a, b)
-    if ref is None:
-        dt = _DTYPE[0]
-        return torch.where(cond, torch.as_tensor(a, dtype=dt, device=cond.device),
-                           torch.as_tensor(b, dtype=dt, device=cond.device))
-    return torch.where(cond, as_t(a, ref), as_t(b, ref))
+    ta, tb = isinstance(a, Tensor), isinstance(b, Tensor)
+    if ta and tb:
+        return torch.where(cond, a, b)
+    if ta or tb:
+        ref = a if ta else b
+        if ref.is_floating_point():
+            return torch.where(cond, a, b)          # scalar operand broadcast by torch
+        return torch.where(cond, as_t(a, ref) if not ta else a, as_t(b, ref) if not tb else b)
+    dt = _DTYPE[0]
+    return torch.where(cond, torch.full_like(cond, a, dtype=dt), torch.full_like(cond, b, dtype=dt))
 
 
 def limit(vmin, vmax, v):

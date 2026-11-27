@@ -72,32 +72,11 @@ import logging.config
 from .settings import settings
 logging.config.dictConfig(settings.LOG_CONFIG)
 
+from . import batch
 from . import input
-from . import tests
 from . import agromanager
 from . import soil
 from . import crop
-from .start_wofost import start_wofost
-
-# If no PCSE demo database, build it!
-pcse_db_file = os.path.join(settings.PCSE_USER_HOME, "pcse.db")
-if not os.path.exists(pcse_db_file):
-    print("Building PCSE demo database at: %s ..." % pcse_db_file, end=" ")
-    pcse_home = os.path.dirname(__file__)
-    pcse_db_dump_file = os.path.join(pcse_home, "tests", "test_data", "pcse_dump.sql")
-    try:
-        util.load_SQLite_dump_file(pcse_db_dump_file, pcse_db_file)
-        print("OK")
-    except Exception as e:
-        logger = logging.getLogger()
-        msg1 = "Failed to create the PCSE demo database: %s" % e
-        msg2 = "PCSE will likely be functional, but some tests and demos may fail."
-        logger.warning(msg1)
-        logger.warning(msg2)
 
 if not __stable__:
     print("Warning: You are running a PCSE development version:  %s" % __version__)
-
-def test(dsn=None):
-    """Run all available tests for PCSE."""
-    tests.test_all(dsn)

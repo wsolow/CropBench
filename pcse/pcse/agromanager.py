@@ -1072,6 +1072,52 @@ class AgroManager(AncillaryObject):
         n = ctx.n
         if len(agromanagement_list) != n:
             raise exc.PCSEError("Need one agromanagement definition per environment")
+        self._agro_defs = list(agromanagement_list)
+        need = self._build(self._agro_defs)
+        ctx.max_amendments, ctx.max_crop_days, ctx.residues_possible = need
+        self._need = need
+        dev = ctx.device
+        self.duration = torch.zeros(n, dtype=torch.int64, device=dev)
+        self.in_crop_cycle = torch.zeros(n, dtype=torch.bool, device=dev)
+        self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
+
+    def reset_envs(self, mask_host, new_defs):
+        """Replace the agromanagement of the envs in ``mask_host`` (list of bool) by ``new_defs``
+        (dict env -> definition) and restart their schedules. Other envs keep their schedule state."""
+        ctx = self.ctx
+        old_specs = list(self._crop_specs)
+        old_state = self._state
+        defs = list(self._agro_defs)
+        for i, d in new_defs.items():
+            defs[i] = d
+        need = self._build(defs)
+        if need[0] > self._need[0] or need[1] > self._need[1] or (need[2] and not self._need[2]):
+            raise exc.PCSEError("The new agromanagement needs more capacity (amendments %s > %s, crop "
+                                "days %s > %s, residues %s/%s) than the engine was built with."
+                                % (need[0], self._need[0], need[1], self._need[1], need[2], self._need[2]))
+        for i in new_defs:
+            if self._crop_specs[i] != old_specs[i]:
+                raise NotImplementedError("Changing the crop/variety of an environment on reset is not "
+                                          "supported (env %i: %s -> %s)" % (i, old_specs[i], self._crop_specs[i]))
+        self._residues_possible = self._need[2]
+        self._agro_defs = defs
+        m = torch.tensor(mask_host, dtype=torch.bool, device=ctx.device)
+        self.duration = torch.where(m, torch.zeros_like(self.duration), self.duration)
+        self.in_crop_cycle = self.in_crop_cycle & ~m
+        for key, g in self._state.items():
+            og = old_state.get(key)
+            if og is not None:
+                E = min(g.prev.shape[1], og.prev.shape[1])
+                prev = g.prev.clone()
+                prev[:, :E] = og.prev[:, :E]
+                g.prev = torch.where(m.unsqueeze(1), g.prev, prev)
+                g.group = og.group
+
+    def _build(self, agromanagement_list):
+        """(Re)build all per-environment schedule tables from the definitions (host work).
+        Returns the capacities needed (max_amendments, max_crop_days, residues_possible)."""
+        ctx = self.ctx
+        n = ctx.n
         self._scalar = []
         starts, ends = [], []
         for agro in agromanagement_list:
@@ -1079,10 +1125,8 @@ class AgroManager(AncillaryObject):
             self._scalar.append(sam)
             starts.append(sam.start_date)
             ends.append(sam.end_date)
-        if len(set(starts)) != 1:
-            raise exc.PCSEError("All environments must share the start date (shared calendar); got %s"
-                                % sorted(set(starts)))
-        self.start_date = starts[0]
+        self.start_dates = starts          # per-environment clocks
+        self.start_date = min(starts)
         self.end_dates = ends
         dev = ctx.device
 
@@ -1129,8 +1173,6 @@ class AgroManager(AncillaryObject):
         self.has_crop = torch.tensor(has, dtype=torch.bool, device=dev)
         self._cc_start, self._cc_end, self._cc_endtype = L(cc_start), L(cc_end), L(cc_endtype)
         self._cc_maxdur, self._cc_ws, self._cc_we = L(cc_maxdur), L(cc_ws), L(cc_we)
-        self.duration = torch.zeros(n, dtype=torch.int64, device=dev)
-        self.in_crop_cycle = torch.zeros(n, dtype=torch.bool, device=dev)
 
         # ---- timed and state events
         self._timed = {}
@@ -1156,6 +1198,21 @@ class AgroManager(AncillaryObject):
                         raise exc.PCSEError("Duplicate state event group for one environment")
                     g.entries[i] = (tbl, ws, we)
         self._timed_groups = sorted(self._timed.values(), key=lambda g: g.pos)
+        for g in self._timed_groups:
+            per_env = [[] for _ in range(n)]
+            for o_, evs in sorted(g.days.items()):
+                for i, kw in evs:
+                    per_env[i].append((o_, kw))
+            E = max(1, max(len(x) for x in per_env))
+            ords = torch.full((n, E), -1, dtype=torch.int64)
+            payload = {k: torch.zeros((n, E), dtype=ctx.dtype) for k in g.keys}
+            for i, evs in enumerate(per_env):
+                for e, (o_, kw) in enumerate(evs):
+                    ords[i, e] = o_
+                    for k, v in kw.items():
+                        payload[k][i, e] = float(v)
+            g.ords = ords.to(dev)
+            g.payload = {k: v.to(dev) for k, v in payload.items()}
         self._state_groups = sorted(self._state.values(), key=lambda g: g.pos)
         for g in self._state_groups:
             E = max(len(tbl) for tbl, _, _ in g.entries.values())
@@ -1189,9 +1246,30 @@ class AgroManager(AncillaryObject):
         for i, sam in enumerate(self._scalar):
             if any(isinstance(cc, CropCalendarWithCropResidues) for cc in sam.crop_calendars):
                 n_am[i] += 2
-        ctx.max_amendments = 1 + max(n_am + [0])
+        max_amendments = 1 + max(n_am + [0])
+        max_crop_days = max([m for m in cc_maxdur if m > 0] + [1]) + 1
 
-        self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
+        # rule "terminate after the crop finishes" (scalar AgroManager._on_CROP_FINISH), per env,
+        # evaluated in the campaign of the crop calendar
+        may, last = [], []
+        for i, sam in enumerate(self._scalar):
+            ics = [j for j, cc in enumerate(sam.crop_calendars) if cc is not None]
+            if not ics:
+                may.append(False); last.append(0); continue
+            ic = ics[0]
+            ok = sam.campaign_start_dates[ic + 1] is None and sam.state_event_dispatchers[ic] is None
+            teds = sam.timed_event_dispatchers[ic]
+            ends = [t.get_end_date().toordinal() for t in teds] if teds else []
+            may.append(ok)
+            last.append(max(ends) if ends else -10 ** 9)
+        self._may_terminate = torch.tensor(may, dtype=torch.bool, device=dev)
+        self._any_may_terminate = any(may)
+        self._last_timed_ord = torch.tensor(last, dtype=torch.int64, device=dev)
+        self._residues_possible = bool(any(has_res))
+        # crop start dates on the host: CROP_START (which re-initialises the crop) is only sent on
+        # steps where some environment sows/emerges
+        self._cc_start_host = list(cc_start)
+        return max_amendments, max_crop_days, self._residues_possible
 
     # ------------------------------------------------------------------ queries
     def crop_spec(self, i):
@@ -1208,7 +1286,7 @@ class AgroManager(AncillaryObject):
     # ------------------------------------------------------------------ daily call
     def __call__(self, day, drv):
         ctx = self.ctx
-        o = day.toordinal()
+        o = day.ord                      # per-environment date (int64 (N,))
         env = ctx.masks["env"]
         dev = ctx.device
 
@@ -1216,37 +1294,28 @@ class AgroManager(AncillaryObject):
         active = self.has_crop & env & (self._cc_ws <= o) & (o < self._cc_we)
         self.duration = torch.where(active & self.in_crop_cycle, self.duration + 1, self.duration)
         start = active & (self._cc_start == o)
-        if bool(start.any()):
-            self.duration = torch.where(start, torch.zeros_like(self.duration), self.duration)
-            self.in_crop_cycle = self.in_crop_cycle | start
+        # signals are always sent with masks (no device sync); the handlers are masked
+        self.duration = torch.where(start, torch.zeros_like(self.duration), self.duration)
+        self.in_crop_cycle = self.in_crop_cycle | start
+        if day.host is None or any(h == c for h, c in zip(day.host, self._cc_start_host)):
             self._send_signal(signal=signals.crop_start, day=day, mask=start)
         harvest_type = (self._cc_endtype == signals.CROP_END_TYPES.index("harvest")) | \
                        (self._cc_endtype == signals.CROP_END_TYPES.index("earliest"))
         fin_h = active & self.in_crop_cycle & harvest_type & (self._cc_end == o)
         fin_m = active & self.in_crop_cycle & (self.duration == self._cc_maxdur)
         finish = fin_h | fin_m
-        if bool(finish.any()):
-            ftype = torch.full((ctx.n,), -1, dtype=torch.int64, device=dev)
-            ftype = torch.where(fin_h, torch.full_like(ftype, signals.FINISH_TYPES.index("harvest")), ftype)
-            ftype = torch.where(fin_m, torch.full_like(ftype, signals.FINISH_TYPES.index("max_duration")), ftype)
-            self.in_crop_cycle = self.in_crop_cycle & ~finish
-            self._send_signal(signal=signals.crop_finish, day=day, mask=finish,
-                              finish_type=ftype, crop_delete=True)
+        ftype = torch.full((ctx.n,), -1, dtype=torch.int64, device=dev)
+        ftype = torch.where(fin_h, torch.full_like(ftype, signals.FINISH_TYPES.index("harvest")), ftype)
+        ftype = torch.where(fin_m, torch.full_like(ftype, signals.FINISH_TYPES.index("max_duration")), ftype)
+        self.in_crop_cycle = self.in_crop_cycle & ~finish
+        self._send_signal(signal=signals.crop_finish, day=day, mask=finish,
+                          finish_type=ftype, crop_delete=True)
 
         # timed events
         for g in self._timed_groups:
-            evs = g.days.get(o)
-            if not evs:
-                continue
-            mask = torch.zeros(ctx.n, dtype=torch.bool, device=dev)
-            payload = {k: torch.zeros(ctx.n, dtype=ctx.dtype, device=dev) for k in g.keys}
-            for i, kw in evs:
-                mask[i] = True
-                for k, v in kw.items():
-                    payload[k][i] = float(v)
-            mask = mask & env
-            if bool(mask.any()):
-                self._send_signal(signal=g.signal, mask=mask, **payload)
+            fire = (g.ords == o.unsqueeze(1)) & env.unsqueeze(1)     # (N, E), <= 1 event per env
+            payload = {k: (v * fire).sum(dim=1) for k, v in g.payload.items()}
+            self._send_signal(signal=g.signal, mask=fire.any(dim=1), **payload)
 
         # state events
         for g in self._state_groups:
@@ -1256,8 +1325,6 @@ class AgroManager(AncillaryObject):
                 continue
             avail = ctx.masks["crop"] if g.group == "crop" else ctx.true()
             win = env & avail & (g.ws <= o) & (o < g.we)
-            if not bool(win.any()):
-                continue
             cur = self.kiosk[g.event_state]
             d = cur.unsqueeze(-1) - g.thr
             sign = (d > 0).long() - (d < 0).long()
@@ -1273,9 +1340,7 @@ class AgroManager(AncillaryObject):
             fire = ev & known & cond
             g.prev = torch.where(ev, sign, prev)
             for e in range(fire.shape[1]):
-                fm = fire[:, e]
-                if bool(fm.any()):
-                    self._send_signal(signal=g.signal, mask=fm, **{k: v[:, e] for k, v in g.payload.items()})
+                self._send_signal(signal=g.signal, mask=fire[:, e], **{k: v[:, e] for k, v in g.payload.items()})
 
     # ------------------------------------------------------------------ handlers
     def _on_CROP_FINISH(self, day, mask=None):
@@ -1284,29 +1349,37 @@ class AgroManager(AncillaryObject):
         if mask is None:
             mask = self.ctx.true()
         self.in_crop_cycle = self.in_crop_cycle & ~mask
-        rm = mask & self._has_residues
-        if bool(rm.any()):
-            self._send_signal(signal=signals.apply_crop_residues_snomin, mask=rm, **self._residues)
-        o = day.toordinal()
-        term = []
-        for i in torch.nonzero(mask).flatten().tolist():
-            sam = self._scalar[i]
-            camp = self._campaign_ords[i]
-            ic = max(j for j, c in enumerate(camp) if c <= o)
-            if sam.campaign_start_dates[ic + 1] is not None:
-                continue
-            if sam.state_event_dispatchers[ic] is not None:
-                continue
-            teds = sam.timed_event_dispatchers[ic]
-            if teds is not None:
-                ends = [t.get_end_date() for t in teds]
-                if ends and max(ends) > day:
-                    continue
-            term.append(i)
-        if term:
-            tm = self.ctx.false()
-            tm[term] = True
+        if self._residues_possible:
+            self._send_signal(signal=signals.apply_crop_residues_snomin, mask=mask & self._has_residues,
+                              **self._residues)
+        # terminate envs with nothing scheduled after the crop (precomputed rule, tensor ops)
+        tm = mask & self._may_terminate & (self._last_timed_ord <= day.ord)
+        if self._any_may_terminate:
             self._send_signal(signal=signals.terminate, mask=tm)
 
     def __str__(self):
         return f"Batched AgroManager for {self.ctx.n} environments starting {self.start_date}"
+
+
+def _shift_date(d, years):
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:              # 29 February -> 28 February
+        return d.replace(year=d.year + years, day=28)
+
+
+def shift_agromanagement(agro, years):
+    """Copy of an agromanagement definition with every date shifted by whole ``years``
+    (dates appear as campaign keys, crop calendar dates and event table keys)."""
+    import datetime as _dt
+    if years == 0:
+        return agro
+    if isinstance(agro, _dt.datetime):
+        return _shift_date(agro, years)
+    if isinstance(agro, _dt.date):
+        return _shift_date(agro, years)
+    if isinstance(agro, dict):
+        return {shift_agromanagement(k, years): shift_agromanagement(v, years) for k, v in agro.items()}
+    if isinstance(agro, (list, tuple)):
+        return type(agro)(shift_agromanagement(v, years) for v in agro)
+    return agro

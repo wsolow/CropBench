@@ -8,7 +8,7 @@ the waterbalance directly into the configuration.
 """
 from pcse.base import SimulationObject
 from .classic_waterbalance import WaterbalanceFD, WaterbalancePP
-from .multilayer_waterbalance import WaterBalanceLayered, WaterBalanceLayered_PP
+from .multilayer_waterbalance import WaterBalanceLayered
 from .n_soil_dynamics import N_Soil_Dynamics, N_PotentialProduction
 from .snomin import SNOMIN
 from ..traitlets import Instance

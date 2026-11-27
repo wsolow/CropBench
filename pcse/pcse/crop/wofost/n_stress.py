@@ -1,21 +1,17 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
+from pcse.base import ParamTemplate, SimulationObject, RatesTemplate
+from pcse.decorators import prepare_rates
+from pcse.batch.traits import Float as BFloat, Afgen as BAfgen
+from pcse.batch.ops import tmin, tmax, where, safe_div
+
+
 """
 Class to calculate nitrogen stress factors:
 
 """
 
-from pcse.traitlets import Float
-from pcse.util import limit, AfgenTrait
-from pcse.base import ParamTemplate, SimulationObject, RatesTemplate
-from pcse.decorators import prepare_rates
-# ---- batched PCSE (CropBench 2026)
-from pcse.batch.traits import Float as BFloat, Int as BInt, Bool as BBool, Date as BDate, \
-    Enum as BEnum, Tensor as BTensor, Object as BObject, Afgen as BAfgen
-from pcse.batch.ops import limit as blimit, tmin, tmax, where, safe_div, safe_sqrt
-from pcse.batch import ops as bops
-import torch
 
 class N_Stress(SimulationObject):
     """Implementation of N stress calculation through nitrogen nutrition index (batched)."""
@@ -65,5 +61,3 @@ class N_Stress(SimulationObject):
 
         NstressIndexRGRLAI = tmax(0, tmin(1, (NconcentrationLV - 0.9 * NMAXLV) / (NMAXLV - 0.9 * NMAXLV)))
         r.RFRGRL = 1 - (1.-NstressIndexRGRLAI)*(p.RGRLAI-p.RGRLAI_MIN) / p.RGRLAI
-
-
