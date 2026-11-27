@@ -17,12 +17,12 @@ from datetime import date, timedelta
 import logging
 from collections import Counter
 
-from .base import DispatcherObject, VariableKiosk, SimulationObject, ParameterProvider, AncillaryObject
-from .traitlets import HasTraits, Float, Int, Instance, Enum, Bool, List, Dict, Unicode
-from . import exceptions as exc
-from .base import ConfigurationLoader
-from . import signals
-from . import exceptions as exc
+from pcse.base import DispatcherObject, VariableKiosk, SimulationObject, ParameterProvider, AncillaryObject
+from pcse.traitlets import HasTraits, Float, Int, Instance, Enum, Bool, List, Dict, Unicode
+from pcse import exceptions as exc
+from pcse.base import ConfigurationLoader
+from pcse import signals
+from pcse import exceptions as exc
 
 
 def cmp2(x, y):

@@ -1,5 +1,5 @@
-from ..util import DotMap
-from .. import exceptions as exc
+from pcse.util import DotMap
+from pcse import exceptions as exc
 import torch as _torch
 
 
@@ -24,7 +24,7 @@ class BatchSoilProfile(object):
     Wgauss = (0.1184634425, 0.2393143352, 0.2844444444, 0.2393143352, 0.1184634425)
 
     def __init__(self, parvalues, ctx):
-        from ..batch.afgen import BatchAfgen
+        from pcse.batch.afgen import BatchAfgen
         self.ctx = ctx
         dt, dev = ctx.dtype, ctx.device
         descs = [DotMap(d) for d in parvalues.per_env("SoilProfileDescription")]
@@ -95,7 +95,7 @@ class BatchSoilProfile(object):
 
     def _mfp_curve(self):
         """Matric flux potential table (scalar ``MFPCurve``) computed in torch."""
-        from ..batch.afgen import BatchAfgen
+        from pcse.batch.afgen import BatchAfgen
         x = self.SMfromPF.x            # pF values (N, L, K), padded by repeating the last point
         K = x.shape[-1]
         seg = []

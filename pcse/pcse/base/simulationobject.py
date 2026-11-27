@@ -7,11 +7,11 @@ import logging
 import torch
 from datetime import date
 
-from .dispatcher import DispatcherObject
-from ..traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
-from .. import exceptions as exc
-from .variablekiosk import VariableKiosk
-from .states_rates import StatesTemplate, RatesTemplate, ParamTemplate
+from pcse.base.dispatcher import DispatcherObject
+from pcse.traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
+from pcse import exceptions as exc
+from pcse.base.variablekiosk import VariableKiosk
+from pcse.base.states_rates import StatesTemplate, RatesTemplate, ParamTemplate
 
 
 
@@ -118,7 +118,7 @@ class SimulationObject(HasTraits, DispatcherObject):
     def _apply_hidden_mask(self, mask, old):
         if not old:
             return
-        from .states_rates import masked_merge
+        from pcse.base.states_rates import masked_merge
         d = self.__dict__
         for k, o in old.items():
             new = d.get(k)
@@ -150,7 +150,7 @@ class SimulationObject(HasTraits, DispatcherObject):
                     child.reset(day, mask)
 
     def _reset_self(self, day, mask):
-        from .states_rates import masked_merge
+        from pcse.base.states_rates import masked_merge
         if hasattr(self, "_init_states"):
             vals = dict(self._init_states(day))
             hidden = {k: vals.pop(k) for k in list(vals) if k in type(self)._hidden}

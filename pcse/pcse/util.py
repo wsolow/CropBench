@@ -17,7 +17,7 @@ else:
     from collections import Iterable
 
 import dotmap
-from . import exceptions as exc
+from pcse import exceptions as exc
 
 Celsius2Kelvin = lambda x: x + 273.16
 hPa2kPa = lambda x: x/10.

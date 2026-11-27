@@ -10,11 +10,11 @@ import time
 import yaml
 import requests
 
-from ..models import Wofost81_PP
-from ..base import MultiCropDataProvider
-from .. import exceptions as exc
-from .. import settings
-from ..util import version_tuple
+from pcse.models import Wofost81_PP
+from pcse.base import MultiCropDataProvider
+from pcse import exceptions as exc
+from pcse import settings
+from pcse.util import version_tuple
 
 
 class YAMLCropDataProvider(MultiCropDataProvider):

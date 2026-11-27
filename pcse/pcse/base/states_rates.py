@@ -7,9 +7,9 @@ import logging
 
 import torch
 
-from .. import exceptions as exc
-from ..batch.traits import collect_decls, coerce, zero_value, decode
-from .variablekiosk import VariableKiosk
+from pcse import exceptions as exc
+from pcse.batch.traits import collect_decls, coerce, zero_value, decode
+from pcse.base.variablekiosk import VariableKiosk
 
 
 class ParamTemplate(object):

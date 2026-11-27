@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), January 2024
-from .. import exceptions as exc
+from pcse import exceptions as exc
 from pcse.decorators import prepare_rates, prepare_states
 from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse import signals
 import torch
-from ..batch.traits import Float as BFloat, Tensor as BTensor
-from ..batch.ops import tmin, tmax, where
+from pcse.batch.traits import Float as BFloat, Tensor as BTensor
+from pcse.batch.ops import tmin, tmax, where
 
 
 def _w(c, a, b):

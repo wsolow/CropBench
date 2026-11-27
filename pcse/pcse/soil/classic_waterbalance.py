@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-from ..traitlets import Float, Int
-from ..decorators import prepare_rates, prepare_states
-from ..batch.ops import limit, tmin, tmax, where, safe_sqrt
-from ..batch.afgen import BatchAfgen
-from ..batch.traits import Float, Int
-from ..base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from .. import signals
+from pcse.traitlets import Float, Int
+from pcse.decorators import prepare_rates, prepare_states
+from pcse.batch.ops import limit, tmin, tmax, where, safe_sqrt
+from pcse.batch.afgen import BatchAfgen
+from pcse.batch.traits import Float, Int
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from pcse import signals
 
 
 """Python implementations of the WOFOST waterbalance modules for simulation

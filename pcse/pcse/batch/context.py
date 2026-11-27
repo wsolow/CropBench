@@ -45,7 +45,7 @@ class BatchContext:
         prev = self.violations.get(name)
         self.violations[name] = bad if prev is None else (prev | bad)
         if self.debug and bool(bad.any()):
-            from ..exceptions import PCSEError
+            from pcse.exceptions import PCSEError
             raise PCSEError("Model check '%s' failed for environments %s on %s" %
                             (name, torch.nonzero(bad).flatten().tolist(), self.day))
 

@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from .. import exceptions as exc
+from pcse import exceptions as exc
 import textwrap
 
 

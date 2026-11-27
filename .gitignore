@@ -1,3 +1,4 @@
 golden/
 reference/
 .claude/
+**/__pycache__/

@@ -11,10 +11,10 @@ import math
 
 from ast import literal_eval
 
-from ..base import WeatherDataContainer, WeatherDataProvider
-from ..util import reference_ET, angstrom, check_angstromAB
-from ..exceptions import PCSEError
-from ..settings import settings
+from pcse.base import WeatherDataContainer, WeatherDataProvider
+from pcse.util import reference_ET, angstrom, check_angstromAB
+from pcse.exceptions import PCSEError
+from pcse.settings import settings
 
 
 class ParseError(PCSEError):

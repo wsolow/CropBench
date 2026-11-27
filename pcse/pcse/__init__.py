@@ -33,7 +33,7 @@ __version__ = "6.1.0"
 
 
 import sys, os
-from . import util
+from pcse import util
 
 # First define and run setup before importing the rest of the stuff
 def setup():
@@ -69,14 +69,14 @@ def setup():
 setup()
 
 import logging.config
-from .settings import settings
+from pcse.settings import settings
 logging.config.dictConfig(settings.LOG_CONFIG)
 
-from . import batch
-from . import input
-from . import agromanager
-from . import soil
-from . import crop
+from pcse import batch
+from pcse import input
+from pcse import agromanager
+from pcse import soil
+from pcse import crop
 
 if not __stable__:
     print("Warning: You are running a PCSE development version:  %s" % __version__)

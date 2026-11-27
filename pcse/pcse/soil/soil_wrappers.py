@@ -7,11 +7,11 @@ WOFOST 7x version do not simulated nutrient-limited production and therefore can
 the waterbalance directly into the configuration.
 """
 from pcse.base import SimulationObject
-from .classic_waterbalance import WaterbalanceFD, WaterbalancePP
-from .multilayer_waterbalance import WaterBalanceLayered
-from .n_soil_dynamics import N_Soil_Dynamics, N_PotentialProduction
-from .snomin import SNOMIN
-from ..traitlets import Instance
+from pcse.soil.classic_waterbalance import WaterbalanceFD, WaterbalancePP
+from pcse.soil.multilayer_waterbalance import WaterBalanceLayered
+from pcse.soil.n_soil_dynamics import N_Soil_Dynamics, N_PotentialProduction
+from pcse.soil.snomin import SNOMIN
+from pcse.traitlets import Instance
 
 
 class BaseSoilWrapper(SimulationObject):

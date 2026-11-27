@@ -12,7 +12,7 @@ from pcse.settings.settings
 
 For example, to use the settings in a module under 'crop':
 
-    from ..settings import settings
+    from pcse.settings import settings
     print(settings.METEO_CACHE_DIR)
 
 Settings that are not ALL-CAPS will generate a warning. To avoid warnings

@@ -1,16 +1,20 @@
-"""Run a single growing season of PCSE/WOFOST and plot the daily outputs with plotly.
+"""Run one growing season of the batched WOFOST 8.1 through the pcse_gym wrapper and save the
+daily trajectories as a PNG figure (plotly + kaleido).
 
-Defaults to WOFOST 8.1, nitrogen- and water-limited production with the classic
-water balance and classic N balance (``Wofost81_NWLP_CWB_CNB``), winter wheat at
-Wageningen (NL) using the CABO weather files bundled with PCSE, so the run works
-offline once the crop parameters are cached.
+The season runs as a ``pcse_gym.WofostEnv`` (continuous action mode, one simulated day per
+step). The scripted policy below applies the N fertilizer and irrigation schedule as env
+actions, and every plotted series is an env observation (engine variables and weather
+drivers). Defaults: ``Wofost81_NWLP_CWB_CNB``, winter wheat at Wageningen (NL), with the CABO
+weather files bundled with PCSE and the pinned crop parameters in ``harness/data``, so it runs
+offline.
 
 Examples::
 
-    python plot_wofost.py
-    python plot_wofost.py --model Wofost81_WLP_CWB --year 1985
+    python plot_wofost.py                                   # -> wofost_run.png
+    python plot_wofost.py --model Wofost81_WLP_CWB --year 1985 --out wlp.png
     python plot_wofost.py --crop maize --variety Grain_maize_201 --sow 04-25 \
-        --season-start 01-01 --year 1990
+        --season-start 01-01 --year 1989 --fert 05-20:60
+    python plot_wofost.py --irrigate 05-01:2 --irrigate 05-15:2 --no-fertilizer
     python plot_wofost.py --weather nasapower --lat 44.56 --lon -123.26 --year 2020
 """
 from __future__ import annotations
@@ -21,14 +25,15 @@ import os
 import sys
 from pathlib import Path
 
-# The PCSE source checkout lives at ./pcse, so when Python runs from the project root
-# that folder is picked up as an empty namespace package and shadows the installed
-# (editable) pcse. Drop the project root from sys.path before importing pcse.
+# The PCSE source checkout lives at ./pcse, so when Python runs from the project root that folder
+# is picked up as an empty namespace package and shadows the installed (editable) pcse. Drop the
+# project root from sys.path before importing pcse.
 _ROOT = Path(__file__).resolve().parent
 sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != _ROOT]
 
 import pandas as pd
 import plotly.graph_objects as go
+import torch
 from plotly.subplots import make_subplots
 
 import pcse
@@ -37,6 +42,12 @@ from pcse.base import ParameterProvider
 from pcse.input import (CABOWeatherDataProvider, CWBSimpleSoilDataProvider,
                         NASAPowerWeatherDataProvider, WOFOST81SiteDataProvider_Classic,
                         YAMLCropDataProvider)
+try:
+    import pcse_gym  # noqa: F401
+except ImportError:   # not installed (pip install -e pcse_gym): use the source tree
+    sys.path.insert(0, str(_ROOT / "pcse_gym" / "src"))
+from pcse_gym import (ActionConfig, FertilizationConfig, IrrigationConfig, ObservationConfig, ObsVar,
+                      WofostEnv, WofostEnvConfig)
 
 # WOFOST 8.1 configurations that run with the classic soil inputs used here.
 # (The multi-layer water balance / SNOMIN variants need a layered soil profile.)
@@ -48,13 +59,13 @@ MODELS = {
 DEFAULT_MODEL = "Wofost81_NWLP_CWB_CNB"
 
 CABO_DIR = Path(pcse.__file__).parent / "tests" / "test_data"
+CROP_PARAM_DIR = _ROOT / "harness" / "data" / "wofost81_crop_params"   # pinned, offline
 
-# Extra daily variables on top of each config's OUTPUT_VARS. Variables that do not
-# exist in a given configuration (or after the crop is removed) come back as NaN.
-EXTRA_OUTPUT_VARS = ["TWSO", "TWLV", "TWST", "TWRT", "TRAMX", "RFWS", "RFOS",
-                     "RFRGRL", "NAVAIL", "NuptakeTotal", "RIRR", "TSUM"]
-
-WEATHER_VARS = ["IRRAD", "TMIN", "TMAX", "RAIN", "ET0"]
+# Observed (and plotted) variables. A variable the configuration does not have, or a crop
+# variable before emergence / after the crop is removed, is NaN (fill=nan keeps it NaN).
+ENGINE_VARS = ["DVS", "LAI", "TAGP", "TWSO", "TWLV", "TWST", "TWRT", "SM", "RD", "TRAMX", "TRA",
+               "EVS", "RFTRA", "RFWS", "RFOS", "RFRGRL", "NAVAIL", "NuptakeTotal", "NamountSO"]
+WEATHER_VARS = ["TMIN", "TMAX", "RAIN", "ET0"]
 
 # Light-mode categorical palette (validated order; see dataviz reference palette).
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
@@ -62,14 +73,14 @@ INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e7e6e2", "#fcfcfb"
 
 
 # --------------------------------------------------------------------------- inputs
-def make_agromanagement(year, crop, variety, season_start, sow, n_events, max_duration):
-    """One campaign covering a single 365-day season, plus a trailing empty campaign
-    so the soil keeps running after the crop finishes until the season ends.
+def make_agromanagement(year, crop, variety, season_start, sow, max_duration):
+    """One campaign covering a single 365-day season, plus a trailing empty campaign so the soil
+    keeps running after the crop finishes until the season ends. Management (fertilizer,
+    irrigation) is not in the agromanagement: it comes from the env actions.
 
-    ``season_start``, ``sow`` and the fertilizer dates are (month, day). ``year`` is the
-    harvest year: a season starting in Jul-Dec begins in ``year - 1`` (e.g. winter wheat
-    sown in October 1984, harvested in summer 1985). Sowing/fertilizer dates are placed
-    on their first occurrence on or after the season start.
+    ``season_start`` and ``sow`` are (month, day). ``year`` is the harvest year: a season starting
+    in Jul-Dec begins in ``year - 1`` (e.g. winter wheat sown in October 1984, harvested in summer
+    1985). Sowing is placed on its first occurrence on or after the season start.
     """
     start = dt.date(year, *season_start)
     end = dt.date(year + 1, *season_start)
@@ -80,28 +91,27 @@ def make_agromanagement(year, crop, variety, season_start, sow, n_events, max_du
         sow_date = dt.date(start.year + 1, *sow)
     # the crop must be finished before the season (and the simulation) ends
     max_duration = min(max_duration, (end - sow_date).days - 2)
-
-    timed_events = None
-    if n_events:
-        events = []
-        for (m, d), amount in n_events:
-            ev_date = dt.date(start.year, m, d)
-            if ev_date < start:
-                ev_date = dt.date(start.year + 1, m, d)
-            events.append({ev_date: {"N_amount": amount, "N_recovery": 0.7}})
-        timed_events = [{"event_signal": "apply_n", "name": "N fertilizer",
-                         "comment": "kg N/ha", "events_table": events}]
-
     agro = [
         {start: {"CropCalendar": {"crop_name": crop, "variety_name": variety,
                                   "crop_start_date": sow_date, "crop_start_type": "sowing",
                                   "crop_end_date": None, "crop_end_type": "maturity",
                                   "max_duration": max_duration},
-                 "TimedEvents": timed_events,
+                 "TimedEvents": None,
                  "StateEvents": None}},
         {end - dt.timedelta(days=1): None},
     ]
     return agro, start, end
+
+
+def schedule_dates(schedule, start):
+    """[((month, day), amount)] -> {date: amount}, each on its first occurrence >= start."""
+    out = {}
+    for (m, d), amount in schedule:
+        day = dt.date(start.year, m, d)
+        if day < start:
+            day = dt.date(start.year + 1, m, d)
+        out[day] = out.get(day, 0.0) + amount
+    return out
 
 
 def make_weather(args):
@@ -111,37 +121,58 @@ def make_weather(args):
 
 
 def run_wofost(args):
+    """Run the season through WofostEnv. Returns the daily table and the engine's outputs."""
     model_cls = MODELS[args.model]
-    cropd = YAMLCropDataProvider(model_cls)  # pulls WOFOST 8.1 params from GitHub (cached 7 days)
+    cropd = YAMLCropDataProvider(model_cls, fpath=str(CROP_PARAM_DIR))
     soild = CWBSimpleSoilDataProvider(args.soil, rootable_depth=args.rootable_depth)
     sited = WOFOST81SiteDataProvider_Classic(WAV=args.wav, CO2=args.co2, NAVAILI=args.navaili,
                                              NSOILBASE=args.nsoilbase, SMLIM=0.4)
     params = ParameterProvider(cropdata=cropd, soildata=soild, sitedata=sited)
-
-    n_events = [] if args.no_fertilizer else [((3, 15), 60.0), ((4, 25), 60.0)]
-    agro, start, end = make_agromanagement(args.year, args.crop, args.variety,
-                                           args.season_start, args.sow, n_events,
-                                           args.max_duration)
+    agro, start, end = make_agromanagement(args.year, args.crop, args.variety, args.season_start,
+                                           args.sow, args.max_duration)
     wdp = make_weather(args)
+    fert = schedule_dates([] if args.no_fertilizer else args.fert, start)
+    irr = schedule_dates(args.irrigate, start)
 
-    wofost = model_cls(params, wdp, agro, output_vars=list(EXTRA_OUTPUT_VARS))
-    wofost.run_till_terminate()
+    cfg = WofostEnvConfig(
+        n_envs=1, model_config=args.model, device=args.device, dtype=torch.float64,
+        intervention_interval=1,
+        observation=ObservationConfig(
+            [ObsVar(v, fill=float("nan")) for v in ENGINE_VARS]
+            + [ObsVar(v, source="weather", fill=float("nan")) for v in WEATHER_VARS]),
+        action=ActionConfig(
+            mode="continuous",
+            irrigation=IrrigationConfig(enabled=True, max_amount=max(irr.values(), default=1.0),
+                                        efficiency=args.irrigation_efficiency),
+            fertilization=FertilizationConfig(enabled=True, max_amount=max(fert.values(), default=1.0),
+                                              recovery=args.n_recovery)))
 
-    df = pd.DataFrame(wofost.get_output())
-    df = df.loc[:, ~df.columns.duplicated()].set_index("day")
-    df.index = pd.to_datetime(df.index)
-    df = df.apply(pd.to_numeric, errors="coerce")
+    def engine_factory(c):
+        return model_cls(params, wdp, agro, n_envs=c.n_envs, device=c.device, dtype=c.dtype,
+                         output_vars=ENGINE_VARS)
 
-    wx = pd.DataFrame([{v: getattr(wdp(d.date()), v, None) for v in WEATHER_VARS}
-                       for d in df.index], index=df.index)
-    df = df.join(wx)
+    env = WofostEnv(cfg, engine_factory)
+    obs, _ = env.reset()
+    rows, days = [obs[0]], [env.engine.day.dates()[0]]
+    while True:
+        # An action is applied during the next simulated day (like an agromanagement event on
+        # that date), so act on the day before the scheduled date.
+        tomorrow = days[-1] + dt.timedelta(days=1)
+        action = torch.tensor([[irr.get(tomorrow, 0.0), fert.get(tomorrow, 0.0)]], dtype=cfg.dtype)
+        obs, reward, terminated, truncated, info = env.step(action)
+        rows.append(obs[0])
+        days.append(env.engine.day.dates()[0])
+        if bool((terminated | truncated).all()):
+            break
 
-    summary = wofost.get_summary_output()
+    names = [v.name for v in cfg.observation.variables]
+    df = pd.DataFrame(torch.stack(rows).cpu().numpy(), columns=names, index=pd.to_datetime(days))
+    df.index.name = "day"
+    summary = env.engine.get_summary_output()[0]
     summary = summary[0] if summary else {}
+    terminal = env.engine.get_terminal_output()[0]
     soil_limits = {k: soild[k] for k in ("SMW", "SMFCF", "SM0")}
-    fert = [(list(e)[0], list(e.values())[0]["N_amount"])
-            for e in (agro[0][start]["TimedEvents"] or [{}])[0].get("events_table", [])]
-    return df, summary, wofost.get_terminal_output(), soil_limits, fert
+    return df, summary, terminal, soil_limits, sorted(fert.items()), sorted(irr.items())
 
 
 # --------------------------------------------------------------------------- plotting
@@ -170,7 +201,7 @@ def _line(fig, df, col, name, color, row, dash=None, show_legend=True):
                   row=row, col=1)
 
 
-def plot(df, summary, terminal, soil_limits, fert, args):
+def plot(df, summary, terminal, soil_limits, fert, irr, args):
     n = len(PANELS)
     # Crop rate variables are only computed after emergence; before that they hold 0.
     df = df.copy()
@@ -216,6 +247,10 @@ def plot(df, summary, terminal, soil_limits, fert, args):
         fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
                       annotation_text=f"+{amount:g} kg N", annotation_position="top left",
                       annotation_font=dict(size=10, color=INK_2), row=8, col=1)
+    for d, amount in irr:
+        fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
+                      annotation_text=f"+{amount:g} cm irrigation", annotation_position="top left",
+                      annotation_font=dict(size=10, color=INK_2), row=4, col=1)
     # 9 Temperature
     _line(fig, df, "TMAX", "Tmax", C[1], 9)
     _line(fig, df, "TMIN", "Tmin", C[0], 9)
@@ -285,6 +320,11 @@ def _month_day(s):
     return int(m), int(d)
 
 
+def _event(s):
+    date, amount = s.split(":")
+    return _month_day(date), float(amount)
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", choices=MODELS, default=DEFAULT_MODEL)
@@ -304,29 +344,40 @@ def parse_args(argv=None):
     p.add_argument("--co2", type=float, default=360.0)
     p.add_argument("--navaili", type=float, default=10.0, help="initial available soil N [kg/ha]")
     p.add_argument("--nsoilbase", type=float, default=30.0, help="mineralisable soil N [kg/ha]")
+    p.add_argument("--fert", type=_event, action="append", default=None, metavar="MM-DD:KG",
+                   help="N fertilizer application [kg N/ha] (repeatable; default 03-15:60 04-25:60)")
     p.add_argument("--no-fertilizer", action="store_true")
+    p.add_argument("--n-recovery", type=float, default=0.7)
+    p.add_argument("--irrigate", type=_event, action="append", default=[], metavar="MM-DD:CM",
+                   help="irrigation [cm] (repeatable; default none)")
+    p.add_argument("--irrigation-efficiency", type=float, default=0.7)
     p.add_argument("--weather", choices=["cabo", "nasapower"], default="cabo")
     p.add_argument("--lat", type=float, default=51.97)
     p.add_argument("--lon", type=float, default=5.67)
-    p.add_argument("--out", default="wofost_run.html")
-    p.add_argument("--csv", default=None, help="also write the daily output table to CSV")
-    p.add_argument("--show", action="store_true", help="open the figure in a browser")
-    return p.parse_args(argv)
+    p.add_argument("--device", default="cpu", help="torch device of the batched engine")
+    p.add_argument("--out", default="wofost_run.png", help="output PNG")
+    p.add_argument("--scale", type=float, default=1.5, help="PNG pixel scale")
+    p.add_argument("--html", default=None, help="also write an interactive HTML version")
+    p.add_argument("--csv", default=None, help="also write the daily table to CSV")
+    a = p.parse_args(argv)
+    if a.fert is None:
+        a.fert = [((3, 15), 60.0), ((4, 25), 60.0)]
+    return a
 
 
 def main(argv=None):
     args = parse_args(argv)
-    df, summary, terminal, soil_limits, fert = run_wofost(args)
-    fig = plot(df, summary, terminal, soil_limits, fert, args)
-    fig.write_html(args.out, include_plotlyjs="cdn")
-    print(f"Simulated {len(df)} days; wrote {args.out}")
+    df, summary, terminal, soil_limits, fert, irr = run_wofost(args)
+    fig = plot(df, summary, terminal, soil_limits, fert, irr, args)
+    fig.write_image(args.out, width=1400, height=fig.layout.height, scale=args.scale)
+    print(f"Simulated {len(df) - 1} days through WofostEnv; wrote {args.out}")
     for k in ("DOS", "DOE", "DOA", "DOM", "TWSO", "TAGP", "LAIMAX"):
         if k in summary:
             print(f"  {k:7s} {summary[k]}")
+    if args.html:
+        fig.write_html(args.html, include_plotlyjs="cdn")
     if args.csv:
         df.to_csv(args.csv)
-    if args.show:
-        fig.show()
 
 
 if __name__ == "__main__":

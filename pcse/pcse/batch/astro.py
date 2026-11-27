@@ -6,7 +6,7 @@ from collections import namedtuple
 
 import torch
 
-from ..util import doy
+from pcse.util import doy
 
 astro_nt = namedtuple("AstroResults", "DAYL, DAYLP, SINLD, COSLD, DIFPP, ATMTR, DSINBE, ANGOT")
 

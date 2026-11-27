@@ -10,8 +10,8 @@ import logging
 import pickle
 import datetime as dt
 
-from .. import exceptions as exc
-from ..settings import settings
+from pcse import exceptions as exc
+from pcse.settings import settings
 
 
 class SlotPickleMixin(object):
@@ -443,7 +443,7 @@ class BatchWeatherDataProvider(object):
         import numpy as np
         import torch
         from types import SimpleNamespace
-        from ..batch.astro import astro
+        from pcse.batch.astro import astro
         if isinstance(provider, (list, tuple)):
             uniq = {id(p) for p in provider}
             if len(uniq) != 1:
@@ -499,7 +499,7 @@ class BatchWeatherDataProvider(object):
     def valid_year_shifts(self, start, end):
         """Whole-year shifts dy such that the season [start, end] moved by dy years has complete
         weather (dy = 0 included if available). Used to pick new seasons on reset."""
-        from ..agromanager import _shift_date
+        from pcse.agromanager import _shift_date
         out = []
         for y in range(self.first.year - end.year, self.last.year - start.year + 1):
             if self.available(_shift_date(start, y), _shift_date(end, y)):

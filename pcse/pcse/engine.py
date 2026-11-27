@@ -31,20 +31,20 @@ import getpass
 
 import torch
 
-from .traitlets import Instance, Bool, List, Dict
-from .base import (VariableKiosk, WeatherDataProvider, AncillaryObject, SimulationObject,
+from pcse.traitlets import Instance, Bool, List, Dict
+from pcse.base import (VariableKiosk, WeatherDataProvider, AncillaryObject, SimulationObject,
                    BaseEngine, ParameterProvider, BatchParameterProvider, BatchWeatherDataProvider)
-from .base import ConfigurationLoader
-from .batch.context import BatchContext, BatchCalendar
-from .batch.buffers import DailyOutputs, ActionBuffers, MaskedStore
-from .batch.traits import decode
-from .batch import ops as bops
-from .util import check_date
-from .timer import Timer
-from . import signals
-from . import exceptions as exc
-from . import __version__ as pcse_version
-from .settings import settings
+from pcse.base import ConfigurationLoader
+from pcse.batch.context import BatchContext, BatchCalendar
+from pcse.batch.buffers import DailyOutputs, ActionBuffers, MaskedStore
+from pcse.batch.traits import decode
+from pcse.batch import ops as bops
+from pcse.util import check_date
+from pcse.timer import Timer
+from pcse import signals
+from pcse import exceptions as exc
+from pcse import __version__ as pcse_version
+from pcse.settings import settings
 
 
 def _is_single_agromanagement(agro):
@@ -287,7 +287,7 @@ class Engine(BaseEngine):
         after enabling (or after a reset / parameter change) run eagerly to record the state; the
         third is captured. Results are identical to eager mode.
         """
-        from .batch.graph import StepGraph
+        from pcse.batch.graph import StepGraph
         if self.ctx.device.type != "cuda":
             raise exc.PCSEError("CUDA graph mode needs a CUDA device")
         self.timer.static_control = True
@@ -574,7 +574,7 @@ class Engine(BaseEngine):
         self._graph_dirty()
 
     def _new_definitions(self, idx, years, agromanagement, generator):
-        from .agromanager import shift_agromanagement
+        from pcse.agromanager import shift_agromanagement
         am = self.agromanager
         out = {}
         if agromanagement is not None:
@@ -601,8 +601,8 @@ class Engine(BaseEngine):
         if not hasattr(self, "_base_spans"):
             self._base_spans = {}
         if i not in self._base_spans:
-            from .agromanager import ScalarAgroManager
-            from .base import VariableKiosk as _VK
+            from pcse.agromanager import ScalarAgroManager
+            from pcse.base import VariableKiosk as _VK
             sam = ScalarAgroManager(_VK(), self._base_defs[i])
             self._base_spans[i] = (sam.start_date, sam.end_date)
         return self._base_spans[i]
@@ -767,7 +767,7 @@ def _tree_snapshot(*tops):
 
 def _tree_merge(snap, mask):
     """Put the snapshot values back where ``mask`` is True (other envs keep their values)."""
-    from .base.states_rates import masked_merge
+    from pcse.base.states_rates import masked_merge
     for obj, s, r, h in snap:
         for tmpl, vals in ((obj.states, s), (obj.rates, r)):
             if tmpl is None:

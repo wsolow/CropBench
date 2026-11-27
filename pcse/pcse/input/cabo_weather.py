@@ -8,9 +8,9 @@ import numpy as np
 import datetime as dt
 import warnings
 
-from ..base import WeatherDataContainer, WeatherDataProvider
-from ..util import reference_ET, angstrom, check_angstromAB
-from ..exceptions import PCSEError
+from pcse.base import WeatherDataContainer, WeatherDataProvider
+from pcse.util import reference_ET, angstrom, check_angstromAB
+from pcse.exceptions import PCSEError
 
 class CABOWeatherDataProvider(WeatherDataProvider):
     """Reader for CABO weather files.

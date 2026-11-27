@@ -4,12 +4,12 @@
 from __future__ import print_function
 import datetime
 
-from .base import dispatcher
-from .base import AncillaryObject, VariableKiosk
-from .traitlets import HasTraits, Instance, Bool, Int, Enum
-from . import signals
-from . import exceptions as exc
-from .util import is_a_dekad, is_a_month, is_a_week
+from pcse.base import dispatcher
+from pcse.base import AncillaryObject, VariableKiosk
+from pcse.traitlets import HasTraits, Instance, Bool, Int, Enum
+from pcse import signals
+from pcse import exceptions as exc
+from pcse.util import is_a_dekad, is_a_month, is_a_week
 
 
 class Timer(AncillaryObject):
@@ -97,7 +97,7 @@ class Timer(AncillaryObject):
         return self._step < self._last_end_step
 
     def current(self):
-        from .batch.context import BatchDate
+        from pcse.batch.context import BatchDate
         return BatchDate(self._ord, self.calendar, self.ords_host)
 
     def reset_envs(self, mask_host, start_dates, end_dates):

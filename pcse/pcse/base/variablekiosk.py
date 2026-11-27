@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl), March 2024
-from .. import exceptions as exc
+from pcse import exceptions as exc
 
 
 class VariableKiosk(dict):
@@ -85,7 +85,7 @@ class VariableKiosk(dict):
     def __init__(self, ctx=None):
         dict.__init__(self)
         if ctx is None:
-            from ..batch.context import BatchContext
+            from pcse.batch.context import BatchContext
             ctx = BatchContext(1)
         self.ctx = ctx  # batch context: n_envs, device, dtype, activity masks
         self.registered_states = {}

@@ -15,7 +15,7 @@ if sys.version_info > (3, 8):
 else:
     from collections import MutableMapping
 
-from .. import exceptions as exc
+from pcse import exceptions as exc
 
 
 class ParameterProvider(MutableMapping):
@@ -334,7 +334,7 @@ class BatchParameterProvider(object):
 
     def tensor(self, key, dtype=None):
         """A float parameter as an (N,) tensor (cached; honours overrides)."""
-        from ..batch.traits import Float
+        from pcse.batch.traits import Float
         return self.batch_value(key, Float())
 
     def set_derived(self, varname, value):
@@ -367,8 +367,8 @@ class BatchParameterProvider(object):
 
     def _build(self, name, decl):
         import torch
-        from ..batch.afgen import BatchAfgen
-        from ..batch.traits import coerce
+        from pcse.batch.afgen import BatchAfgen
+        from pcse.batch.traits import coerce
         ctx = self.ctx
         k = decl.kind
         if name in self._override:

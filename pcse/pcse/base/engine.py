@@ -9,9 +9,9 @@ when creating PCSE simulation units.
 import types
 import logging
 
-from ..traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
-from .dispatcher import DispatcherObject
-from .simulationobject import SimulationObject
+from pcse.traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
+from pcse.base.dispatcher import DispatcherObject
+from pcse.base.simulationobject import SimulationObject
 
 
 class BaseEngine(HasTraits, DispatcherObject):

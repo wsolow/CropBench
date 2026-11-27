@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Herman Berghuijs (herman.berghuijs@wur.nl) and Allard de Wit (allard.dewit@wur.nl), January 2024
-from ..traitlets import Instance
+from pcse.traitlets import Instance
 import torch
-from ..batch.traits import Float as BFloat, Date as BDate, Enum as BEnum
-from ..batch.ops import tmin, tmax, where
+from pcse.batch.traits import Float as BFloat, Date as BDate, Enum as BEnum
+from pcse.batch.ops import tmin, tmax, where
 from pcse.crop.wofost.phenology import EMERGING
-from ..decorators import prepare_rates, prepare_states
-from ..base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
-from .. import signals
+from pcse.decorators import prepare_rates, prepare_states
+from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
+from pcse import signals
 from pcse.crop.wofost.phenology import DVS_Phenology as Phenology
 from pcse.crop.wofost.respiration import WOFOST_Maintenance_Respiration as MaintenanceRespiration
 from pcse.crop.wofost.stem_dynamics import WOFOST_Stem_Dynamics as Stem_Dynamics

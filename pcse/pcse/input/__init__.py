@@ -21,16 +21,16 @@ Site data providers for several WOFOST versions:
 
 """
 
-from .cabo_reader import CABOFileReader
-from .cabo_weather import CABOWeatherDataProvider
-from .pcsefilereader import PCSEFileReader
-from .excelweatherdataprovider import ExcelWeatherDataProvider
-from .csvweatherdataprovider import CSVWeatherDataProvider
-from .yaml_agro_loader import YAMLAgroManagementReader
-from .yaml_cropdataprovider import YAMLCropDataProvider
-from .nasapower import NASAPowerWeatherDataProvider
-from .openmeteo import OpenMeteoWeatherDataProvider
-from .sitedataproviders import WOFOST72SiteDataProvider, WOFOST73SiteDataProvider, \
+from pcse.input.cabo_reader import CABOFileReader
+from pcse.input.cabo_weather import CABOWeatherDataProvider
+from pcse.input.pcsefilereader import PCSEFileReader
+from pcse.input.excelweatherdataprovider import ExcelWeatherDataProvider
+from pcse.input.csvweatherdataprovider import CSVWeatherDataProvider
+from pcse.input.yaml_agro_loader import YAMLAgroManagementReader
+from pcse.input.yaml_cropdataprovider import YAMLCropDataProvider
+from pcse.input.nasapower import NASAPowerWeatherDataProvider
+from pcse.input.openmeteo import OpenMeteoWeatherDataProvider
+from pcse.input.sitedataproviders import WOFOST72SiteDataProvider, WOFOST73SiteDataProvider, \
     WOFOST81SiteDataProvider_Classic, WOFOST81SiteDataProvider_SNOMIN
-from .soildataproviders import DummySoilDataProvider, CWBSimpleSoilDataProvider
-from .agera5_weatherdataprovider import AgERA5WeatherDataProvider, AgERA5CHIRPSWeatherDataProvider
+from pcse.input.soildataproviders import DummySoilDataProvider, CWBSimpleSoilDataProvider
+from pcse.input.agera5_weatherdataprovider import AgERA5WeatherDataProvider, AgERA5CHIRPSWeatherDataProvider

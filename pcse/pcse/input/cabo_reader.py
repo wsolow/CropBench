@@ -4,7 +4,7 @@
 import copy
 import re
 
-from ..exceptions import PCSEError
+from pcse.exceptions import PCSEError
 
 class XYPairsError(PCSEError):
     pass

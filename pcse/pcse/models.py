@@ -2,7 +2,7 @@
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), May 2024
 
-from .engine import Engine
+from pcse.engine import Engine
 
 
 class Wofost81_PP(Engine):
