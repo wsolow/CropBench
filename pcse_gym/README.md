@@ -13,9 +13,25 @@ One `WofostEnv` simulates N fields with one batched engine. Everything is a `tor
 
 In continuous action mode the reward is differentiable with respect to the action amounts: gradients flow through the engine back to the irrigation and fertilizer actions.
 
-## Status
+## Engine and inputs
 
-The env talks to the engine only through the `BatchedEngine` protocol in `engine.py` (`run`, `get_variable`, `drv`, `terminated`, `reset(mask)`, `apply_action`). The batched `pcse.engine.Engine` implements it (actions are queued with `apply_action` so they take effect with the timing of scheduled agromanagement events). `tests/test_real_engine.py` runs the env on the real engine. `pcse_gym.testing.MockBatchedEngine` implements the protocol with toy dynamics for fast tests. Partial resets (`reset_mask`) need per-env clocks, which the batched engine does not have yet (shared calendar); full resets work.
+`WofostEnv(config)` builds its `pcse.engine.Engine` in `__init__`, entirely from the config:
+
+- **`model_config`**: one of the six WOFOST 8.1 configurations (`pcse_gym.MODEL_CONFIGS`): `Wofost81_PP`, `Wofost81_WLP_CWB`, `Wofost81_NWLP_CWB_CNB`, `Wofost81_WLP_MLWB`, `Wofost81_NWLP_MLWB_CNB`, `Wofost81_NWLP_MLWB_SNOMIN`.
+- **Input files**: `agromanagement`, `soil` and `site` name a file in the matching folder of `config.data` (`DataPaths`; defaults: the files in `pcse_gym/data/`, see its README). Each can be one file for all envs or a list (env i gets entry i mod the list length). `soil` and `site` default to the model's type: a classic soil and site, or a layered profile and the SNOMIN site.
+- **Crop parameters**: read from `data.crops`. The crop and variety come from the agromanagement file.
+- **`weather`** (`WeatherConfig`): CABO station files (default: NL1, bundled with pcse), NASA POWER (latitude/longitude), or CSV/Excel files.
+- **Overrides**: `soil_overrides`, `site_overrides` and `param_overrides` (any parameter, including crop parameters and Afgen tables) apply to every env. `engine_kwargs` passes extra Engine arguments (`output_vars`, ...).
+- **Layered configurations**: OMEGAC defaults to 0.8 (it is not in the 8.1 crop files). The crop's RDMCR is snapped to a soil layer boundary, as the model requires.
+
+Envs with the same (agromanagement, soil, site) share one `ParameterProvider`. The engine is available as `env.engine`.
+
+- **Actions**: queued with `Engine.apply_action`, so they take effect during the next simulated day, like scheduled agromanagement events. Events in the agromanagement file are applied as well.
+- **`reset()`**: restarts every env with the original inputs (rebuilds the engine, about 0.2 s).
+- **`reset(options={"reset_mask": mask})`**: restarts only the masked envs, in a random year with complete weather. The other envs continue untouched.
+- **`reset(options={"years": 1990})`**: restarts all envs (or the masked ones) with the agromanagement shifted to that campaign start year (int, or one per env).
+- **Layered soil observations**: per-layer variables such as SM are `(N, n_layers)` in the layered configurations. `ObsVar(layer=k)` observes one layer, and `ObsVar(reduce="mean"|"sum"|"min"|"max")` reduces over the layers (unweighted; the default is the mean).
+- **`cuda_graph=True`**: replays each simulated day as a CUDA graph. This is fast but gives no gradients.
 
 | Action | Status |
 |---|---|
@@ -25,24 +41,38 @@ The env talks to the engine only through the `BatchedEngine` protocol in `engine
 
 ## Configuration
 
-Spaces are built from dataclasses (`config.py`):
-
 ```python
 import torch
-from pcse_gym import WofostEnv, WofostEnvConfig, ActionConfig, RewardConfig
+from pcse_gym import WofostEnv, WofostEnvConfig, WeatherConfig, ActionConfig, RewardConfig
 
 cfg = WofostEnvConfig(
     n_envs=1024, device="cuda", dtype=torch.float32,
-    model_config="Wofost81_NWLP_CWB_CNB",
+    model_config="Wofost81_NWLP_MLWB_SNOMIN",
+    agromanagement=["ww103_NL_8485.yaml", "barley_NL_8485.yaml"] * 512,   # one per env (or one file)
+    soil="layered_fine.yaml",                  # None = the model's default soil
+    site_overrides={"WAV": 8.0},
+    weather=WeatherConfig(source="cabo", name="NL1"),
     intervention_interval=7,                    # days per step
     action=ActionConfig(mode="discrete"),       # Discrete: no-op + each irrigation/N level
     reward=RewardConfig(irrigation_cost=10.0, fertilizer_cost=1.0),
 )
-env = WofostEnv(cfg, engine_factory=my_factory)  # factory: cfg -> batched engine
+env = WofostEnv(cfg)                            # loads the inputs and builds the engine
 obs, info = env.reset()
 obs, r, term, trunc, info = env.step(torch.zeros(1024, dtype=torch.long))
 env.reset(options={"reset_mask": term | trunc})  # per-env reset (autoreset is disabled)
 ```
+
+For SNOMIN, set `FertilizationConfig(signal="apply_n_snomin")`; the amounts are kg of material per ha.
+
+### YAML configs
+
+`pcse_gym.load_config(path, overrides)` reads a config from YAML with OmegaConf, and `WofostEnv.from_yaml(path, overrides)` builds the env from it.
+
+- **Composition**: `extends:` composes files.
+- **Overrides**: dotlists such as `["n_envs=64", "device=cuda"]`.
+- **Data folder**: `${pcse_gym_data:}` is the shipped data folder.
+- **Examples**: `CropBench/_config/` (see its README).
+- **Plain dicts**: `config_from_dict(d)` converts a dict.
 
 - **Discrete mode:** one `Discrete(K)` action per env. Index 0 is the no-op, followed by each level of each enabled action kind.
 - **Continuous mode:** a `Box` per env with one amount per enabled kind, clamped to `[0, max_amount]`.
@@ -52,7 +82,13 @@ env.reset(options={"reset_mask": term | trunc})  # per-env reset (autoreset is d
 
 ```bash
 pip install -e ".[test]"
-python -m pytest
+python -m pytest                       # 34 tests, about 1 min (CUDA tests skip without a GPU)
+python -m benchmarks.profile_env       # step time vs N, seasons with resets -> benchmarks/PROFILE.md
 ```
 
-The `src/` layout keeps this folder from shadowing the installed package when Python runs from the CropBench root.
+The package lives in `pcse_gym/pcse_gym/`. Pytest puts this folder on the path (`pythonpath = ["."]`), so the tests also run without installing. From the CropBench root, add `pcse_gym/` to `sys.path` (as `plot_wofost.py` does) or install the package.
+
+- `tests/test_wofost_env.py`: construction from the config for all six models, per-env files and overrides, layer reduction, actions, truncation, resets.
+- `tests/test_real_engine.py`: full seasons, gradients, partial reset, and CUDA graph equal to eager.
+- `tests/test_yaml_config.py`: every `_config/*.yaml` builds an env; `extends`, overrides and validation of the loader.
+- `tests/test_golden_outputs.py`: for one harness scenario per model, the env configured only from the data files reproduces the oracle's golden outputs (rtol 1e-9). Needs the CropBench harness.

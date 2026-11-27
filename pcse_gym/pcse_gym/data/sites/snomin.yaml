@@ -1,0 +1,8 @@
+# Site parameters for Wofost81_NWLP_MLWB_SNOMIN (WOFOST81SiteDataProvider_SNOMIN).
+CO2: 360.0
+WAV: 10.0
+SMLIM: 0.4
+NH4I: [8.0, 6.0, 4.0, 2.0, 1.0, 0.5]
+NO3I: [15.0, 10.0, 8.0, 5.0, 2.0, 1.0]
+NH4ConcR: 0.9
+NO3ConcR: 2.1

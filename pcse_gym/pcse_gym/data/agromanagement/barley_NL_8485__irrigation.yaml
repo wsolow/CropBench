@@ -1,0 +1,16 @@
+# barley / Spring_barley_301, weather group NL_8485, management of the
+# harness scenario Wofost81_WLP_MLWB__NL_8485__barley.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: barley, variety_name: Spring_barley_301, crop_start_date: 1985-03-20, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents:
+    - event_signal: irrigate
+      name: irrigation
+      comment: cm
+      events_table:
+      - 1985-06-01: {amount: 2.5, efficiency: 0.8}
+      - 1985-06-25: {amount: 3.0, efficiency: 0.8}
+      - 1985-07-15: {amount: 2.0, efficiency: 0.8}
+    StateEvents: null
+- {1985-09-30: null}

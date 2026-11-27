@@ -1,0 +1,19 @@
+# soybean / Soybean_901, weather group NL_1976, management of the
+# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_1976__soybean.
+AgroManagement:
+- 1976-01-01:
+    CropCalendar: {crop_name: soybean, variety_name: Soybean_901, crop_start_date: 1976-05-10, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents: null
+    StateEvents:
+    - event_signal: apply_n_snomin
+      event_state: DVS
+      zero_condition: rising
+      name: DVS-based N
+      comment: ''
+      events_table:
+      - 0.3: {amount: 250.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135, f_NO3N: 0.135,
+          f_orgmat: 0.0}
+      - 0.8: {amount: 200.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135, f_NO3N: 0.135,
+          f_orgmat: 0.0}
+- {1976-12-31: null}

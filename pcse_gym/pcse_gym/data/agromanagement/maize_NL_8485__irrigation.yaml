@@ -1,0 +1,16 @@
+# maize / Grain_maize_201, weather group NL_8485, management of the
+# harness scenario Wofost81_WLP_CWB__NL_8485__maize.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: maize, variety_name: Grain_maize_201, crop_start_date: 1985-04-25, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents: null
+    StateEvents:
+    - event_signal: irrigate
+      event_state: SM
+      zero_condition: falling
+      name: SM-triggered irrigation
+      comment: ''
+      events_table:
+      - 0.25: {amount: 3.0, efficiency: 0.8}
+- {1985-09-30: null}

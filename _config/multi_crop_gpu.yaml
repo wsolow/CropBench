@@ -1,0 +1,19 @@
+# Many fields on the GPU in CUDA graph mode (inference speed, no gradients): six crop calendars
+# of the 1984/85 season assigned round-robin over 4096 fields, weekly decisions.
+extends: default.yaml
+
+n_envs: 4096
+device: cuda
+cuda_graph: true
+intervention_interval: 7
+agromanagement:
+  - ww103_NL_8485.yaml
+  - ww106_emerg_harvest_NL_8485.yaml
+  - barley_NL_8485.yaml
+  - maize_NL_8485.yaml
+  - potato_maxdur_NL_8485.yaml
+  - sugarbeet_earliest_NL_8485.yaml
+soil: [texture_2_medium_coarse.yaml, texture_3_medium_fine.yaml, texture_4_fine.yaml]
+reward:
+  irrigation_cost: 50.0
+  fertilizer_cost: 1.0

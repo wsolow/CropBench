@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2004-2024 Wageningen Environmental Research, Wageningen-UR
 # Allard de Wit (allard.dewit@wur.nl) and Herman Berghuijs (herman.berghuijs@wur.nl), January 2024
-from math import sqrt, exp, cos, pi
-from collections import deque
 from pcse.base import ParamTemplate, SimulationObject
 import math
 import torch

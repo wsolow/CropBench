@@ -1,13 +1,10 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = [crop_]
-
 [project]
-name = "pcse"
-version = "6.1.0"
+name = "cropbench"
+version = "0.1.0"
 authors = [
   { name="Jared Wilber", email="jwilber@nvidia.com" },
   { name="William Solow", email="soloww@oregonstate.edu" },
@@ -17,21 +14,19 @@ maintainers = [
   { name="William Solow", email="soloww@oregonstate.edu" },
 ]
 description = 'CropBench is a framework for evaluating LLM agents on agricultural tasks in WOFOST'
-readme = "README.rst"
-requires-python = ">=3.9"
-dependencies = [
-gpu_pcse
-]
-
-[dependency-groups]
-docs = [
-    "sphinx>=8.1",
-    "sphinx_rtd_theme>3.0.0",
-]
-
+readme = "README.md"
+requires-python = ">=3.10"
 license = "EUPL-1.2"
 license-files = [
     "LICENSE",
+]
+# pcse and pcse-gym are the local packages in ./pcse (batched WOFOST 8.1) and ./pcse_gym. The name
+# "pcse" on PyPI is the upstream scalar PCSE, so install the local ones together with this project:
+#   pip install -e ./pcse -e ./pcse_gym -e .        (uv: see [tool.uv.sources])
+dependencies = [
+    "pcse",
+    "pcse-gym",
+    "omegaconf>=2.3",     # YAML env configs in _config/ (pcse_gym.load_config)
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -44,8 +39,26 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 
+[project.optional-dependencies]
+plot = ["plotly>=5", "kaleido>=1", "pandas"]            # plot_wofost.py
+test = ["pytest>=7", "pandas", "pyarrow", "pyyaml"]     # tests/ and the golden data (parquet)
+
+[dependency-groups]
+docs = [
+    "sphinx>=8.1",
+    "sphinx_rtd_theme>3.0.0",
+]
+
 [project.urls]
 Homepage = "https://github.com/ajwdewit/pcse"
 documentation = "https://pcse.readthedocs.io"
 repository = "https://github.com/ajwdewit/pcse.git"
 
+[tool.setuptools]
+# The root project bundles no package: it pins the dependencies. harness/, tests/, _config/ and
+# plot_wofost.py are used from the checkout.
+packages = []
+
+[tool.uv.sources]
+pcse = { path = "pcse", editable = true }
+pcse-gym = { path = "pcse_gym", editable = true }

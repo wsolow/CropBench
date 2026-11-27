@@ -52,6 +52,7 @@ python -m harness.profile_step [--graph] [--n 6] [--device cuda] [--cprofile]   
 | `audit.py`, `AUDIT.md` | Static/dynamic audit of hidden state, kiosk membership and batching hazards. |
 | `benchmark.py`, `BENCHMARK.md`, `benchmark.json` | Season wall time vs N, device, dtype, eager vs CUDA graph. `BENCHMARK_round1.md` is the old round-1 table. |
 | `profile_step.py` | `make_engine(config, n, device, dtype, graph=False)` (an N-env engine from the `NL_8485` group) and a per-day profiler (ms/day, kernel launches, GPU busy time, cProfile). |
+| `export_gym_data.py` | Writes the pcse_gym data folder (`pcse_gym/pcse_gym/data`: crops, soils, sites, agromanagement) from the pinned harness inputs and scenarios. |
 
 ## Comparison rules for the batched model (`batch_trace.py`)
 

@@ -1,0 +1,25 @@
+# maize / Grain_maize_201, weather group NL_8485, management of the
+# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__maize.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: maize, variety_name: Grain_maize_201, crop_start_date: 1985-04-25, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents:
+    - event_signal: irrigate
+      name: irrigation
+      comment: cm
+      events_table:
+      - 1985-06-10: {amount: 3.0, efficiency: 0.8}
+      - 1985-07-05: {amount: 3.0, efficiency: 0.8}
+    StateEvents:
+    - event_signal: apply_n_snomin
+      event_state: DVS
+      zero_condition: rising
+      name: DVS-based N
+      comment: ''
+      events_table:
+      - 0.3: {amount: 250.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135, f_NO3N: 0.135,
+          f_orgmat: 0.0}
+      - 0.8: {amount: 200.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135, f_NO3N: 0.135,
+          f_orgmat: 0.0}
+- {1985-09-30: null}

@@ -1,0 +1,2 @@
+# Site parameters for all configs except SNOMIN (WOFOST81SiteDataProvider_Classic).
+{CO2: 360.0, WAV: 10.0, SMLIM: 0.4, NAVAILI: 10.0, NSOILBASE: 30.0, NSOILBASE_FR: 0.025, BG_N_SUPPLY: 0.05}

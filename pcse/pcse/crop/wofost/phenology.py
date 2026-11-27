@@ -6,7 +6,6 @@ import torch
 from pcse.traitlets import Instance
 from pcse.batch.traits import Float, Bool, Date, Enum, Afgen as AfgenTrait
 from pcse.batch.ops import limit, where, safe_div
-from pcse.batch.astro import daylength
 from pcse.decorators import prepare_rates, prepare_states
 from pcse.base import ParamTemplate, StatesTemplate, RatesTemplate, SimulationObject
 from pcse import signals

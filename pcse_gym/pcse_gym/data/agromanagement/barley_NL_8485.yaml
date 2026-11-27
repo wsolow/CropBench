@@ -1,0 +1,8 @@
+# barley / Spring_barley_301, weather group NL_8485: crop calendar only.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: barley, variety_name: Spring_barley_301, crop_start_date: 1985-03-20, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents: null
+    StateEvents: null
+- {1985-09-30: null}

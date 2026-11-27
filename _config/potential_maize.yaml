@@ -1,0 +1,17 @@
+# Potential production (no water or N limitation) of grain maize in 1976: no management actions,
+# weekly steps. Useful as a yield ceiling baseline.
+extends: default.yaml
+
+model_config: Wofost81_PP
+agromanagement: maize204_NL_1976.yaml
+intervention_interval: 7
+action:
+  irrigation: {enabled: false}
+  fertilization: {enabled: false}     # the action space is a single no-op
+observation:
+  variables:
+    - {name: DVS, low: -0.1, high: 2.0}
+    - {name: LAI, low: 0.0, high: 15.0}
+    - {name: TWSO, low: 0.0, high: 30000.0}
+    - {name: TMAX, low: -50.0, high: 60.0, source: weather}
+    - {name: IRRAD, low: 0.0, high: 40000000.0, source: weather}

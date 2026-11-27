@@ -1,0 +1,23 @@
+# wheat / Winter_wheat_103, weather group NL_8485, management of the
+# harness scenario Wofost81_NWLP_MLWB_SNOMIN__NL_8485__ww103.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: wheat, variety_name: Winter_wheat_103, crop_start_date: 1984-10-15, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents:
+    - event_signal: apply_n_snomin
+      name: N fertilizer (SNOMIN)
+      comment: kg material/ha
+      events_table:
+      - 1985-03-15: {amount: 300.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135,
+          f_NO3N: 0.135, f_orgmat: 0.0}
+      - 1985-04-25: {amount: 250.0, application_depth: 10.0, cnratio: 0.0, initial_age: 0.0, f_NH4N: 0.135,
+          f_NO3N: 0.135, f_orgmat: 0.0}
+    - event_signal: apply_n_snomin
+      name: manure (SNOMIN)
+      comment: kg material/ha
+      events_table:
+      - 1984-10-05: {amount: 20000.0, application_depth: 15.0, cnratio: 15.0, initial_age: 2.0, f_NH4N: 0.003,
+          f_NO3N: 0.0, f_orgmat: 0.15}
+    StateEvents: null
+- {1985-09-30: null}

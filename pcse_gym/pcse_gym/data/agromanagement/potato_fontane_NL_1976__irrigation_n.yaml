@@ -1,0 +1,21 @@
+# potato / Fontane, weather group NL_1976, management of the
+# harness scenario Wofost81_NWLP_CWB_CNB__NL_1976__potato_fontane.
+AgroManagement:
+- 1976-01-01:
+    CropCalendar: {crop_name: potato, variety_name: Fontane, crop_start_date: 1976-04-15, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents:
+    - event_signal: apply_n
+      name: N fertilizer
+      comment: kg N/ha
+      events_table:
+      - 1976-05-05: {N_amount: 80.0, N_recovery: 0.7}
+    StateEvents:
+    - event_signal: irrigate
+      event_state: SM
+      zero_condition: falling
+      name: SM-triggered irrigation
+      comment: ''
+      events_table:
+      - 0.25: {amount: 3.0, efficiency: 0.8}
+- {1976-12-31: null}

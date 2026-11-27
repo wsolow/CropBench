@@ -1,0 +1,10 @@
+# Winter wheat with NASA POWER weather for Corvallis, Oregon (downloads on first use, then cached
+# in ~/.pcse/meteo_cache). The agromanagement file is for 1984/85; move the season to another year
+# with env.reset(options={"years": 2019}).
+extends: default.yaml
+
+weather:
+  source: nasapower
+  latitude: 44.56
+  longitude: -123.26
+site_overrides: {CO2: 410.0}

@@ -1,0 +1,8 @@
+# maize / Grain_maize_204, weather group NL_1976: crop calendar only.
+AgroManagement:
+- 1976-01-01:
+    CropCalendar: {crop_name: maize, variety_name: Grain_maize_204, crop_start_date: 1976-04-20, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents: null
+    StateEvents: null
+- {1976-12-31: null}

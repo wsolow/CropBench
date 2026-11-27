@@ -1,0 +1,15 @@
+# wheat / Winter_wheat_106, weather group NL_8485, management of the
+# harness scenario Wofost81_NWLP_MLWB_CNB__NL_8485__ww106_emerg_harvest.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: wheat, variety_name: Winter_wheat_106, crop_start_date: 1984-10-28, crop_start_type: emergence,
+      crop_end_date: 1985-08-01, crop_end_type: harvest, max_duration: 330}
+    TimedEvents:
+    - event_signal: apply_n
+      name: N fertilizer
+      comment: kg N/ha
+      events_table:
+      - 1985-03-15: {N_amount: 60.0, N_recovery: 0.7}
+      - 1985-04-25: {N_amount: 60.0, N_recovery: 0.7}
+    StateEvents: null
+- {1985-09-30: null}

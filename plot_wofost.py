@@ -1,21 +1,22 @@
 """Run one growing season of the batched WOFOST 8.1 through the pcse_gym wrapper and save the
 daily trajectories as a PNG figure (plotly + kaleido).
 
-The season runs as a ``pcse_gym.WofostEnv`` (continuous action mode, one simulated day per
-step). The scripted policy below applies the N fertilizer and irrigation schedule as env
-actions, and every plotted series is an env observation (engine variables and weather
-drivers). Defaults: ``Wofost81_NWLP_CWB_CNB``, winter wheat at Wageningen (NL), with the CABO
-weather files bundled with PCSE and the pinned crop parameters in ``harness/data``, so it runs
-offline.
+``WofostEnv`` builds the engine from its config: the model configuration (any of the six WOFOST
+8.1 variants) and the agromanagement, soil and site files in ``pcse_gym/pcse_gym/data`` (crop,
+variety, sowing date and season come from the agromanagement file). The season runs in
+continuous action mode, one simulated day per step. A scripted policy applies the N fertilizer
+and irrigation schedule as env actions, and every plotted series is an env observation. Default:
+``Wofost81_NWLP_CWB_CNB``, winter wheat 1984/85 at Wageningen (NL), with the CABO weather files
+bundled with PCSE (runs offline).
 
 Examples::
 
     python plot_wofost.py                                   # -> wofost_run.png
-    python plot_wofost.py --model Wofost81_WLP_CWB --year 1985 --out wlp.png
-    python plot_wofost.py --crop maize --variety Grain_maize_201 --sow 04-25 \
-        --season-start 01-01 --year 1989 --fert 05-20:60
-    python plot_wofost.py --irrigate 05-01:2 --irrigate 05-15:2 --no-fertilizer
-    python plot_wofost.py --weather nasapower --lat 44.56 --lon -123.26 --year 2020
+    python plot_wofost.py --model Wofost81_WLP_CWB --irrigate 05-01:2 --no-fertilizer
+    python plot_wofost.py --model Wofost81_NWLP_MLWB_SNOMIN --fert 03-15:300 --out snomin.png
+    python plot_wofost.py --agro maize204_NL_1976.yaml --soil texture_1_coarse.yaml --fert 05-20:60
+    python plot_wofost.py --year 1988                       # the same management, shifted to 1988/89
+    python plot_wofost.py --weather nasapower --lat 44.56 --lon -123.26 --year 2019
 """
 from __future__ import annotations
 
@@ -27,82 +28,49 @@ from pathlib import Path
 
 # The PCSE source checkout lives at ./pcse, so when Python runs from the project root that folder
 # is picked up as an empty namespace package and shadows the installed (editable) pcse. Drop the
-# project root from sys.path before importing pcse.
+# project root from sys.path before importing pcse. pcse_gym is used from its source folder.
 _ROOT = Path(__file__).resolve().parent
 sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != _ROOT]
+sys.path.insert(0, str(_ROOT / "pcse_gym"))
 
 import pandas as pd
 import plotly.graph_objects as go
 import torch
+from pcse_gym.config import LAYERED_MODELS
+from pcse_gym.inputs import first_crop, load_agromanagement
 from plotly.subplots import make_subplots
 
-import pcse
-from pcse import models
-from pcse.base import ParameterProvider
-from pcse.input import (CABOWeatherDataProvider, CWBSimpleSoilDataProvider,
-                        NASAPowerWeatherDataProvider, WOFOST81SiteDataProvider_Classic,
-                        YAMLCropDataProvider)
-try:
-    import pcse_gym  # noqa: F401
-except ImportError:   # not installed (pip install -e pcse_gym): use the source tree
-    sys.path.insert(0, str(_ROOT / "pcse_gym" / "src"))
-from pcse_gym import (ActionConfig, FertilizationConfig, IrrigationConfig, ObservationConfig, ObsVar,
-                      WofostEnv, WofostEnvConfig)
+from pcse_gym import (
+    MODEL_CONFIGS,
+    ActionConfig,
+    FertilizationConfig,
+    IrrigationConfig,
+    ObservationConfig,
+    ObsVar,
+    WeatherConfig,
+    WofostEnv,
+    WofostEnvConfig,
+)
 
-# WOFOST 8.1 configurations that run with the classic soil inputs used here.
-# (The multi-layer water balance / SNOMIN variants need a layered soil profile.)
-MODELS = {
-    "Wofost81_PP": models.Wofost81_PP,
-    "Wofost81_WLP_CWB": models.Wofost81_WLP_CWB,
-    "Wofost81_NWLP_CWB_CNB": models.Wofost81_NWLP_CWB_CNB,
-}
 DEFAULT_MODEL = "Wofost81_NWLP_CWB_CNB"
-
-CABO_DIR = Path(pcse.__file__).parent / "tests" / "test_data"
-CROP_PARAM_DIR = _ROOT / "harness" / "data" / "wofost81_crop_params"   # pinned, offline
 
 # Observed (and plotted) variables. A variable the configuration does not have, or a crop
 # variable before emergence / after the crop is removed, is NaN (fill=nan keeps it NaN).
-ENGINE_VARS = ["DVS", "LAI", "TAGP", "TWSO", "TWLV", "TWST", "TWRT", "SM", "RD", "TRAMX", "TRA",
-               "EVS", "RFTRA", "RFWS", "RFOS", "RFRGRL", "NAVAIL", "NuptakeTotal", "NamountSO"]
-WEATHER_VARS = ["TMIN", "TMAX", "RAIN", "ET0"]
+# Per-layer variables of the layered soil models are reduced over the layers.
+ENGINE_VARS = [ObsVar(v, fill=float("nan")) for v in
+               ["DVS", "LAI", "TAGP", "TWSO", "TWLV", "TWST", "TWRT", "RD", "TRAMX", "TRA", "EVS",
+                "RFTRA", "RFRGRL", "NAVAIL", "NuptakeTotal", "NamountSO"]]
+ENGINE_VARS += [ObsVar("SM", fill=float("nan"), reduce="mean"),
+                ObsVar("RFWS", fill=float("nan"), reduce="min"),
+                ObsVar("RFOS", fill=float("nan"), reduce="min")]
+WEATHER_VARS = [ObsVar(v, source="weather", fill=float("nan")) for v in ["TMIN", "TMAX", "RAIN", "ET0"]]
 
 # Light-mode categorical palette (validated order; see dataviz reference palette).
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e7e6e2", "#fcfcfb"
 
 
-# --------------------------------------------------------------------------- inputs
-def make_agromanagement(year, crop, variety, season_start, sow, max_duration):
-    """One campaign covering a single 365-day season, plus a trailing empty campaign so the soil
-    keeps running after the crop finishes until the season ends. Management (fertilizer,
-    irrigation) is not in the agromanagement: it comes from the env actions.
-
-    ``season_start`` and ``sow`` are (month, day). ``year`` is the harvest year: a season starting
-    in Jul-Dec begins in ``year - 1`` (e.g. winter wheat sown in October 1984, harvested in summer
-    1985). Sowing is placed on its first occurrence on or after the season start.
-    """
-    start = dt.date(year, *season_start)
-    end = dt.date(year + 1, *season_start)
-    if start.month >= 7:  # autumn-start season => harvest year is `year`
-        start, end = dt.date(year - 1, *season_start), dt.date(year, *season_start)
-    sow_date = dt.date(start.year, *sow)
-    if sow_date < start:
-        sow_date = dt.date(start.year + 1, *sow)
-    # the crop must be finished before the season (and the simulation) ends
-    max_duration = min(max_duration, (end - sow_date).days - 2)
-    agro = [
-        {start: {"CropCalendar": {"crop_name": crop, "variety_name": variety,
-                                  "crop_start_date": sow_date, "crop_start_type": "sowing",
-                                  "crop_end_date": None, "crop_end_type": "maturity",
-                                  "max_duration": max_duration},
-                 "TimedEvents": None,
-                 "StateEvents": None}},
-        {end - dt.timedelta(days=1): None},
-    ]
-    return agro, start, end
-
-
+# --------------------------------------------------------------------------- simulation
 def schedule_dates(schedule, start):
     """[((month, day), amount)] -> {date: amount}, each on its first occurrence >= start."""
     out = {}
@@ -114,46 +82,45 @@ def schedule_dates(schedule, start):
     return out
 
 
-def make_weather(args):
+def make_config(args):
+    snomin = args.model == "Wofost81_NWLP_MLWB_SNOMIN"
+    site_overrides = {k: v for k, v in [("WAV", args.wav), ("CO2", args.co2), ("NAVAILI", args.navaili),
+                                         ("NSOILBASE", args.nsoilbase)] if v is not None}
+    if snomin:
+        site_overrides.pop("NAVAILI", None)
+        site_overrides.pop("NSOILBASE", None)
+    soil_overrides = {}
+    if args.rootable_depth is not None and args.model not in LAYERED_MODELS:
+        soil_overrides["RDMSOL"] = args.rootable_depth
     if args.weather == "cabo":
-        return CABOWeatherDataProvider("NL1", fpath=str(CABO_DIR))
-    return NASAPowerWeatherDataProvider(latitude=args.lat, longitude=args.lon)
+        weather = WeatherConfig()
+    else:
+        weather = WeatherConfig(source="nasapower", latitude=args.lat, longitude=args.lon)
+    max_fert = max([a for _, a in args.fert], default=1.0)
+    max_irr = max([a for _, a in args.irrigate], default=1.0)
+    return WofostEnvConfig(
+        n_envs=1, model_config=args.model, device=args.device, dtype=torch.float64,
+        agromanagement=args.agro, soil=args.soil, site=args.site, weather=weather,
+        site_overrides=site_overrides, soil_overrides=soil_overrides,
+        intervention_interval=1,
+        observation=ObservationConfig(ENGINE_VARS + WEATHER_VARS),
+        action=ActionConfig(
+            mode="continuous",
+            irrigation=IrrigationConfig(enabled=True, max_amount=max_irr, efficiency=args.irrigation_efficiency),
+            fertilization=FertilizationConfig(enabled=True, max_amount=max_fert, recovery=args.n_recovery,
+                                              signal="apply_n_snomin" if snomin else "apply_n")))
 
 
 def run_wofost(args):
     """Run the season through WofostEnv. Returns the daily table and the engine's outputs."""
-    model_cls = MODELS[args.model]
-    cropd = YAMLCropDataProvider(model_cls, fpath=str(CROP_PARAM_DIR))
-    soild = CWBSimpleSoilDataProvider(args.soil, rootable_depth=args.rootable_depth)
-    sited = WOFOST81SiteDataProvider_Classic(WAV=args.wav, CO2=args.co2, NAVAILI=args.navaili,
-                                             NSOILBASE=args.nsoilbase, SMLIM=0.4)
-    params = ParameterProvider(cropdata=cropd, soildata=soild, sitedata=sited)
-    agro, start, end = make_agromanagement(args.year, args.crop, args.variety, args.season_start,
-                                           args.sow, args.max_duration)
-    wdp = make_weather(args)
+    cfg = make_config(args)
+    env = WofostEnv(cfg)
+    obs, _ = env.reset(options={"years": args.year} if args.year else None)
+    start = env.engine.day.dates()[0]
     fert = schedule_dates([] if args.no_fertilizer else args.fert, start)
     irr = schedule_dates(args.irrigate, start)
 
-    cfg = WofostEnvConfig(
-        n_envs=1, model_config=args.model, device=args.device, dtype=torch.float64,
-        intervention_interval=1,
-        observation=ObservationConfig(
-            [ObsVar(v, fill=float("nan")) for v in ENGINE_VARS]
-            + [ObsVar(v, source="weather", fill=float("nan")) for v in WEATHER_VARS]),
-        action=ActionConfig(
-            mode="continuous",
-            irrigation=IrrigationConfig(enabled=True, max_amount=max(irr.values(), default=1.0),
-                                        efficiency=args.irrigation_efficiency),
-            fertilization=FertilizationConfig(enabled=True, max_amount=max(fert.values(), default=1.0),
-                                              recovery=args.n_recovery)))
-
-    def engine_factory(c):
-        return model_cls(params, wdp, agro, n_envs=c.n_envs, device=c.device, dtype=c.dtype,
-                         output_vars=ENGINE_VARS)
-
-    env = WofostEnv(cfg, engine_factory)
-    obs, _ = env.reset()
-    rows, days = [obs[0]], [env.engine.day.dates()[0]]
+    rows, days = [obs[0]], [start]
     while True:
         # An action is applied during the next simulated day (like an agromanagement event on
         # that date), so act on the day before the scheduled date.
@@ -171,8 +138,10 @@ def run_wofost(args):
     summary = env.engine.get_summary_output()[0]
     summary = summary[0] if summary else {}
     terminal = env.engine.get_terminal_output()[0]
-    soil_limits = {k: soild[k] for k in ("SMW", "SMFCF", "SM0")}
-    return df, summary, terminal, soil_limits, sorted(fert.items()), sorted(irr.items())
+    pp = env.engine.parameterprovider
+    soil_limits = {k: pp.per_env(k)[0] for k in ("SMW", "SMFCF", "SM0") if k in pp}   # classic soils
+    crop = first_crop(load_agromanagement(cfg.data.agromanagement / cfg.agromanagement)) or ("no crop", "")
+    return df, summary, terminal, soil_limits, sorted(fert.items()), sorted(irr.items()), crop
 
 
 # --------------------------------------------------------------------------- plotting
@@ -201,7 +170,7 @@ def _line(fig, df, col, name, color, row, dash=None, show_legend=True):
                   row=row, col=1)
 
 
-def plot(df, summary, terminal, soil_limits, fert, irr, args):
+def plot(df, summary, terminal, soil_limits, fert, irr, crop, args):
     n = len(PANELS)
     # Crop rate variables are only computed after emergence; before that they hold 0.
     df = df.copy()
@@ -211,7 +180,8 @@ def plot(df, summary, terminal, soil_limits, fert, irr, args):
         if col in df:
             df.loc[pre_emergence, col] = float("nan")
     fig = make_subplots(rows=n, cols=1, shared_xaxes=True, vertical_spacing=0.022,
-                        subplot_titles=[f"{t}  <span style='color:{INK_2}'>[{u}]</span>"
+                        subplot_titles=[f"{t}{' (layer mean)' if t.startswith('Root-zone') and args.model in LAYERED_MODELS else ''}"
+                                        f"  <span style='color:{INK_2}'>[{u}]</span>"
                                         for t, u in PANELS])
 
     # 1 DVS
@@ -225,6 +195,8 @@ def plot(df, summary, terminal, soil_limits, fert, irr, args):
     # 4 Soil moisture with soil water limits
     _line(fig, df, "SM", "Soil moisture", C[0], 4, show_legend=False)
     for k, label in [("SM0", "saturation"), ("SMFCF", "field capacity"), ("SMW", "wilting point")]:
+        if k not in soil_limits:      # layered soils: no single value (SM is the layer mean)
+            continue
         fig.add_hline(y=soil_limits[k], line=dict(color=INK_2, width=1, dash="dot"),
                       annotation_text=label, annotation_position="top left",
                       annotation_font=dict(size=10, color=INK_2), row=4, col=1)
@@ -245,7 +217,8 @@ def plot(df, summary, terminal, soil_limits, fert, irr, args):
     _line(fig, df, "NamountSO", "N in storage organs", C[2], 8)
     for d, amount in fert:
         fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
-                      annotation_text=f"+{amount:g} kg N", annotation_position="top left",
+                      annotation_text=f"+{amount:g} kg {'material' if 'SNOMIN' in args.model else 'N'}",
+                      annotation_position="top left",
                       annotation_font=dict(size=10, color=INK_2), row=8, col=1)
     for d, amount in irr:
         fig.add_vline(x=pd.Timestamp(d).timestamp() * 1000, line=dict(color=INK_2, width=1, dash="dash"),
@@ -282,7 +255,7 @@ def plot(df, summary, terminal, soil_limits, fert, irr, args):
     fig.update_annotations(font_size=12, selector=dict(font_size=16))
 
     yld = summary.get("TWSO")
-    title = (f"{args.model} — {args.crop} / {args.variety} — "
+    title = (f"{args.model} — {crop[0]} / {crop[1]} — "
              f"{df.index[0]:%Y-%m-%d} → {df.index[-1]:%Y-%m-%d}")
     subtitle = []
     if yld is not None:
@@ -298,19 +271,19 @@ def plot(df, summary, terminal, soil_limits, fert, irr, args):
     if terminal.get("RAINT") is not None:
         subtitle.append(f"Rain: {terminal['RAINT']:.1f} cm")
     fig.update_layout(
-        title=dict(text=f"{title}<br><span style='font-size:12px;color:{INK_2}'>"
-                        f"{' · '.join(subtitle)}</span>", x=0.01, font=dict(size=16, color=INK)),
+        title={"text": f"{title}<br><span style='font-size:12px;color:{INK_2}'>"
+                        f"{' · '.join(subtitle)}</span>", "x": 0.01, "font": {"size": 16, "color": INK}},
         height=230 * n, template="plotly_white", paper_bgcolor=SURFACE, plot_bgcolor=SURFACE,
-        font=dict(family="Inter, system-ui, sans-serif", color=INK),
+        font={"family": "Inter, system-ui, sans-serif", "color": INK},
         hovermode="x unified", bargap=0.1,
-        margin=dict(l=70, r=200, t=90, b=40),
+        margin={"l": 70, "r": 200, "t": 90, "b": 40},
     )
     # One legend per panel, aligned with the top of that panel.
     for r in range(1, n + 1):
         domain = fig.layout[f"yaxis{'' if r == 1 else r}"].domain
         fig.update_layout({"legend" if r == 1 else f"legend{r}":
-                           dict(x=1.01, y=domain[1], xanchor="left", yanchor="top",
-                                bgcolor="rgba(0,0,0,0)", font_size=11)})
+                           {"x": 1.01, "y": domain[1], "xanchor": "left", "yanchor": "top",
+                                "bgcolor": "rgba(0,0,0,0)", "font_size": 11}})
     return fig
 
 
@@ -327,25 +300,22 @@ def _event(s):
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", choices=MODELS, default=DEFAULT_MODEL)
-    p.add_argument("--year", type=int, default=1985,
-                   help="harvest year (CABO NL1 weather: 1977-1999, gaps in 1990-1992)")
-    p.add_argument("--crop", default="wheat")
-    p.add_argument("--variety", default="Winter_wheat_103")
-    p.add_argument("--season-start", type=_month_day, default=(10, 1),
-                   help="MM-DD start of the 365-day season; autumn dates start in year-1")
-    p.add_argument("--sow", type=_month_day, default=(10, 15), help="MM-DD sowing date")
-    p.add_argument("--max-duration", type=int, default=330,
-                   help="max days from sowing before the crop is force-finished")
-    p.add_argument("--soil", default="texture_3_medium_fine",
-                   help="CWBSimpleSoilDataProvider soil name")
-    p.add_argument("--rootable-depth", type=float, default=120.0)
-    p.add_argument("--wav", type=float, default=10.0, help="initial available soil water [cm]")
-    p.add_argument("--co2", type=float, default=360.0)
-    p.add_argument("--navaili", type=float, default=10.0, help="initial available soil N [kg/ha]")
-    p.add_argument("--nsoilbase", type=float, default=30.0, help="mineralisable soil N [kg/ha]")
+    p.add_argument("--model", choices=MODEL_CONFIGS, default=DEFAULT_MODEL)
+    p.add_argument("--agro", default="ww103_NL_8485.yaml",
+                   help="agromanagement file in pcse_gym/pcse_gym/data/agromanagement (crop, variety, "
+                        "sowing, season); events in the file are applied too")
+    p.add_argument("--soil", default=None, help="soil file in data/soils (default: model's default)")
+    p.add_argument("--site", default=None, help="site file in data/sites (default: model's default)")
+    p.add_argument("--year", type=int, default=None,
+                   help="campaign start year: shift the agromanagement by whole years "
+                        "(CABO NL1 weather: 1976-1999, gaps in 1990-1991)")
+    p.add_argument("--rootable-depth", type=float, default=None, help="RDMSOL [cm], classic soils")
+    p.add_argument("--wav", type=float, default=None, help="initial available soil water [cm]")
+    p.add_argument("--co2", type=float, default=None)
+    p.add_argument("--navaili", type=float, default=None, help="initial available soil N [kg/ha]")
+    p.add_argument("--nsoilbase", type=float, default=None, help="mineralisable soil N [kg/ha]")
     p.add_argument("--fert", type=_event, action="append", default=None, metavar="MM-DD:KG",
-                   help="N fertilizer application [kg N/ha] (repeatable; default 03-15:60 04-25:60)")
+                   help="N fertilizer [kg N/ha; SNOMIN: kg material/ha] (repeatable; default 03-15:60 04-25:60)")
     p.add_argument("--no-fertilizer", action="store_true")
     p.add_argument("--n-recovery", type=float, default=0.7)
     p.add_argument("--irrigate", type=_event, action="append", default=[], metavar="MM-DD:CM",
@@ -367,8 +337,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    df, summary, terminal, soil_limits, fert, irr = run_wofost(args)
-    fig = plot(df, summary, terminal, soil_limits, fert, irr, args)
+    df, summary, terminal, soil_limits, fert, irr, crop = run_wofost(args)
+    fig = plot(df, summary, terminal, soil_limits, fert, irr, crop, args)
     fig.write_image(args.out, width=1400, height=fig.layout.height, scale=args.scale)
     print(f"Simulated {len(df) - 1} days through WofostEnv; wrote {args.out}")
     for k in ("DOS", "DOE", "DOA", "DOM", "TWSO", "TAGP", "LAIMAX"):

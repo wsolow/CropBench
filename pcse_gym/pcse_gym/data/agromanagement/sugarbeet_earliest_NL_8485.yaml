@@ -1,0 +1,8 @@
+# sugarbeet / Sugarbeet_601, weather group NL_8485: crop calendar only.
+AgroManagement:
+- 1984-10-01:
+    CropCalendar: {crop_name: sugarbeet, variety_name: Sugarbeet_601, crop_start_date: 1985-04-10, crop_start_type: sowing,
+      crop_end_date: 1985-09-20, crop_end_type: earliest, max_duration: 330}
+    TimedEvents: null
+    StateEvents: null
+- {1985-09-30: null}

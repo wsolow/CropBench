@@ -10,10 +10,8 @@ import sys
 import logging
 from collections import Counter
 from abc import ABC, abstractmethod
-if sys.version_info > (3, 8):
-    from collections.abc import MutableMapping
-else:
-    from collections import MutableMapping
+from collections.abc import MutableMapping
+
 
 from pcse import exceptions as exc
 

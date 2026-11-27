@@ -8,7 +8,7 @@ import torch
 from datetime import date
 
 from pcse.base.dispatcher import DispatcherObject
-from pcse.traitlets import (HasTraits, List, Float, Int, Instance, Dict, Bool, All)
+from pcse.traitlets import HasTraits, Instance, Dict
 from pcse import exceptions as exc
 from pcse.base.variablekiosk import VariableKiosk
 from pcse.base.states_rates import StatesTemplate, RatesTemplate, ParamTemplate

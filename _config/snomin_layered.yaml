@@ -1,0 +1,13 @@
+# N- and water-limited wheat with the multi-layer water balance and the SNOMIN soil N model.
+extends: default.yaml
+
+model_config: Wofost81_NWLP_MLWB_SNOMIN
+soil: layered_fine.yaml
+site_overrides: {WAV: 8.0}
+action:
+  fertilization:
+    signal: apply_n_snomin
+    levels: [100.0, 200.0, 400.0]     # kg mineral fertilizer material / ha (13.5 % NH4-N + 13.5 % NO3-N)
+    max_amount: 500.0
+reward:
+  fertilizer_cost: 0.5

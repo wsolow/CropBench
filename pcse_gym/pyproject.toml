@@ -19,6 +19,8 @@ dependencies = [
   "torch>=2.0",
   "numpy>=1.24",
   "pcse",
+  "pyyaml",
+  "omegaconf>=2.3",
 ]
 classifiers = [
   "Programming Language :: Python :: 3",
@@ -30,10 +32,13 @@ classifiers = [
 [project.optional-dependencies]
 test = ["pytest>=7"]
 
-# src layout: keeps ./pcse_gym (this folder) from shadowing the installed package when
-# Python runs from the CropBench root (the problem the ./pcse checkout has).
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["pcse_gym*"]
+
+[tool.setuptools.package-data]
+pcse_gym = ["data/**/*.yaml", "data/**/*.txt", "data/**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # run the tests from source without installing

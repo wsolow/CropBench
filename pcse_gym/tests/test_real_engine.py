@@ -1,33 +1,17 @@
-"""WofostEnv on the real batched PCSE engine (CropBench). Skipped if pcse/harness are unavailable."""
-import math
-import sys
-from pathlib import Path
+"""WofostEnv over full seasons: gradients, termination, partial
+resets, CUDA graph mode."""
+import datetime as dt
 
 import pytest
 import torch
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tests" / "_path"))
-harness = pytest.importorskip("harness")
-pytest.importorskip("pcse")
-
-from harness.inputs import build_inputs           # noqa: E402
-from harness.scenarios import batch_groups         # noqa: E402
-from pcse_gym import WofostEnv                     # noqa: E402
-from pcse_gym.config import (WofostEnvConfig, ActionConfig, IrrigationConfig,  # noqa: E402
-                             FertilizationConfig, ObservationConfig, ObsVar)
+from pcse_gym import WofostEnv
+from pcse_gym.config import ActionConfig, IrrigationConfig, FertilizationConfig, ObservationConfig, ObsVar
 
 
-def _factory(cfg):
-    scs = batch_groups()[(cfg.model_config, "NL_1976")][: cfg.n_envs]
-    built = [build_inputs(sc, "pcse") for sc in scs]
-    return built[0][0]([b[1] for b in built], built[0][2], [b[3] for b in built],
-                       dtype=cfg.dtype, device=cfg.device, cuda_graph=cfg.cuda_graph)
-
-
-def _cfg(mode="continuous"):
-    return WofostEnvConfig(
-        n_envs=3, model_config="Wofost81_NWLP_CWB_CNB", dtype=torch.float64,
+def _cfg(make_cfg, mode="continuous", **kw):
+    return make_cfg(
+        n=3, **kw,
         observation=ObservationConfig(variables=[ObsVar("DVS", fill=-1.0), ObsVar("LAI", fill=0.0),
                                                  ObsVar("SM"), ObsVar("NAVAIL"),
                                                  ObsVar("TMAX", source="weather")]),
@@ -35,8 +19,8 @@ def _cfg(mode="continuous"):
                             fertilization=FertilizationConfig(enabled=True, max_amount=100.0)))
 
 
-def test_env_runs_on_batched_pcse_and_is_differentiable():
-    env = WofostEnv(_cfg(), _factory)
+def test_env_runs_on_batched_pcse_and_is_differentiable(make_cfg):
+    env = WofostEnv(_cfg(make_cfg))
     obs, info = env.reset()
     assert obs.shape == (3, 5) and torch.isfinite(obs).all()
     total = torch.zeros(3, dtype=torch.float64)
@@ -55,8 +39,8 @@ def test_env_runs_on_batched_pcse_and_is_differentiable():
     assert all(torch.isfinite(x).all() for x in g) and gsum > 0
 
 
-def test_discrete_env_until_termination():
-    env = WofostEnv(_cfg("discrete"), _factory)
+def test_discrete_env_until_termination(make_cfg):
+    env = WofostEnv(_cfg(make_cfg, "discrete"))
     env.reset()
     steps = 0
     while True:
@@ -65,6 +49,9 @@ def test_discrete_env_until_termination():
         if bool(term.all()):
             break
     assert steps == 365       # 1976-01-01 .. 1976-12-31
+    # finished envs get zero reward and stay terminated
+    _, r, term, _, _ = env.step(torch.ones(3, dtype=torch.long))
+    assert torch.equal(r, torch.zeros_like(r)) and term.all()
     # partial reset: field 0 restarts (random year with weather), the others stay terminated
     torch.manual_seed(0)
     obs, _ = env.reset(options={"reset_mask": torch.tensor([True, False, False])})
@@ -73,18 +60,17 @@ def test_discrete_env_until_termination():
     assert (d0.month, d0.day) == (1, 1)
     for _ in range(10):
         obs, r, term, trunc, info = env.step(torch.zeros(3, dtype=torch.long))
-    assert env.engine.day.dates()[0] == d0 + __import__("datetime").timedelta(days=10)
+    assert env.engine.day.dates()[0] == d0 + dt.timedelta(days=10)
     assert torch.isfinite(obs[0]).all() and not bool(term[0])
     obs, _ = env.reset()      # full reset
     assert obs.shape == (3, 5)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
-def test_env_cuda_graph_matches_eager():
+def test_env_cuda_graph_matches_eager(make_cfg):
     """The same policy in eager and CUDA-graph mode gives identical observations and rewards,
     including a partial reset after termination."""
-    from dataclasses import replace
-    envs = [WofostEnv(replace(_cfg(), device="cuda", cuda_graph=g), _factory) for g in (False, True)]
+    envs = [WofostEnv(_cfg(make_cfg, device="cuda", cuda_graph=g)) for g in (False, True)]
     outs = [env.reset() for env in envs]
     assert torch.equal(outs[0][0], outs[1][0])
     for t in range(420):
