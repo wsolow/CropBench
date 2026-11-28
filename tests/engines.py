@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import torch
 from wofost.engine import _walk
-from wofost_gym.config import DATA_DIR, LAYERED_MODELS, MODEL_CONFIGS, WofostEnvConfig
+from wofost_gym.config import DATA_DIR, LAYERED_MODELS, MODEL_CONFIGS, WeatherConfig, WofostEnvConfig
 from wofost_gym.inputs import build_inputs
 
 CONFIGS = list(MODEL_CONFIGS)
@@ -72,6 +72,7 @@ def make_engine(
         soil=soil or SOILS["layered" if config in LAYERED_MODELS else "classic"],
         device=device,
         dtype=dtype,
+        weather=WeatherConfig(source="cabo", name="NL1", path=DATA_DIR / "weather"),  # shipped NL1 files, 1976-1999
     )
     cls, params, weather, agros = build_inputs(cfg)
     return cls(

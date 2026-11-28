@@ -6,3 +6,5 @@ cropbench.egg-info/
 
 **.pytest_cache
 exp/
+# CABO reader cache next to the station files
+**/data/weather/*.cache
