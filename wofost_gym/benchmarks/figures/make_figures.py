@@ -10,6 +10,7 @@ and writes, next to this script,
   time_to_million.{pdf,png}   wall-clock time to simulate one million field-seasons per device
   step_time.{pdf,png}         ms per simulated day vs batch size
   reset_share.{pdf,png}       share of time spent in per-field resets (rolling run)
+  peak_bars.{pdf,png}         peak throughput per configuration and GPU, labelled with speedup over PCSE
   SUMMARY.md                  peak throughput, speedup over scalar PCSE, per-config step cost
 
 Throughput is simulated field-days per second = N * 1000 / (ms per step).
@@ -264,6 +265,27 @@ def fig_reset_share(d):
     save(fig, "reset_share")
 
 
+def fig_peak_bars(d):
+    fig, ax = plt.subplots(figsize=(5.5, 2.8))
+    w = 0.38
+    for j, dev in enumerate(("h100", "gb300")):
+        vals = [peak(d[dev][m]["step"])[1] for m in MODELS]
+        xs = [i + (j - 0.5) * w for i in range(len(MODELS))]
+        ax.bar(xs, vals, width=w - 0.04, color=DEV_COLOR[dev], label=DEVICES[dev], **EDGE)
+        for x, v in zip(xs, vals):
+            ax.text(x, v * 1.12, f"{v / PCSE_FIELD_DAYS_PER_S / 1000:.0f}k\u00d7", ha="center", fontsize=6.5, color=INK)
+    ax.set_yscale("log")
+    ax.set_ylim(1e6, 4e7)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v / 1e6:g}M"))
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.set_ylabel("peak field-days / s")
+    ax.set_xticks(range(len(MODELS)))
+    ax.set_xticklabels([SHORT[m].replace("_", "\n") for m in MODELS], fontsize=6.5)
+    base(ax, "Peak throughput; labels are speedup over scalar PCSE")
+    ax.legend(loc="upper left", frameon=False, fontsize=7, ncol=2)
+    save(fig, "peak_bars")
+
+
 # --- summary table -------------------------------------------------------------------------
 
 
@@ -302,7 +324,7 @@ def summary(d) -> str:
 if __name__ == "__main__":
     plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "text.color": INK, "axes.labelcolor": DOVE_GRAY})
     d = load()
-    for f in (fig_throughput, fig_time_to_million, fig_step_time, fig_reset_share):
+    for f in (fig_throughput, fig_time_to_million, fig_step_time, fig_reset_share, fig_peak_bars):
         f(d)
     (HERE / "SUMMARY.md").write_text(summary(d))
     print("wrote", sorted(p.name for p in HERE.iterdir() if p.suffix in (".png", ".pdf", ".md")))
