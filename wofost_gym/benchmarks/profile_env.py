@@ -1,14 +1,16 @@
 """Profile WofostEnv: step time vs number of envs, and repeated seasons with resets.
 
-Usage (from wofost_gym/):  python -m benchmarks.profile_env [--quick] [--out benchmarks/PROFILE.md]
+Usage (from wofost_gym/):  python -m benchmarks.profile_env [--model Wofost81_NWLP_MLWB_SNOMIN] [--sizes 1 4 ... 65536] [--quick] [--out FILE]
 
 * scaling: build time, first reset, and steady-state ms per env.step (one simulated day, random
   discrete actions) for N envs on CPU (eager), CUDA (eager) and CUDA graph mode;
 * episodes: full seasons back to back with a full reset() in between, and a "rolling" run in
   which finished envs are reset individually (reset_mask, random year) while the others go on.
 
-Envs cycle through the six NL_8485 crop calendars (calendar-only agromanagement files), model
-Wofost81_NWLP_CWB_CNB, float32.
+Envs cycle through the six NL_8485 crop calendars (calendar-only agromanagement files), float32.
+``--model`` picks one of the six WOFOST 8.1 configurations (default Wofost81_NWLP_CWB_CNB); the
+model-dependent inputs (layered soil, SNOMIN fertilizer signal) follow from ``wofost_gym.make_config``.
+The output goes to PROFILE.md for the default model and PROFILE_<model>.md otherwise.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT] 
 import logging
 
 import torch
-from wofost_gym import WofostEnv, WofostEnvConfig
+from wofost_gym import MODEL_CONFIGS, WofostEnv, make_config
 
 logging.disable(logging.WARNING)
 AGRO = [
@@ -45,9 +47,12 @@ def sync(device):
         torch.cuda.synchronize()
 
 
+MODEL = "Wofost81_NWLP_CWB_CNB"  # set from --model
+
+
 def make_env(n, device, graph=False, **kw):
-    cfg = WofostEnvConfig(
-        n_envs=n, device=device, cuda_graph=graph, agromanagement=[AGRO[i % len(AGRO)] for i in range(n)], **kw
+    cfg = make_config(
+        MODEL, n_envs=n, device=device, cuda_graph=graph, agromanagement=[AGRO[i % len(AGRO)] for i in range(n)], **kw
     )
     return WofostEnv(cfg)
 
@@ -133,20 +138,29 @@ def rolling(n, device, graph, total_steps):
 
 
 def main(argv=None):
+    global MODEL
     ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=MODEL, choices=list(MODEL_CONFIGS), help="WOFOST 8.1 configuration to profile")
+    ap.add_argument(
+        "--sizes", type=int, nargs="+", default=[1, 4, 16, 64, 256, 1024, 4096],
+        help="numbers of fields (envs) for the step-time sweep; CPU stops at 1024",
+    )
     ap.add_argument("--quick", action="store_true")
-    ap.add_argument("--out", default=str(HERE / "PROFILE.md"))
+    ap.add_argument("--out", default=None, help="default: PROFILE.md, or PROFILE_<model>.md for a non-default model")
     a = ap.parse_args(argv)
+    MODEL = a.model
+    if a.out is None:
+        a.out = str(HERE / ("PROFILE.md" if a.model == ap.get_default("model") else f"PROFILE_{a.model}.md"))
     cuda = torch.cuda.is_available()
     modes = [("cpu", False)] + ([("cuda", False), ("cuda", True)] if cuda else [])
-    ns = [1, 4, 16, 64, 256, 1024, 4096] if not a.quick else [2, 64]
+    ns = a.sizes if not a.quick else [2, 64]
     steps, warmup = (60, 20) if not a.quick else (10, 5)
     lines = [
         "# WofostEnv profile",
         "",
         f"torch {torch.__version__}, "
         + (torch.cuda.get_device_name(0) if cuda else "no CUDA")
-        + f", CPU threads {torch.get_num_threads()}. Model Wofost81_NWLP_CWB_CNB, float32, envs cycle "
+        + f", CPU threads {torch.get_num_threads()}. Model {a.model}, float32, envs cycle "
         "through 6 NL_8485 crop calendars, random discrete actions (irrigation / N every step).",
         "",
         "## Step time vs number of envs",
