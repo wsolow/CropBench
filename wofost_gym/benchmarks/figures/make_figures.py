@@ -54,7 +54,7 @@ JONQUIL, INCH_WORM, NVGREEN, LIMEADE, DEEP_FIR = "#CFFF40", "#BFF230", "#76B900"
 DEV_COLOR = {"gb300": DEEP_FIR, "h100": NVGREEN, "rtx4070": INCH_WORM, "cpu": GRAY, "pcse": SILVER_CHALICE}
 # classic soil in grays, layered soil in greens
 MODEL_COLOR = dict(zip(MODELS, [SILVER_CHALICE, GRAY, MINE_SHAFT, INCH_WORM, NVGREEN, DEEP_FIR]))
-INK, GRID, AXIS = "#1a1a1a", "#ebebeb", "#b5b5b5"
+INK, GRID, AXIS, PANEL = "#1a1a1a", "#dfe4d2", "#b5b5b5", "#f3f6ec"  # PANEL: pale green axes background
 EDGE = dict(edgecolor=MINE_SHAFT, linewidth=0.5)
 
 # --- parsing -------------------------------------------------------------------------------
@@ -133,6 +133,8 @@ def human_time(s):
 
 def base(ax, title):
     ax.set_title(title, loc="left", fontsize=9, fontweight="bold", color=INK)
+    ax.set_facecolor(PANEL)
+    ax.set_axisbelow(True)  # grid behind bars and lines
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     for s in ("left", "bottom"):
