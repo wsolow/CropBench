@@ -1,6 +1,6 @@
 """Profile WofostEnv: step time vs number of envs, and repeated seasons with resets.
 
-Usage (from wofost_gym/):  python -m benchmarks.profile_env [--model Wofost81_NWLP_MLWB_SNOMIN] [--quick] [--out FILE]
+Usage (from wofost_gym/):  python -m benchmarks.profile_env [--model Wofost81_NWLP_MLWB_SNOMIN] [--sizes 1 4 ... 65536] [--quick] [--out FILE]
 
 * scaling: build time, first reset, and steady-state ms per env.step (one simulated day, random
   discrete actions) for N envs on CPU (eager), CUDA (eager) and CUDA graph mode;
@@ -141,6 +141,10 @@ def main(argv=None):
     global MODEL
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=MODEL, choices=list(MODEL_CONFIGS), help="WOFOST 8.1 configuration to profile")
+    ap.add_argument(
+        "--sizes", type=int, nargs="+", default=[1, 4, 16, 64, 256, 1024, 4096],
+        help="numbers of fields (envs) for the step-time sweep; CPU stops at 1024",
+    )
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=None, help="default: PROFILE.md, or PROFILE_<model>.md for a non-default model")
     a = ap.parse_args(argv)
@@ -149,7 +153,7 @@ def main(argv=None):
         a.out = str(HERE / ("PROFILE.md" if a.model == ap.get_default("model") else f"PROFILE_{a.model}.md"))
     cuda = torch.cuda.is_available()
     modes = [("cpu", False)] + ([("cuda", False), ("cuda", True)] if cuda else [])
-    ns = [1, 4, 16, 64, 256, 1024, 4096] if not a.quick else [2, 64]
+    ns = a.sizes if not a.quick else [2, 64]
     steps, warmup = (60, 20) if not a.quick else (10, 5)
     lines = [
         "# WofostEnv profile",
