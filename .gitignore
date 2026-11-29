@@ -8,3 +8,4 @@ cropbench.egg-info/
 exp/
 # CABO reader cache next to the station files
 **/data/weather/*.cache
+.env

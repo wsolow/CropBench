@@ -949,7 +949,7 @@
   "generations": 30,
   "elite_frac": 0.05,
   "smoothing": 0.7,
-  "seconds": 369.6,
+  "seconds": 411.5,
   "per_seed": [
    {
     "seed": 0,
@@ -962,6 +962,16 @@
    {
     "seed": 2,
     "score": 2898.13
+   }
+  ],
+  "one_opt": [
+   {
+    "variants": 416,
+    "best_gain": 0.0
+   },
+   {
+    "variants": 416,
+    "best_gain": 0.0
    }
   ],
   "runs": [

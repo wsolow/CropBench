@@ -141,6 +141,35 @@ def cem(env, year, action_names, gens, elite_frac, smoothing, seed, log):
     return best_score, best_seq[:weeks].tolist(), history
 
 
+def polish(env, seq: list[int], score: float, year: int, n_actions: int, log) -> tuple[list[int], float, list[dict]]:
+    """Hill-climb over single-week changes until none improves: every (week, other action) variant
+    of the schedule is scored in one batch; the best is adopted if it beats the incumbent. The
+    returned schedule is a verified 1-opt local optimum: no single-week change scores higher."""
+    weeks, steps = len(seq), []
+    while True:
+        base = torch.tensor(seq)
+        variants = [base]
+        for t in range(weeks):
+            for a in range(n_actions):
+                if a != seq[t]:
+                    v = base.clone(); v[t] = a; variants.append(v)
+        pop = env.num_envs
+        scores = []
+        for i in range(0, len(variants), pop):
+            chunk = variants[i:i + pop]
+            batch = torch.stack(chunk + [base] * (pop - len(chunk)))
+            s, _ = rollout(env, batch.to(env.device), year)
+            scores.append(s.cpu()[: len(chunk)])
+        scores = torch.cat(scores)
+        j = int(scores.argmax())
+        gain = float(scores[j]) - score
+        steps.append({"variants": len(variants) - 1, "best_gain": round(gain, 2)})
+        log(f"  1-opt check: {len(variants) - 1} single-week changes, best gain {gain:+.2f} USD/ha")
+        if gain <= 1e-6:
+            return seq, score, steps
+        seq, score = variants[j].tolist(), float(scores[j])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenario", required=True)
@@ -167,8 +196,10 @@ def main(argv=None):
         score, seq, history = cem(env, year, env.action_names, a.generations, a.elite_frac, a.smoothing, seed, print)
         runs.append({"seed": seed, "score": round(score, 2), "schedule": seq, "history": history})
         print(f"seed {seed}: best {score:,.2f} USD/ha")
-    search_s = time.time() - t0
     best = max(runs, key=lambda r: r["score"])
+    seq, score, polish_steps = polish(env, best["schedule"], best["score"], year, n_actions, print)
+    best = {"seed": best["seed"], "score": round(score, 2), "schedule": seq}
+    search_s = time.time() - t0
 
     # replay the winner as a single field through the standard runner, so the log matches the agents'
     env1 = WofostEnv(load_config(scenario))
@@ -180,14 +211,14 @@ def main(argv=None):
         "search": {"method": "cross-entropy over open-loop schedules: planting week, harvest week, one input action per week", "device": a.device, "pop": a.pop,
                    "generations": a.generations, "elite_frac": a.elite_frac, "smoothing": a.smoothing,
                    "seconds": round(search_s, 1), "per_seed": [{k: r[k] for k in ("seed", "score")} for r in runs],
-                   "runs": runs},
+                   "one_opt": polish_steps, "runs": runs},
     }
     out = Path(a.out) if a.out else ROOT / "results" / scenario.stem / "best_known.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))
 
     print(f"\nbest known on {scenario.stem}: yield {replay['final_yield_kg_ha']:,.0f} kg/ha, "
-          f"reward {replay['total_reward']:,.2f} USD/ha  (seeds: {[r['score'] for r in runs]}, {search_s:.0f}s)")
+          f"reward {replay['total_reward']:,.2f} USD/ha  (seeds: {[r['score'] for r in runs]}, 1-opt steps {len(polish_steps) - 1}, {search_s:.0f}s)")
     for w in replay["weeks"]:
         if w["action"] != "noop":
             print(f"  {w['date']}  {w['action']:<20} DVS {w['obs']['DVS']:.2f}")
