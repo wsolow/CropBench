@@ -21,6 +21,7 @@ action:
 #   wheat   239.5 USD/t fresh (FAOSTAT producer price, Netherlands, 2023) / 0.86 kg DM per kg grain = 0.28 USD/kg DM
 #   N       0.78 USD/kg N (World Bank CMO, urea E. Europe 2023 average 358 USD/t at 46 % N; f.o.b., farm gate is higher)
 #   water   25 USD/cm (2.5 USD per mm-ha; provisional, no public NL source yet)
+# Full derivation, what the score leaves out (seed, machinery, labour, ...), and caveats: cropbench/README.md.
 reward:
   yield_var: TWSO
   yield_weight: 0.28
