@@ -67,3 +67,6 @@ class StandardPractice(Agent):
             self.fertilized_months.add(date.month)
             return self.index(env, "fertilization:60")
         return self.index(env, "noop")
+
+
+from . import llm  # noqa: E402,F401  (registers the "llm" agent)

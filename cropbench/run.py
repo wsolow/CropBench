@@ -4,11 +4,13 @@ Usage (from the repository root)::
 
     python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent standard_practice
     python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent do_nothing
+    python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model nvidia/nvidia/nemotron-3.5-super-vl
 
 The scenario is a wofost_gym YAML config (one field, weekly steps, prices as reward weights). The
 season's year comes from ``--year`` (default: the scenario's file name suffix, e.g. 2016). The log
-goes to ``results/<scenario>/<agent>.json``: one entry per week with date, observation, action and
-reward, plus the season total, which is the score in USD per hectare.
+goes to ``results/<scenario>/<agent>.json`` (``llm_<model>.json`` for LLM runs): one entry per week
+with date, observation, action and reward (plus prompt and reply for LLM runs), and the season
+total, which is the score in USD per hectare.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -41,11 +44,17 @@ def run_episode(env: WofostEnv, agent, year: int) -> dict:
         obs, reward, term, trunc, info = env.step(torch.tensor([a]))
         r = float(reward[0])
         total += r
-        weeks.append({"week": len(weeks), "date": date.isoformat(), "obs": dict(zip(names, seen)),
-                      "action": env.action_names[a], "reward": round(r, 2)})
+        entry = {"week": len(weeks), "date": date.isoformat(), "obs": dict(zip(names, seen)),
+                 "action": env.action_names[a], "reward": round(r, 2)}
+        if getattr(agent, "last_info", None):
+            entry.update(agent.last_info)
+        weeks.append(entry)
         if bool(term[0] or trunc[0]):
             break
-    return {"year": year, "weeks": weeks, "total_reward": round(total, 2), "final_yield_kg_ha": round(float(env._prev_yield[0]), 1)}
+    out = {"year": year, "weeks": weeks, "total_reward": round(total, 2), "final_yield_kg_ha": round(float(env._prev_yield[0]), 1)}
+    if getattr(agent, "usage", None):
+        out["usage"] = dict(agent.usage)
+    return out
 
 
 def main(argv=None):
@@ -53,6 +62,8 @@ def main(argv=None):
     ap.add_argument("--scenario", required=True, help="scenario YAML (wofost_gym config)")
     ap.add_argument("--agent", required=True, choices=sorted(AGENTS))
     ap.add_argument("--year", type=int, default=None, help="campaign start year; default: from the scenario name")
+    ap.add_argument("--model", default=None, help="llm: model id at the endpoint")
+    ap.add_argument("--base-url", default=None, help="llm: OpenAI-compatible endpoint (default: NVIDIA Inference)")
     ap.add_argument("--out", default=None, help="default: results/<scenario>/<agent>.json")
     a = ap.parse_args(argv)
 
@@ -60,18 +71,24 @@ def main(argv=None):
     year = a.year if a.year is not None else int(scenario.stem.rsplit("_", 1)[-1])
     env = WofostEnv(load_config(scenario))
     assert env.num_envs == 1, "a scenario is one field"
-    result = run_episode(env, AGENTS[a.agent](), year)
-    result = {"scenario": scenario.stem, "agent": a.agent, **result}
+    if a.agent == "llm":
+        if not a.model:
+            ap.error("--agent llm needs --model")
+        agent, tag = AGENTS["llm"](a.model, base_url=a.base_url), "llm_" + re.sub(r"[^A-Za-z0-9.-]+", "_", a.model)
+    else:
+        agent, tag = AGENTS[a.agent](), a.agent
+    result = run_episode(env, agent, year)
+    result = {"scenario": scenario.stem, "agent": tag, **({"model": a.model} if a.model else {}), **result}
 
-    out = Path(a.out) if a.out else ROOT / "results" / scenario.stem / f"{a.agent}.json"
+    out = Path(a.out) if a.out else ROOT / "results" / scenario.stem / f"{tag}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))
     acted = [w for w in result["weeks"] if w["action"] != "noop"]
-    print(f"{a.agent} on {scenario.stem}: {len(result['weeks'])} weeks, yield {result['final_yield_kg_ha']:,.0f} kg/ha, "
+    print(f"{tag} on {scenario.stem}: {len(result['weeks'])} weeks, yield {result['final_yield_kg_ha']:,.0f} kg/ha, "
           f"reward {result['total_reward']:,.2f} USD/ha")
     for w in acted:
         print(f"  {w['date']}  {w['action']:<20} DVS {w['obs']['DVS']:.2f}")
-    print("wrote", out.relative_to(ROOT))
+    print("wrote", out.relative_to(ROOT) if out.is_relative_to(ROOT) else out)
 
 
 if __name__ == "__main__":

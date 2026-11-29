@@ -5,15 +5,21 @@ on one scenario for one season.
 
 - `scenarios/`: one YAML per scenario. A scenario is a `wofost_gym` config for a single field with
   weekly decisions and 2023 prices as reward weights, so the season reward is USD per hectare.
-- `agents/`: `do_nothing` (the floor, reward 0) and `standard_practice` (Dutch winter-wheat
-  schedule, the reference score of 1.0). An agent is a class with `reset()` and
+- `agents/`: `do_nothing` (the floor, reward 0), `standard_practice` (Dutch winter-wheat
+  schedule, the reference score of 1.0) and `llm` (one chat completion per week through any
+  OpenAI-compatible endpoint, reply = one action name). An agent is a class with `reset()` and
   `act(obs, date, env) -> action index`.
 - `run.py`: runs one agent on one scenario and writes `results/<scenario>/<agent>.json` with every
   week's date, observation, action and reward, plus the season total.
+- `search.py`: finds the best-known schedule for a scenario by batched search (the ceiling) and
+  writes `results/<scenario>/best_known.json` in the same format.
 
 ```bash
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent do_nothing
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent standard_practice
+python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model openai/openai/gpt-6.1-sol
+python -m cropbench.search --scenario cropbench/scenarios/wheat_nl_2016.yaml            # CPU, 2048 x 30 x 3 seeds, ~7 min
+python -m cropbench.search --scenario cropbench/scenarios/wheat_nl_2016.yaml --device cuda --pop 65536
 ```
 
 ## Reward and prices
@@ -52,10 +58,83 @@ change leaves rankings intact; relative prices (N versus grain) do affect what t
 
 `wheat_nl_2016` (winter wheat, Wageningen, Oct 2016 to Sep 2017, NWLP_CWB_CNB):
 
-| agent | yield kg DM/ha | reward USD/ha | ratio |
-|---|---|---|---|
-| do_nothing | 0 | 0 | 0.00 |
-| standard_practice | 8,602 | 2,268 | 1.00 |
+| agent | yield kg DM/ha | N kg/ha | reward USD/ha | ratio | gap closed |
+|---|---|---|---|---|---|
+| do_nothing | 0 | 0 | 0 | 0.00 | |
+| standard_practice | 8,602 | 180 | 2,268 | 1.00 | 0.00 |
+| llm: nvidia/nvidia/nemotron-3.5-super-vl | 9,473 | 300 | 2,418 | 1.07 | 0.24 |
+| llm: openai/openai/gpt-6.1-sol | 10,539 | 360 | 2,670 | 1.18 | 0.64 |
+| best_known | 11,688 | 480 | 2,898 | 1.28 | 1.00 |
+
+Ratio = reward / standard_practice. Gap closed = (reward - standard_practice) / (best_known -
+standard_practice). LLM runs are one attempt each at temperature 0, direct mode (no tools, no
+memory beyond the list of its own past actions), via NVIDIA Inference.
 
 Standard practice sowed 15 Oct, applied 60 kg N on 4 Feb, 4 Mar and 1 Apr, and harvested at
-maturity on 29 Jul. Next: a best-known schedule by batched search (the ceiling), then an LLM agent.
+maturity on 29 Jul. The best-known schedule sowed 22 Oct, applied 480 kg N in twelve doses from
+December to July, never irrigated, and harvested on 2 Sep (the crop had matured on 29 Jul; waiting
+costs nothing here). Agents are reported as the ratio to standard practice and as the fraction of
+the gap to best-known they close.
+
+## Best-known schedule
+
+`search.py` is a cross-entropy method over open-loop schedules: a planting week, a harvest week (or
+none), and one input action per week (no-op, an irrigation amount or an N amount). Each generation
+samples `pop` schedules from the current distribution, runs them as one batch of fields, and moves
+the distribution toward the best 5 %. Plant and harvest are sampled as single weeks, not per-week
+coin flips: with a few percent chance of harvesting in every week, most samples kill the crop early
+and the search stalls. The run above used 2,048 schedules x 30 generations x 3 seeds on a laptop
+CPU (6 min). All three seeds ended within 0.02 USD/ha of each other (2,898.11 / 2,898.13 /
+2,898.13), and a final hill-climb over all 416 single-week changes to the winner found no
+improvement, so the schedule is a verified 1-opt local optimum. It is still a lower bound on the
+true optimum, not a proof of it (the search is stochastic; multi-week changes are not enumerated).
+
+Two things the ceiling says about the scenario. First, 480 kg N/ha is far above practice (the EU
+nitrate rules cap Dutch winter wheat near 245 kg N/ha) and is only profitable because N is priced
+at the f.o.b. urea price with no leaching penalty; a farm-gate N price or a nitrate cost would pull
+the ceiling toward realistic rates. Second, the 2016/17 season at Wageningen needed no irrigation.
+
+Running `search.py` also found and fixed a bug in `wofost_gym`: `reset()` carried the previous
+season's final yield into the next season, so the first growth step after a reset was charged for
+it (a second season on the same env scored 0 instead of 1,522). Single-episode runs were not
+affected; repeated rollouts and autoreset RL training were. Regression test:
+`wofost_gym/tests/test_crop_calendar_actions.py::test_reset_starts_from_zero_yield`.
+
+## LLM agent
+
+`agents/llm.py`. The system prompt states the field, the price of grain, N and water, the meaning
+of each observation variable, the nine actions and the rules (one planting per season, harvest
+needs a crop, nothing is lost by not harvesting). Each week the model gets the date, the
+observation and its own past actions, and must answer with one action name; the last valid action
+name in the reply counts, anything else is `noop` and flagged. Prompts, replies, token counts and
+invalid-reply counts are in the result file.
+
+### Running it
+
+The agent needs an API key for an OpenAI-compatible chat endpoint. Nothing in the repository holds
+one: `.env` is gitignored, `.env.example` is the template.
+
+```bash
+pip install openai                       # into the same environment as wofost_gym
+cp .env.example .env && chmod 600 .env   # then put your key in it
+python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model openai/openai/gpt-6.1-sol
+```
+
+| variable | meaning |
+|---|---|
+| `NVIDIA_API_KEY` | key for NVIDIA Inference (default endpoint). It must be a LiteLLM virtual key starting with `sk-`; an NGC `nvapi-` key is rejected |
+| `NVIDIA_BASE_URL` | endpoint, default `https://inference-api.nvidia.com/v1` |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | used when the NVIDIA ones are unset, for any other OpenAI-compatible server (OpenAI, vLLM, ...) |
+
+Variables are read from the shell first, then from `CropBench/.env` (`KEY=VALUE` lines) for any
+that are unset. `--base-url` on the command line overrides both. Model ids are whatever the
+endpoint expects (`nvidia/nvidia/nemotron-3.5-super-vl`, `openai/openai/gpt-6.1-sol`, ...). The
+result goes to `results/<scenario>/llm_<model>.json`; it contains prompts and replies, never keys.
+
+Both models planted on day one, fertilized only in spring and never irrigated. Nemotron harvested
+a week before maturity (DVS 1.90) and lost yield to that; GPT-6.1-sol harvested at maturity and
+applied more N. Neither found the ceiling's autumn/winter N applications. Nemotron's replies are
+long (68k output tokens for 52 decisions; with a 4,000-token reply cap, 6 of 52 replies came back
+empty and it scored 2,072); GPT-6.1-sol answered in 1.6k tokens total.
+
+Next: a Harbor adapter under `tasks/`.

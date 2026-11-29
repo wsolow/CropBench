@@ -146,3 +146,26 @@ def test_cuda_graph_matches_eager():
             break
     s0, s1 = (env.engine.get_summary_output() for env in envs)
     assert s0 == s1 and all(s[0]["DOH"] is not None for s in s0)
+
+
+def test_reset_starts_from_zero_yield():
+    """A second season on the same env scores like the first: reset must not carry the previous
+    season's final yield into the next (the first growth step would then be charged for it)."""
+    env = make_env("Wofost81_NWLP_CWB_CNB", agromanagement="ww103_NL_8485.yaml", n_envs=2, observation=OBS)
+    plant, harvest = dt.date(1984, 11, 20), dt.date(1985, 7, 10)
+    names = env.action_names
+
+    def season_reward():
+        env.reset()
+        total = torch.zeros(env.num_envs)
+        while True:
+            tomorrow = env.engine.day.dates()[0] + dt.timedelta(days=1)
+            a = names.index("plant") if tomorrow == plant else names.index("harvest") if tomorrow == harvest else 0
+            _, r, term, trunc, _ = env.step(torch.full((env.num_envs,), a))
+            total += r.float()
+            if bool((term | trunc).all()):
+                return total
+
+    first, second = season_reward(), season_reward()
+    assert float(first.min()) > 1000  # kg grain: a real season
+    torch.testing.assert_close(second, first)

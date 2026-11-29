@@ -166,8 +166,10 @@ class WofostEnv(VectorEnv):
         self._reset_called = True
         self._steps = torch.where(mask, torch.zeros_like(self._steps), self._steps)
         self._planted = self._planted & ~mask
-        y = self._read_yield()
-        self._prev_yield = torch.where(mask, y, self._prev_yield)
+        # a restarted env starts from no crop: 0, not the previous season's final yield (which
+        # _read_yield keeps while the crop variable is NaN, and the first growth step would pay back)
+        y = self._require_engine().get_variable(self.cfg.reward.yield_var).to(self.dtype)
+        self._prev_yield = torch.where(mask, torch.nan_to_num(y, nan=0.0), self._prev_yield)
         return self._observe(), {"reset_mask": mask}
 
     def step(self, actions):
