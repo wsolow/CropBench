@@ -1,0 +1,28 @@
+# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, profit reward.
+#
+# One field. Water- and nitrogen-limited WOFOST 8.1 with the classic soil and nitrogen balances.
+# NASA POWER weather for Wageningen (first run downloads it into ~/.wofost/meteo_cache). The
+# season window is 1 Oct 2016 .. 30 Sep 2017 (the 1984/85 calendar shifted with
+# env.reset(options={"years": 2016}), see cropbench/run.py). The agent acts once a week: no-op,
+# irrigate 0.5 / 1 / 2 cm, apply 30 / 60 / 90 kg N/ha, plant, or harvest. Planting and harvest are
+# the agent's decisions; a crop still standing after max_duration (330 days) is ended by the calendar.
+extends: ../../_config/_env_config/default.yaml
+
+n_envs: 1
+device: cpu
+intervention_interval: 7            # one decision per simulated week
+
+action:
+  fertilization:
+    levels: [30.0, 60.0, 90.0]      # kg N/ha; standard practice is three 60 kg applications
+
+# Reward = USD per hectare. yield_weight * d(TWSO, kg dry matter/ha) - irrigation_cost * cm - fertilizer_cost * kg N.
+# Prices are 2023 values:
+#   wheat   239.5 USD/t fresh (FAOSTAT producer price, Netherlands, 2023) / 0.86 kg DM per kg grain = 0.28 USD/kg DM
+#   N       0.78 USD/kg N (World Bank CMO, urea E. Europe 2023 average 358 USD/t at 46 % N; f.o.b., farm gate is higher)
+#   water   25 USD/cm (2.5 USD per mm-ha; provisional, no public NL source yet)
+reward:
+  yield_var: TWSO
+  yield_weight: 0.28
+  irrigation_cost: 25.0
+  fertilizer_cost: 0.78
