@@ -107,8 +107,29 @@ of each observation variable, the nine actions and the rules (one planting per s
 needs a crop, nothing is lost by not harvesting). Each week the model gets the date, the
 observation and its own past actions, and must answer with one action name; the last valid action
 name in the reply counts, anything else is `noop` and flagged. Prompts, replies, token counts and
-invalid-reply counts are in the result file. Keys come from `NVIDIA_API_KEY` / `OPENAI_API_KEY` or
-`CropBench/.env` (see `.env.example`); `--base-url` points it at another endpoint.
+invalid-reply counts are in the result file.
+
+### Running it
+
+The agent needs an API key for an OpenAI-compatible chat endpoint. Nothing in the repository holds
+one: `.env` is gitignored, `.env.example` is the template.
+
+```bash
+pip install openai                       # into the same environment as wofost_gym
+cp .env.example .env && chmod 600 .env   # then put your key in it
+python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model openai/openai/gpt-6.1-sol
+```
+
+| variable | meaning |
+|---|---|
+| `NVIDIA_API_KEY` | key for NVIDIA Inference (default endpoint). It must be a LiteLLM virtual key starting with `sk-`; an NGC `nvapi-` key is rejected |
+| `NVIDIA_BASE_URL` | endpoint, default `https://inference-api.nvidia.com/v1` |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | used when the NVIDIA ones are unset, for any other OpenAI-compatible server (OpenAI, vLLM, ...) |
+
+Variables are read from the shell first, then from `CropBench/.env` (`KEY=VALUE` lines) for any
+that are unset. `--base-url` on the command line overrides both. Model ids are whatever the
+endpoint expects (`nvidia/nvidia/nemotron-3.5-super-vl`, `openai/openai/gpt-6.1-sol`, ...). The
+result goes to `results/<scenario>/llm_<model>.json`; it contains prompts and replies, never keys.
 
 Both models planted on day one, fertilized only in spring and never irrigated. Nemotron harvested
 a week before maturity (DVS 1.90) and lost yield to that; GPT-6.1-sol harvested at maturity and
