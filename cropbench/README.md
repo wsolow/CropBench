@@ -13,6 +13,8 @@ on one scenario for one season.
   week's date, observation, action and reward, plus the season total.
 - `search.py`: finds the best-known schedule for a scenario by batched search (the ceiling) and
   writes `results/<scenario>/best_known.json` in the same format.
+- `../scripts/export_site_data.py` and `../site/`: the static site over `results/` (leaderboard, replay,
+  steps, model pages); see "Site" below.
 
 ```bash
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent do_nothing
@@ -136,5 +138,26 @@ a week before maturity (DVS 1.90) and lost yield to that; GPT-6.1-sol harvested 
 applied more N. Neither found the ceiling's autumn/winter N applications. Nemotron's replies are
 long (68k output tokens for 52 decisions; with a 4,000-token reply cap, 6 of 52 replies came back
 empty and it scored 2,072); GPT-6.1-sol answered in 1.6k tokens total.
+
+## Site
+
+`site/` is a static site over the results: a leaderboard with ratio and gap closed, a scenario
+card per YAML, a day-by-day replay of any run on a pixel farm next to a second run (with the
+LLM's weekly replies), a steps page (swimlanes, decision graphs, deviation from a reference run)
+and a page per agent. It reads `site/data/*.js`, which `scripts/export_site_data.py` builds from
+`results/<scenario>/*.json` and the scenario YAMLs. No build step and no server-side code; the
+data files are JavaScript so the pages also open from `file://`.
+
+```bash
+.venv/bin/python scripts/export_site_data.py      # results/ + scenarios -> site/data/
+python3 -m http.server 8769 --directory site        # then open http://localhost:8769
+```
+
+Run the export after every new run or scenario and commit `site/data/` with it; the site then
+works as a GitHub Pages checkout of `site/`. Runs are weekly, so the export interpolates the
+weekly observations to days for the animation and takes daily rain and temperature from the
+scenario's weather provider (the first export downloads the NASA POWER file if it is not cached).
+Agents named `llm_<model>` in `results/` appear as `llm:<model>` on the site; `best_known` is
+shown as the search ceiling, not ranked as a contestant.
 
 Next: a Harbor adapter under `tasks/`.
