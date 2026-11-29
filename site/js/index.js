@@ -125,6 +125,8 @@
       root.querySelectorAll('canvas.thumb').forEach(c => io.observe(c));
     } else root.querySelectorAll('canvas.thumb').forEach(renderThumb);
   }
+  // the thumbnail's aspect ratio follows from the scenario alone, so it is set before any run loads (no layout shift)
+  const thumbRatio = s => { const L = A.pixel.layout(s); return `${L.W} / ${L.H}`; };
   function cardHtml(s, compareWith) {
       const crops = Object.entries(s.crops).map(([c, v]) => `<span class="chip" title="${A.esc(v.variety || '')}"><i class="sw" style="background:${swatch(c)}"></i>${A.esc(A.cropLabel(c))} <b>${A.usd(v.price_per_kg, false, 2)}/kg DM</b>${v.variety ? ` <span class="muted">${A.esc(v.variety)}</span>` : ''}</span>`).join('');
       const fields = s.fields.map(f => `<span class="chip">${f.area_ha} ha · ${A.esc(A.soilLabel(f.soil))}${f.wilting_point != null ? ` <span class="muted">(wp ${f.wilting_point} / fc ${f.field_capacity} / sat ${f.saturation}, ${f.rooting_depth_cm} cm)</span>` : ''}</span>`).join('');
@@ -134,7 +136,7 @@
       const sp = LB.agents.standard_practice && LB.agents.standard_practice.rows[s.id];
       const best = IDX.diagnostics.find(d => d.scenario === s.id);
       return `<article class="card px" id="card-${s.id}">
-        <canvas class="thumb" data-scn="${s.id}" aria-label="Best-known schedule's field for ${A.esc(s.title)}"></canvas>
+        <canvas class="thumb" data-scn="${s.id}" style="aspect-ratio:${thumbRatio(s)}" aria-label="Best-known schedule's field for ${A.esc(s.title)}"></canvas>
         <div class="body">
           <div><span class="mono muted small">${s.id}</span> <span class="mono muted small">· ${A.esc(s.model || '')}</span></div>
           <h3>${A.esc(s.title)}</h3>
@@ -171,7 +173,7 @@
   function renderThumb(canvas) {
     const sid = canvas.dataset.scn; const entry = A.latestRun('best_known', sid) || A.runsFor(sid)[0];
     if (!entry) return;
-    A.loadRun(entry).then(run => { const farm = new A.Farm(canvas, SC[sid], run); farm.draw(peakDay(run)); canvas.style.aspectRatio = `${farm.L.W} / ${farm.L.H}`; }).catch(() => {});
+    A.loadRun(entry).then(run => { const farm = new A.Farm(canvas, SC[sid], run); farm.draw(peakDay(run)); }).catch(() => {});
   }
 
   function renderAll() { renderBanner(); renderMain(); renderScenarios(); renderDiag(); renderCards(); }
@@ -187,9 +189,14 @@
     const agent = (d && d.best_known_agent && A.latestRun(d.best_known_agent, sid)) ? d.best_known_agent : 'standard_practice';
     const entry = A.latestRun(agent, sid); if (!entry) return;
     document.getElementById('hero-link').href = A.replayHref(sid, agent, agent === 'standard_practice' ? 'best_known' : 'standard_practice');
+    const card0 = SC[sid]; const L0 = A.pixel.layout(card0);
+    const canvas0 = document.getElementById('hero-farm'); canvas0.style.aspectRatio = `${L0.W} / ${L0.H}`; // placeholder box before the run loads
+    const cap0 = document.getElementById('hero-caption');
+    cap0.innerHTML = `${A.esc(card0.title)} · ${A.esc(A.agentName(agent))} · <span class="hero-date">${A.fmtDate(card0.start)}</span>`;
+    const capDate = cap0.querySelector('.hero-date');
     A.loadRun(entry).then(run => {
-      const canvas = document.getElementById('hero-farm'); const wrap = canvas.parentElement; const card = SC[sid];
-      const cap = document.getElementById('hero-caption'); const n = run.weather.rain.length; let day = 0; let farm = null;
+      const canvas = canvas0; const wrap = canvas.parentElement; const card = card0;
+      const n = run.weather.rain.length; let day = 0; let farm = null;
       const T = A.pixel.T;
       const textCard = document.querySelector('.hero > .px'); const animCard = wrap.closest('.px');
       // run after layout: requestAnimationFrame when available, with a timer fallback for panes that never paint
@@ -220,7 +227,7 @@
       if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(wrap);
       function tick() {
         if (document.hidden || !farm) return;
-        day = (day + 1) % n; farm.draw(day); cap.textContent = `${card.title} · ${A.agentName(agent)} · ${A.fmtDate(A.addDays(farm.start, day))}`;
+        day = (day + 1) % n; farm.draw(day); capDate.textContent = A.fmtDate(A.addDays(farm.start, day));
       }
       setInterval(tick, 70);
     }).catch(() => {});
