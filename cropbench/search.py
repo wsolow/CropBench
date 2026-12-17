@@ -32,6 +32,7 @@ import torch  # noqa: E402
 from wofost_gym import WofostEnv, load_config  # noqa: E402
 
 from cropbench.agents import Agent  # noqa: E402
+from cropbench.baseline import NoInputsReward  # noqa: E402
 from cropbench.run import run_episode  # noqa: E402
 
 HORIZON = 60  # weeks; the season ends by the calendar before this (52/53 weeks)
@@ -203,7 +204,7 @@ def main(argv=None):
 
     # replay the winner as a single field through the standard runner, so the log matches the agents'
     env1 = WofostEnv(load_config(scenario))
-    replay = run_episode(env1, Scheduled(best["schedule"]), year)
+    replay = run_episode(env1, Scheduled(best["schedule"]), year, NoInputsReward(scenario, env1.cfg.reward.yield_weight))
     assert abs(replay["total_reward"] - best["score"]) < 1.0, (replay["total_reward"], best["score"])
 
     result = {

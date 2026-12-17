@@ -159,7 +159,7 @@ class WaterbalanceFD(SimulationObject):
         for k in self._hidden:
             setattr(self, k, self._as_tensor(vals.pop(k)))
         self.states = self.StateVariables(kiosk, publish=["SM", "DSOS"], **vals)
-        self.rates = self.RateVariables(kiosk, publish="EVS")
+        self.rates = self.RateVariables(kiosk, publish=["EVS", "DTSR"])
         self._connect_signal(self._on_CROP_START, signals.crop_start)
         self._connect_signal(self._on_CROP_FINISH, signals.crop_finish)
         self._connect_signal(self._on_IRRIGATE, signals.irrigate)

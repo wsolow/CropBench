@@ -36,7 +36,8 @@ SITE_DATA = ROOT / "site" / "data"
 BASELINES = {"do_nothing", "standard_practice", "best_known"}
 DAYS = 7  # days per decision step
 MAX_THOUGHT_CHARS = 900
-CROP_LABEL = {"wheat": "Winter wheat", "maize": "Maize", "barley": "Spring barley", "potato": "Potato", "sugarbeet": "Sugar beet"}
+CROP_LABEL = {"wheat": "Winter wheat", "maize": "Maize", "barley": "Spring barley", "potato": "Potato", "sugarbeet": "Sugar beet",
+              "soybean": "Soybean", "millet": "Pearl millet"}
 
 
 def slug(s: str) -> str:
@@ -113,8 +114,10 @@ class Scenario:
         # and the first two sentences of the paragraph below it
         head = header_comment(path)
         first = head[0].split(":", 1)[-1].strip() if head else self.id
-        self.title = ", ".join(first.split(", ")[:3]).rstrip(".")
+        parts = first.split(", ")
+        self.title = ", ".join(parts[:3]).rstrip(".")
         self.title = self.title[:1].upper() + self.title[1:]
+        self.place = parts[1] if len(parts) > 1 else ""
         body = re.sub(r"\s+", " ", " ".join(h for h in head[1:] if h))
         self.description = ". ".join(body.split(". ")[:2]).rstrip(".") + "." if body else ""
         self.weather = self.env.engine.weatherdataprovider.provider
@@ -131,18 +134,28 @@ class Scenario:
         w = self.cfg.weather
         actions = list(self.env.action_names)
         price_mm = rc.irrigation_cost / 10
+        cal = self.cfg.action.calendar
+        coords = f"{abs(w.latitude)} {'N' if w.latitude >= 0 else 'S'}, {abs(w.longitude)} {'E' if w.longitude >= 0 else 'W'}"
         rules = [
-            f"One field of 1 ha at {w.latitude} N, {w.longitude} E; weather from {w.source.upper()} for the season's own year.",
+            f"One field of 1 ha at {coords}; weather from {w.source.upper()} for the season's own year.",
             f"WOFOST 8.1 ({self.cfg.model_config}): water- and nitrogen-limited growth with the classic soil water and N balances.",
             f"One decision per week from {len(actions)} actions: {', '.join(actions)}.",
             f"Score = {rc.yield_weight} USD per kg of grain dry matter grown, minus {rc.fertilizer_cost} USD per kg N applied and {price_mm:.2f} USD per mm of irrigation. No other costs.",
-            "Planting works once per season; harvest needs a standing crop. A crop still standing "
-            f"{self.max_duration} days after planting is ended by the calendar; grain already counted is not lost.",
-            "Ratio = agent score / standard-practice score. Gap closed = (agent - standard practice) / (best known - standard practice).",
         ]
+        if rc.max_n != float("inf"):
+            rules.append(f"N applied once the season total is over {rc.max_n:g} kg/ha scores -{rc.threshold_penalty:,.0f} USD per kg instead of that week's reward.")
+        if rc.runoff_penalty > 0:
+            rules.append(f"Fertilizer lands on the soil surface first and can wash off with runoff; a week with N runoff scores -{rc.runoff_penalty:,.0f} USD per kg lost.")
+        if cal.harvesting and cal.finish_at_maturity:
+            rules.append("Planting works once per season; harvest needs a standing crop. A crop not harvested by maturity ends there; its grain is kept.")
+        else:
+            rules.append("Planting works once per season; harvest needs a standing crop. A crop still standing "
+                         f"{self.max_duration} days after planting is ended by the calendar; grain already counted is not lost.")
+        rules.append("Ratio = (agent - do nothing) / (standard practice - do nothing), blank if standard practice doesn't beat doing nothing. "
+                     "Gap closed = (agent - standard practice) / (best known - standard practice).")
         return {
             "id": self.id, "title": self.title, "description": self.description, "year": self.year,
-            "start": start, "end": end, "location": f"Wageningen, Netherlands ({w.latitude} N, {w.longitude} E)",
+            "start": start, "end": end, "location": f"{self.place} ({coords})",
             "model": self.cfg.model_config,
             "fields": [{"field_id": "field", "soil": self.cfg.soil or "medium fine (WOFOST default)", "area_ha": 1,
                         "wilting_point": soil.get("SMW"), "field_capacity": soil.get("SMFCF"), "saturation": soil.get("SM0"),
@@ -282,7 +295,8 @@ def leaderboard(runs: list[dict], cards: dict) -> tuple[dict, list[dict]]:
             mean = sum(vals) / len(vals)
             std = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
             dn, sp, best = score("do_nothing", sid) or 0.0, score("standard_practice", sid), score("best_known", sid)
-            ratio = (mean - dn) / (sp - dn) if sp is not None and abs(sp - dn) > 1e-6 else None
+            # no ratio when standard practice doesn't beat doing nothing: the scale would flip sign
+            ratio = (mean - dn) / (sp - dn) if sp is not None and sp - dn > 1e-6 else None
             gap = (mean - sp) / (best - sp) if sp is not None and best is not None and abs(best - sp) > 1e-6 else None
             ha = cards[sid]["ha_seasons"]
             rows[sid] = {"profit": round(mean, 2), "min": round(min(vals), 2), "max": round(max(vals), 2), "n": len(vals),

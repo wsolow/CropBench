@@ -1,0 +1,8 @@
+# winter wheat / Winter_wheat_105, western Kansas (CropBench): crop calendar only, 1 Sep .. 31 Aug.
+AgroManagement:
+- 2000-09-01:
+    CropCalendar: {crop_name: wheat, variety_name: Winter_wheat_105, crop_start_date: 2000-10-01, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 330}
+    TimedEvents: null
+    StateEvents: null
+- {2001-08-31: null}

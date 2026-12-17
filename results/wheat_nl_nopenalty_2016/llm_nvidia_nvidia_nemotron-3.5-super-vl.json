@@ -1,5 +1,5 @@
 {
- "scenario": "wheat_nl_2016",
+ "scenario": "wheat_nl_nopenalty_2016",
  "agent": "llm_nvidia_nvidia_nemotron-3.5-super-vl",
  "model": "nvidia/nvidia/nemotron-3.5-super-vl",
  "year": 2016,
@@ -23,7 +23,8 @@
    "reward": 0.0,
    "prompt": "Week 0, 2016-10-01 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.4, NAVAIL 10, TMIN 8.47, TMAX 17.6, RAIN 0.186, IRRAD 8.41e+06.\nActions so far: nothing yet.\nYour action for this week?",
    "reply": "plant",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 1,
@@ -44,7 +45,8 @@
    "reward": 0.0,
    "prompt": "Week 1, 2016-10-08 (Saturday).\nObservation: DVS -0.0443, LAI 0.0345, TAGP 25, TWSO 0, SM 0.343, NAVAIL 15.6, TMIN 5.6, TMAX 13.7, RAIN 0.012, IRRAD 9.51e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 2,
@@ -65,7 +67,8 @@
    "reward": 0.0,
    "prompt": "Week 2, 2016-10-15 (Saturday).\nObservation: DVS 0, LAI 0.0345, TAGP 25, TWSO 0, SM 0.348, NAVAIL 21.2, TMIN 7.19, TMAX 14.1, RAIN 0.415, IRRAD 5.35e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 3,
@@ -86,7 +89,8 @@
    "reward": 0.0,
    "prompt": "Week 3, 2016-10-22 (Saturday).\nObservation: DVS 0, LAI 0.0466, TAGP 33.8, TWSO 0, SM 0.351, NAVAIL 26.1, TMIN 4.44, TMAX 9.96, RAIN 0.022, IRRAD 5.87e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 4,
@@ -107,7 +111,8 @@
    "reward": 0.0,
    "prompt": "Week 4, 2016-10-29 (Saturday).\nObservation: DVS 0.000376, LAI 0.057, TAGP 41.4, TWSO 0, SM 0.313, NAVAIL 31.1, TMIN 6.63, TMAX 15.2, RAIN 0.001, IRRAD 6.9e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 5,
@@ -128,7 +133,8 @@
    "reward": 0.0,
    "prompt": "Week 5, 2016-11-05 (Saturday).\nObservation: DVS 0.00264, LAI 0.0772, TAGP 56, TWSO 0, SM 0.292, NAVAIL 35.5, TMIN 4.55, TMAX 9.44, RAIN 0.166, IRRAD 5.09e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 6,
@@ -149,7 +155,8 @@
    "reward": 0.0,
    "prompt": "Week 6, 2016-11-12 (Saturday).\nObservation: DVS 0.00421, LAI 0.0853, TAGP 61.9, TWSO 0, SM 0.339, NAVAIL 39.2, TMIN -2.82, TMAX 4.17, RAIN 0.015, IRRAD 3.41e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 7,
@@ -170,7 +177,8 @@
    "reward": 0.0,
    "prompt": "Week 7, 2016-11-19 (Saturday).\nObservation: DVS 0.00723, LAI 0.0869, TAGP 63, TWSO 0, SM 0.364, NAVAIL 39.4, TMIN 3.33, TMAX 6.2, RAIN 0.041, IRRAD 3.5e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 8,
@@ -191,7 +199,8 @@
    "reward": 0.0,
    "prompt": "Week 8, 2016-11-26 (Saturday).\nObservation: DVS 0.0115, LAI 0.101, TAGP 73.1, TWSO 0, SM 0.34, NAVAIL 39, TMIN -1.89, TMAX 4.68, RAIN 0.006, IRRAD 3.18e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 9,
@@ -212,7 +221,8 @@
    "reward": 0.0,
    "prompt": "Week 9, 2016-12-03 (Saturday).\nObservation: DVS 0.0129, LAI 0.104, TAGP 75.5, TWSO 0, SM 0.328, NAVAIL 39.1, TMIN -2.05, TMAX 3.74, RAIN 0.004, IRRAD 4.39e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 10,
@@ -233,7 +243,8 @@
    "reward": 0.0,
    "prompt": "Week 10, 2016-12-10 (Saturday).\nObservation: DVS 0.014, LAI 0.104, TAGP 75.5, TWSO 0, SM 0.317, NAVAIL 39.5, TMIN 3.95, TMAX 7.74, RAIN 0.546, IRRAD 9.5e+05.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 11,
@@ -254,7 +265,8 @@
    "reward": 0.0,
    "prompt": "Week 11, 2016-12-17 (Saturday).\nObservation: DVS 0.0168, LAI 0.112, TAGP 81.6, TWSO 0, SM 0.318, NAVAIL 39.4, TMIN 1.35, TMAX 6.25, RAIN 0.027, IRRAD 1.17e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 12,
@@ -275,7 +287,8 @@
    "reward": 0.0,
    "prompt": "Week 12, 2016-12-24 (Saturday).\nObservation: DVS 0.0186, LAI 0.117, TAGP 85.3, TWSO 0, SM 0.32, NAVAIL 39.4, TMIN 4.17, TMAX 7.66, RAIN 0.1, IRRAD 2.32e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 13,
@@ -296,7 +309,8 @@
    "reward": 0.0,
    "prompt": "Week 13, 2016-12-31 (Saturday).\nObservation: DVS 0.0209, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.317, NAVAIL 39.4, TMIN -2.06, TMAX 0.57, RAIN 0.031, IRRAD 1.34e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 14,
@@ -317,7 +331,8 @@
    "reward": 0.0,
    "prompt": "Week 14, 2017-01-07 (Saturday).\nObservation: DVS 0.0217, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.316, NAVAIL 39.7, TMIN -2.63, TMAX 2.41, RAIN 0.37, IRRAD 1.15e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 15,
@@ -338,7 +353,8 @@
    "reward": 0.0,
    "prompt": "Week 15, 2017-01-14 (Saturday).\nObservation: DVS 0.0234, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.343, NAVAIL 40.1, TMIN -0.36, TMAX 2.2, RAIN 0.316, IRRAD 2.65e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 16,
@@ -359,7 +375,8 @@
    "reward": 0.0,
    "prompt": "Week 16, 2017-01-21 (Saturday).\nObservation: DVS 0.0235, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.345, NAVAIL 40.4, TMIN -5.73, TMAX 2.51, RAIN 0.001, IRRAD 5.63e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 17,
@@ -380,7 +397,8 @@
    "reward": 0.0,
    "prompt": "Week 17, 2017-01-28 (Saturday).\nObservation: DVS 0.0235, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.346, NAVAIL 40.8, TMIN -0.02, TMAX 4.31, RAIN 0.013, IRRAD 3.72e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 18,
@@ -401,7 +419,8 @@
    "reward": 0.0,
    "prompt": "Week 18, 2017-02-04 (Saturday).\nObservation: DVS 0.028, LAI 0.125, TAGP 90.7, TWSO 0, SM 0.35, NAVAIL 41.1, TMIN 1.72, TMAX 7.04, RAIN 0.62, IRRAD 2.16e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 19,
@@ -422,7 +441,8 @@
    "reward": 0.0,
    "prompt": "Week 19, 2017-02-11 (Saturday).\nObservation: DVS 0.0311, LAI 0.125, TAGP 91, TWSO 0, SM 0.35, NAVAIL 41.4, TMIN -2.8, TMAX 2.06, RAIN 0.422, IRRAD 2.08e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 20,
@@ -443,7 +463,8 @@
    "reward": 0.0,
    "prompt": "Week 20, 2017-02-18 (Saturday).\nObservation: DVS 0.0367, LAI 0.125, TAGP 91, TWSO 0, SM 0.351, NAVAIL 41.8, TMIN 1.57, TMAX 9.72, RAIN 0.014, IRRAD 6.23e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 21,
@@ -464,7 +485,8 @@
    "reward": 0.0,
    "prompt": "Week 21, 2017-02-25 (Saturday).\nObservation: DVS 0.0536, LAI 0.14, TAGP 102, TWSO 0, SM 0.35, NAVAIL 41.3, TMIN 0.47, TMAX 6.74, RAIN 0.122, IRRAD 4.16e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 22,
@@ -485,7 +507,8 @@
    "reward": -46.8,
    "prompt": "Week 22, 2017-03-04 (Saturday).\nObservation: DVS 0.0708, LAI 0.164, TAGP 119, TWSO 0, SM 0.35, NAVAIL 40.4, TMIN 5.42, TMAX 14.3, RAIN 1.1, IRRAD 5.56e+06.\nActions so far: 2016-10-01 plant.\nYour action for this week?",
    "reply": "fertilization:60",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": -46.8
   },
   {
    "week": 23,
@@ -506,7 +529,8 @@
    "reward": 0.0,
    "prompt": "Week 23, 2017-03-11 (Saturday).\nObservation: DVS 0.0916, LAI 0.21, TAGP 153, TWSO 0, SM 0.35, NAVAIL 80.2, TMIN 0.1, TMAX 12, RAIN 0, IRRAD 8.92e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 24,
@@ -527,7 +551,8 @@
    "reward": 0.0,
    "prompt": "Week 24, 2017-03-18 (Saturday).\nObservation: DVS 0.121, LAI 0.304, TAGP 220, TWSO 0, SM 0.352, NAVAIL 75.7, TMIN 5.67, TMAX 10, RAIN 0.805, IRRAD 5.57e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 25,
@@ -548,7 +573,8 @@
    "reward": 0.0,
    "prompt": "Week 25, 2017-03-25 (Saturday).\nObservation: DVS 0.154, LAI 0.434, TAGP 313, TWSO 0, SM 0.349, NAVAIL 69.8, TMIN 0.91, TMAX 12.7, RAIN 0, IRRAD 1.72e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 26,
@@ -569,7 +595,8 @@
    "reward": 0.0,
    "prompt": "Week 26, 2017-04-01 (Saturday).\nObservation: DVS 0.202, LAI 0.677, TAGP 483, TWSO 0, SM 0.346, NAVAIL 59.7, TMIN 5.78, TMAX 14.1, RAIN 0.236, IRRAD 8.44e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 27,
@@ -590,7 +617,8 @@
    "reward": -46.8,
    "prompt": "Week 27, 2017-04-08 (Saturday).\nObservation: DVS 0.248, LAI 1.17, TAGP 822, TWSO 0, SM 0.342, NAVAIL 41.1, TMIN 5.41, TMAX 15.9, RAIN 0.002, IRRAD 1.76e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60.\nYour action for this week?",
    "reply": "fertilization:60",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": -46.8
   },
   {
    "week": 28,
@@ -611,7 +639,8 @@
    "reward": 0.0,
    "prompt": "Week 28, 2017-04-15 (Saturday).\nObservation: DVS 0.298, LAI 1.99, TAGP 1.38e+03, TWSO 0, SM 0.338, NAVAIL 56.5, TMIN 6.07, TMAX 11, RAIN 0.316, IRRAD 1.33e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 29,
@@ -632,7 +661,8 @@
    "reward": 0.0,
    "prompt": "Week 29, 2017-04-22 (Saturday).\nObservation: DVS 0.337, LAI 2.85, TAGP 2.01e+03, TWSO 0, SM 0.337, NAVAIL 30, TMIN 3.89, TMAX 10.9, RAIN 0.031, IRRAD 1.5e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 30,
@@ -653,7 +683,8 @@
    "reward": -46.8,
    "prompt": "Week 30, 2017-04-29 (Saturday).\nObservation: DVS 0.379, LAI 3.57, TAGP 2.56e+03, TWSO 0, SM 0.332, NAVAIL 8.26, TMIN 1.17, TMAX 14.4, RAIN 0, IRRAD 1.69e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60.\nYour action for this week?",
    "reply": "fertilization:60",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": -46.8
   },
   {
    "week": 31,
@@ -674,7 +705,8 @@
    "reward": 0.0,
    "prompt": "Week 31, 2017-05-06 (Saturday).\nObservation: DVS 0.443, LAI 4.6, TAGP 3.41e+03, TWSO 0, SM 0.331, NAVAIL 22.9, TMIN 6.31, TMAX 18.9, RAIN 0.002, IRRAD 2.36e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 32,
@@ -695,7 +727,8 @@
    "reward": -46.8,
    "prompt": "Week 32, 2017-05-13 (Saturday).\nObservation: DVS 0.525, LAI 6.26, TAGP 4.99e+03, TWSO 0, SM 0.319, NAVAIL 0.05, TMIN 10.9, TMAX 19.5, RAIN 0.401, IRRAD 1.43e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60.\nYour action for this week?",
    "reply": "fertilization:60",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": -46.8
   },
   {
    "week": 33,
@@ -716,7 +749,8 @@
    "reward": 0.0,
    "prompt": "Week 33, 2017-05-20 (Saturday).\nObservation: DVS 0.642, LAI 7.23, TAGP 6.59e+03, TWSO 0, SM 0.311, NAVAIL 21, TMIN 7.82, TMAX 16.3, RAIN 0.082, IRRAD 2.07e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 34,
@@ -737,7 +771,8 @@
    "reward": -46.8,
    "prompt": "Week 34, 2017-05-27 (Saturday).\nObservation: DVS 0.757, LAI 7.7, TAGP 8.61e+03, TWSO 0, SM 0.289, NAVAIL 0.05, TMIN 14.5, TMAX 28.3, RAIN 0.178, IRRAD 2.8e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60.\nYour action for this week?",
    "reply": "fertilization:60",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": -46.8
   },
   {
    "week": 35,
@@ -758,7 +793,8 @@
    "reward": 149.42,
    "prompt": "Week 35, 2017-06-03 (Saturday).\nObservation: DVS 0.899, LAI 7.5, TAGP 1.05e+04, TWSO 0, SM 0.278, NAVAIL 21.7, TMIN 13.8, TMAX 22.8, RAIN 0.255, IRRAD 1.9e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 73.37
   },
   {
    "week": 36,
@@ -779,7 +815,8 @@
    "reward": 549.44,
    "prompt": "Week 36, 2017-06-10 (Saturday).\nObservation: DVS 1, LAI 7, TAGP 1.23e+04, TWSO 534, SM 0.282, NAVAIL 0.05, TMIN 9.93, TMAX 22.9, RAIN 0.001, IRRAD 2.68e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "",
-   "valid": false
+   "valid": false,
+   "reward_vs_no_inputs": 183.69
   },
   {
    "week": 37,
@@ -800,7 +837,8 @@
    "reward": 500.52,
    "prompt": "Week 37, 2017-06-17 (Saturday).\nObservation: DVS 1.14, LAI 6.6, TAGP 1.43e+04, TWSO 2.5e+03, SM 0.258, NAVAIL 0.05, TMIN 11, TMAX 23.6, RAIN 0.039, IRRAD 1.8e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 259.29
   },
   {
    "week": 38,
@@ -821,7 +859,8 @@
    "reward": 327.41,
    "prompt": "Week 38, 2017-06-24 (Saturday).\nObservation: DVS 1.31, LAI 6.31, TAGP 1.61e+04, TWSO 4.28e+03, SM 0.232, NAVAIL 0.05, TMIN 13.8, TMAX 19.9, RAIN 0.327, IRRAD 7.33e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 149.21
   },
   {
    "week": 39,
@@ -842,7 +881,8 @@
    "reward": 468.44,
    "prompt": "Week 39, 2017-07-01 (Saturday).\nObservation: DVS 1.45, LAI 6.09, TAGP 1.72e+04, TWSO 5.45e+03, SM 0.244, NAVAIL 0.05, TMIN 11.9, TMAX 19.6, RAIN 1.13, IRRAD 7.81e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 239.98
   },
   {
    "week": 40,
@@ -863,7 +903,8 @@
    "reward": 458.61,
    "prompt": "Week 40, 2017-07-08 (Saturday).\nObservation: DVS 1.6, LAI 5.69, TAGP 1.87e+04, TWSO 7.13e+03, SM 0.245, NAVAIL 0.05, TMIN 12.8, TMAX 24.6, RAIN 0.041, IRRAD 2.17e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 229.27
   },
   {
    "week": 41,
@@ -884,7 +925,8 @@
    "reward": 198.5,
    "prompt": "Week 41, 2017-07-15 (Saturday).\nObservation: DVS 1.74, LAI 3.25, TAGP 1.99e+04, TWSO 8.76e+03, SM 0.259, NAVAIL 0.05, TMIN 11.2, TMAX 20.3, RAIN 0.063, IRRAD 1.81e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 78.09
   },
   {
    "week": 42,
@@ -905,7 +947,8 @@
    "reward": 0.0,
    "prompt": "Week 42, 2017-07-22 (Saturday).\nObservation: DVS 1.9, LAI 1.66, TAGP 2.02e+04, TWSO 9.47e+03, SM 0.25, NAVAIL 0.05, TMIN 15.3, TMAX 25.1, RAIN 1.39, IRRAD 1.77e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "harvest",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 43,
@@ -926,7 +969,8 @@
    "reward": 0.0,
    "prompt": "Week 43, 2017-07-29 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.268, NAVAIL 0.3, TMIN 15.3, TMAX 22.2, RAIN 0.408, IRRAD 1.14e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 44,
@@ -947,7 +991,8 @@
    "reward": 0.0,
    "prompt": "Week 44, 2017-08-05 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.234, NAVAIL 0.65, TMIN 11.3, TMAX 20.1, RAIN 0.298, IRRAD 1.5e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 45,
@@ -968,7 +1013,8 @@
    "reward": 0.0,
    "prompt": "Week 45, 2017-08-12 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.224, NAVAIL 1, TMIN 12.1, TMAX 21.5, RAIN 0.559, IRRAD 1.19e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 46,
@@ -989,7 +1035,8 @@
    "reward": 0.0,
    "prompt": "Week 46, 2017-08-19 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.318, NAVAIL 1.35, TMIN 10.9, TMAX 18.8, RAIN 0.338, IRRAD 1.66e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 47,
@@ -1010,7 +1057,8 @@
    "reward": 0.0,
    "prompt": "Week 47, 2017-08-26 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.279, NAVAIL 1.7, TMIN 13, TMAX 23.8, RAIN 0.001, IRRAD 1.6e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 48,
@@ -1031,7 +1079,8 @@
    "reward": 0.0,
    "prompt": "Week 48, 2017-09-02 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.353, NAVAIL 2.05, TMIN 9.72, TMAX 19.1, RAIN 0.067, IRRAD 1.74e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 49,
@@ -1052,7 +1101,8 @@
    "reward": 0.0,
    "prompt": "Week 49, 2017-09-09 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.45, NAVAIL 2.4, TMIN 9.23, TMAX 16.8, RAIN 0.514, IRRAD 1.22e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 50,
@@ -1073,7 +1123,8 @@
    "reward": 0.0,
    "prompt": "Week 50, 2017-09-16 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.36, NAVAIL 2.75, TMIN 7.98, TMAX 14.2, RAIN 0.329, IRRAD 9.59e+06.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 51,
@@ -1094,15 +1145,18 @@
    "reward": 0.0,
    "prompt": "Week 51, 2017-09-23 (Saturday).\nObservation: DVS 0, LAI 0, TAGP 0, TWSO 0, SM 0.347, NAVAIL 3.1, TMIN 8.4, TMAX 18.3, RAIN 0.009, IRRAD 1.5e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60, 2017-07-22 harvest.\nYour action for this week?",
    "reply": "noop",
-   "valid": true
+   "valid": true,
+   "reward_vs_no_inputs": 0.0
   }
  ],
  "total_reward": 2418.34,
+ "total_reward_vs_no_inputs": 978.9,
  "final_yield_kg_ha": 9472.6,
  "usage": {
   "input_tokens": 30135,
   "output_tokens": 68316,
   "requests": 52,
   "invalid_replies": 1
- }
+ },
+ "rescored": "Rewards recomputed by replaying the model's actions after action.calendar.finish_at_maturity was turned on (the crop now ends at maturity if not harvested). Prompts, replies and the observations the model saw are from the original run."
 }

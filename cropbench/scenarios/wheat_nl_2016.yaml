@@ -1,11 +1,11 @@
-# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, profit reward.
+# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, profit reward with N penalties.
 #
 # One field. Water- and nitrogen-limited WOFOST 8.1 with the classic soil and nitrogen balances.
 # NASA POWER weather for Wageningen (first run downloads it into ~/.wofost/meteo_cache). The
 # season window is 1 Oct 2016 .. 30 Sep 2017 (the 1984/85 calendar shifted with
 # env.reset(options={"years": 2016}), see cropbench/run.py). The agent acts once a week: no-op,
 # irrigate 0.5 / 1 / 2 cm, apply 30 / 60 / 90 kg N/ha, plant, or harvest. Planting and harvest are
-# the agent's decisions; a crop still standing after max_duration (330 days) is ended by the calendar.
+# the agent's decisions; a crop not harvested by maturity ends there, with its grain kept.
 extends: ../../_config/_env_config/default.yaml
 
 n_envs: 1
@@ -13,17 +13,35 @@ device: cpu
 intervention_interval: 7            # one decision per simulated week
 
 action:
+  calendar:
+    finish_at_maturity: true        # the crop ends at maturity if not harvested before (grain kept)
   fertilization:
     levels: [30.0, 60.0, 90.0]      # kg N/ha; standard practice is three 60 kg applications
 
 # Reward = USD per hectare. yield_weight * d(TWSO, kg dry matter/ha) - irrigation_cost * cm - fertilizer_cost * kg N.
 # Prices are 2023 values:
 #   wheat   239.5 USD/t fresh (FAOSTAT producer price, Netherlands, 2023) / 0.86 kg DM per kg grain = 0.28 USD/kg DM
-#   N       0.78 USD/kg N (World Bank CMO, urea E. Europe 2023 average 358 USD/t at 46 % N; f.o.b., farm gate is higher)
+#   N       2.80 USD/kg N: CropGym's penalty of beta = 10 kg grain per kg N (Overweg et al. 2021,
+#           arXiv:2104.04326) x 0.28. The market price alone is 0.78 USD/kg N (World Bank CMO, urea
+#           E. Europe 2023 average 358 USD/t at 46 % N); the rest stands in for the environmental cost.
 #   water   25 USD/cm (2.5 USD per mm-ha; provisional, no public NL source yet)
 # Full derivation, what the score leaves out (seed, machinery, labour, ...), and caveats: cropbench/README.md.
 reward:
   yield_var: TWSO
   yield_weight: 0.28
   irrigation_cost: 25.0
-  fertilizer_cost: 0.78
+  fertilizer_cost: 2.8             # beta 10 x yield_weight 0.28
+  # Season N limit, as in WOFOSTGym's RewardFertilizationThresholdWrapper: N applied once the
+  # season total is above it scores -10,000 USD per kg instead of the week's reward. 245 kg N/ha is
+  # the Dutch application standard (gebruiksnorm) for winter wheat on clay.
+  max_n: 245.0
+  # WOFOSTGym's RewardLimitedRunoffWrapper: a week with any N runoff scores -100,000 USD per kg
+  # washed off instead of its reward.
+  runoff_penalty: 100000.0
+
+# WOFOSTGym's soil N surface pool: fertilizer lands on the surface and moves into the soil over a
+# few days (90 % a day, at most 20 kg/ha a day); while on the surface, part of it washes off with
+# surface water runoff after heavy rain. Soil N available to the crop is capped at 50 kg/ha (NMAX);
+# N above it is lost. Values are WOFOSTGym's defaults (env_config/soil/oregon.yaml).
+site_overrides:
+  N_SURFACE: 1

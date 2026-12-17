@@ -1,0 +1,9 @@
+# maize / Grain_maize_203, central Nebraska (CropBench): crop calendar only, 1 Jan .. 31 Dec.
+# The year is shifted with env.reset(options={"years": Y}); with planting actions the agent sows.
+AgroManagement:
+- 2000-01-01:
+    CropCalendar: {crop_name: maize, variety_name: Grain_maize_203, crop_start_date: 2000-05-01, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 240}
+    TimedEvents: null
+    StateEvents: null
+- {2000-12-31: null}

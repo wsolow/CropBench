@@ -1,0 +1,43 @@
+# CropBench scenario: rain-fed pearl millet, Sadore (Niger), 2023 season, weekly decisions, profit reward with N penalties.
+#
+# Western Niger (ICRISAT Sahelian Center), rain-fed, sandy soil in reality. No irrigation.
+# Low inputs: sowing at the start of the rains matters most, and only small N doses pay.
+# Season 1 Jan .. 31 Dec 2023. Variety Millet_VanHeemst_1988 (the only millet in the crop file).
+# Standard practice and the sowing window are in cropbench/agents PRACTICES. Soil is WOFOST's
+# default (medium fine), not the local soil.
+extends: ../../_config/_env_config/default.yaml
+
+n_envs: 1
+device: cpu
+intervention_interval: 7            # one decision per simulated week
+agromanagement: millet_NE_SADORE.yaml
+weather:
+  latitude: 13.24
+  longitude: 2.28
+
+action:
+  calendar:
+    finish_at_maturity: true        # the crop ends at maturity if not harvested before (grain kept)
+  irrigation:
+    enabled: false
+  fertilization:
+    levels: [10.0, 20.0, 40.0]      # kg N/ha
+
+# Reward = USD per hectare. Prices are 2023 values where we have them; placeholders are marked.
+#   millet  0.37 USD/kg DM: about 200 XOF/kg at harvest (placeholder) / 606 XOF/USD (2023)
+#           / 0.9 kg DM per kg. Check.
+#   water   not available (irrigation off)
+#   N limit 60 kg/ha (placeholder; micro-dosing recommendations are 10 to 40 kg/ha)
+# N penalties as in wheat_nl_2016.yaml: CropGym's beta = 10 (fertilizer_cost = 10 x yield_weight),
+# a season N limit (WOFOSTGym's threshold wrapper, -10,000 USD/kg above it), WOFOSTGym's soil N
+# surface pool and 50 kg/ha soil N ceiling, and its runoff penalty (-100,000 USD/kg).
+reward:
+  yield_var: TWSO
+  yield_weight: 0.37
+  irrigation_cost: 0.0
+  fertilizer_cost: 3.7           # beta 10 x yield_weight
+  max_n: 60.0
+  runoff_penalty: 100000.0
+
+site_overrides:
+  N_SURFACE: 1

@@ -1,0 +1,41 @@
+# CropBench scenario: ware potato, Lelystad (NL), 2018 season, weekly decisions, profit reward with N penalties.
+#
+# Flevoland clay, the Dutch potato region. 2018 was a drought year: irrigation paid even in NL.
+# High-value crop with a high N need. Season 1 Jan .. 31 Dec 2018. Variety Fontane (intermediate
+# maturity, common ware potato). TWSO is tuber dry matter.
+# Standard practice and the sowing window are in cropbench/agents PRACTICES. Soil is WOFOST's
+# default (medium fine), not the local soil.
+extends: ../../_config/_env_config/default.yaml
+
+n_envs: 1
+device: cpu
+intervention_interval: 7            # one decision per simulated week
+agromanagement: potato_fontane_NL_FLEVO.yaml
+weather:
+  latitude: 52.52
+  longitude: 5.47
+
+action:
+  calendar:
+    finish_at_maturity: true        # the crop ends at maturity if not harvested before (grain kept)
+  fertilization:
+    levels: [30.0, 60.0, 90.0]      # kg N/ha
+
+# Reward = USD per hectare. Prices are 2023 values where we have them; placeholders are marked.
+#   potato  1.03 USD/kg tuber DM: about 200 EUR/t fresh ware potatoes (free market, placeholder)
+#           x 1.08 USD/EUR / 0.21 kg DM per kg fresh. Check.
+#   water   25 USD/cm (as wheat_nl; placeholder)
+#   N limit 250 kg/ha: Dutch application standard for ware potatoes on clay (placeholder, check)
+# N penalties as in wheat_nl_2016.yaml: CropGym's beta = 10 (fertilizer_cost = 10 x yield_weight),
+# a season N limit (WOFOSTGym's threshold wrapper, -10,000 USD/kg above it), WOFOSTGym's soil N
+# surface pool and 50 kg/ha soil N ceiling, and its runoff penalty (-100,000 USD/kg).
+reward:
+  yield_var: TWSO
+  yield_weight: 1.03
+  irrigation_cost: 25.0
+  fertilizer_cost: 10.3           # beta 10 x yield_weight
+  max_n: 250.0
+  runoff_penalty: 100000.0
+
+site_overrides:
+  N_SURFACE: 1
