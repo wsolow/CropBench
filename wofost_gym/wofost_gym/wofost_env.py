@@ -87,7 +87,7 @@ class WofostEnv(VectorEnv):
             dtype=cfg.dtype,
             cuda_graph=cfg.cuda_graph,
             manual_crop_start=cfg.action.calendar.planting,
-            manual_crop_finish=cfg.action.calendar.harvesting,
+            manual_crop_finish=cfg.action.calendar.harvesting and not cfg.action.calendar.finish_at_maturity,
             **cfg.engine_kwargs,
         )
 

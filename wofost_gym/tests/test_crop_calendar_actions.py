@@ -7,7 +7,8 @@ import datetime as dt
 import pytest
 import torch
 import yaml
-from wofost_gym import ObsVar, make_env
+from wofost_gym import ObsVar, WofostEnv, make_env
+from wofost_gym.factory import make_config
 from wofost_gym.config import DATA_DIR
 
 OBS = [ObsVar(v, fill=float("nan")) for v in ["DVS", "LAI", "TAGP", "TWSO", "SM", "NAVAIL", "RD"]]
@@ -191,3 +192,38 @@ def test_n_limit_penalty():
         else:
             assert float(r[0]) > -1000
         assert float(r[1]) > -1000  # the env that applied nothing is never penalised
+
+
+def _never_harvest(finish_at_maturity):
+    """Plant in the first week from 15 Oct, never harvest; weekly steps. Returns the env, the weekly
+    DVS and TWSO observations and the season's total reward."""
+    cfg = make_config("Wofost81_NWLP_CWB_CNB", agromanagement="ww103_NL_8485.yaml", intervention_interval=7, observation=OBS)
+    cfg.action.calendar.finish_at_maturity = finish_at_maturity
+    env = WofostEnv(cfg)
+    names = env.action_names
+    env.reset()
+    planted, dvs, twso, total = False, [], [], 0.0
+    while True:
+        d = env.engine.day.dates()[0]
+        a = 0
+        if not planted and d >= dt.date(d.year, 10, 15) and d.month >= 10:
+            a, planted = names.index("plant"), True
+        obs, r, term, trunc, _ = env.step(torch.tensor([a]))
+        total += float(r[0])
+        dvs.append(float(obs[0, 0]))
+        twso.append(float(obs[0, 3]))
+        if bool(term[0] or trunc[0]):
+            return env, dvs, twso, total
+
+
+def test_finish_at_maturity():
+    """action.calendar.finish_at_maturity: a crop left standing ends at maturity, keeps its grain
+    (the reward pays exactly the grain at maturity) and stops growing; without it, it stays."""
+    env, dvs, twso, total = _never_harvest(True)
+    grown = next(k for k, v in enumerate(twso) if v > 0)
+    i = next(k for k in range(grown, len(twso)) if twso[k] != twso[k])  # first week the crop is gone (NaN fill)
+    assert dvs[i - 1] > 1.8  # removed in the week it matured (DVS reached 2 mid-week)
+    assert not bool(env.engine.crop_active[0])
+    assert total == pytest.approx(env.cfg.reward.yield_weight * twso[i - 1], rel=1e-5)
+    env2, dvs2, twso2, _ = _never_harvest(False)
+    assert twso2[i] == twso2[i]  # the crop is still in the field the week after maturity

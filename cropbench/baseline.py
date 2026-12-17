@@ -8,7 +8,7 @@ no fertilizer:
 
 where TWSO* is the grain of the same field, same weather, with no inputs. Our agents also choose
 when to sow and harvest, so the baseline field is the ``do_nothing`` agent: sown in the
-standard window (first week from 15 October), then left alone, with no N, no water and no
+standard window (cropbench.agents.PRACTICES), then left alone, with no N, no water and no
 harvest (the grain is kept). It does not depend on
 the agent's actions, so over a season it only subtracts a fixed amount per weather year: the
 best schedule and the ranking of agents stay the same as with plain profit. What changes is the
@@ -38,7 +38,7 @@ sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]
 import torch  # noqa: E402
 from wofost_gym import WofostEnv, load_config  # noqa: E402
 
-from cropbench.agents import sowing_week  # noqa: E402
+from cropbench.agents import practice_for  # noqa: E402
 
 FIRST_YEAR = 1984  # NASA POWER daily weather starts in 1984
 
@@ -66,12 +66,13 @@ def simulate(scenario: Path, years: list[int]) -> dict[int, list[float]]:
     cfg.n_envs = len(years)
     env = WofostEnv(cfg)
     noop, plant = env.action_names.index("noop"), env.action_names.index("plant")
+    practice = practice_for(scenario)
     env.reset(options={"years": years})
     planted = torch.zeros(len(years), dtype=torch.bool)
     ended = torch.zeros(len(years), dtype=torch.bool)
     curves = [[] for _ in years]
     while True:
-        sow = torch.tensor([sowing_week(d) for d in env.engine.day.dates()])
+        sow = torch.tensor([practice.sowing_week(d) for d in env.engine.day.dates()])
         a = torch.where(sow & ~planted, plant, noop)
         planted |= sow
         running = ~ended
@@ -88,7 +89,8 @@ def simulate(scenario: Path, years: list[int]) -> dict[int, list[float]]:
 def load(scenario: Path) -> dict[int, list[float]]:
     """The cached baseline for a scenario, rebuilt if missing or out of date."""
     scenario = Path(scenario)
-    digest = hashlib.sha256(repr(load_config(scenario)).encode()).hexdigest()[:16]  # includes extended files
+    # config (incl. extended files) and sowing date
+    digest = hashlib.sha256((repr(load_config(scenario)) + repr(practice_for(scenario).sow_from)).encode()).hexdigest()[:16]
     path = cache_path(scenario)
     if path.exists():
         data = json.loads(path.read_text())
@@ -99,7 +101,7 @@ def load(scenario: Path) -> dict[int, list[float]]:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "scenario": scenario.stem, "config_sha256": digest,
-        "what": "TWSO (kg DM/ha) at the end of each week of the do_nothing crop: sown from 15 Oct, no N, no water, no harvest",
+        "what": "TWSO (kg DM/ha) at the end of each week of the do_nothing crop: sown in the standard window, no N, no water, no harvest",
         "twso_by_week": {str(y): c for y, c in curves.items()}}))
     return curves
 

@@ -1,0 +1,8 @@
+# potato / Fontane, Flevoland (CropBench): crop calendar only, 1 Jan .. 31 Dec.
+AgroManagement:
+- 2000-01-01:
+    CropCalendar: {crop_name: potato, variety_name: Fontane, crop_start_date: 2000-04-15, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 200}
+    TimedEvents: null
+    StateEvents: null
+- {2000-12-31: null}

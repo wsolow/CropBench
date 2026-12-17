@@ -860,7 +860,7 @@
    "prompt": "Week 38, 2017-06-24 (Saturday).\nObservation: DVS 1.31, LAI 6.31, TAGP 1.62e+04, TWSO 4.39e+03, SM 0.232, NAVAIL 0.05, TMIN 13.8, TMAX 19.9, RAIN 0.327, IRRAD 7.33e+06.\nActions so far: 2016-10-01 plant, 2017-03-25 fertilization:90, 2017-04-22 fertilization:90, 2017-05-06 fertilization:60, 2017-05-20 fertilization:60, 2017-06-03 fertilization:60.\nYour action for this week?",
    "reply": "noop",
    "valid": true,
-   "reward_vs_no_inputs": 157.35
+   "reward_vs_no_inputs": 157.36
   },
   {
    "week": 39,
@@ -926,7 +926,7 @@
    "prompt": "Week 41, 2017-07-15 (Saturday).\nObservation: DVS 1.74, LAI 3.28, TAGP 2.03e+04, TWSO 9.18e+03, SM 0.259, NAVAIL 0.05, TMIN 11.2, TMAX 20.3, RAIN 0.063, IRRAD 1.81e+07.\nActions so far: 2016-10-01 plant, 2017-03-25 fertilization:90, 2017-04-22 fertilization:90, 2017-05-06 fertilization:60, 2017-05-20 fertilization:60, 2017-06-03 fertilization:60.\nYour action for this week?",
    "reply": "noop",
    "valid": true,
-   "reward_vs_no_inputs": 152.42
+   "reward_vs_no_inputs": 152.41
   },
   {
    "week": 42,
@@ -944,11 +944,11 @@
     "IRRAD": 17720000.0
    },
    "action": "noop",
-   "reward": 107.81,
+   "reward": 0.0,
    "prompt": "Week 42, 2017-07-22 (Saturday).\nObservation: DVS 1.9, LAI 1.68, TAGP 2.09e+04, TWSO 1.02e+04, SM 0.25, NAVAIL 0.05, TMIN 15.3, TMAX 25.1, RAIN 1.39, IRRAD 1.77e+07.\nActions so far: 2016-10-01 plant, 2017-03-25 fertilization:90, 2017-04-22 fertilization:90, 2017-05-06 fertilization:60, 2017-05-20 fertilization:60, 2017-06-03 fertilization:60.\nYour action for this week?",
    "reply": "noop",
    "valid": true,
-   "reward_vs_no_inputs": 25.14
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 43,
@@ -1149,13 +1149,14 @@
    "reward_vs_no_inputs": 0.0
   }
  ],
- "total_reward": 2670.17,
- "total_reward_vs_no_inputs": 1148.05,
- "final_yield_kg_ha": 10539.2,
+ "total_reward": 2562.36,
+ "total_reward_vs_no_inputs": 1122.92,
+ "final_yield_kg_ha": 10154.1,
  "usage": {
   "input_tokens": 27284,
   "output_tokens": 1578,
   "requests": 52,
   "invalid_replies": 0
- }
+ },
+ "rescored": "Rewards recomputed by replaying the model's actions after action.calendar.finish_at_maturity was turned on (the crop now ends at maturity if not harvested). Prompts, replies and the observations the model saw are from the original run."
 }

@@ -106,10 +106,16 @@ class CropCalendarActionConfig:
       only while a crop is in the field. The calendar's ``max_duration`` still ends the crop.
 
     Disabled kinds keep the agromanagement behaviour (sowing on ``crop_start_date``; harvest on
-    ``crop_end_date`` or removal at maturity)."""
+    ``crop_end_date`` or removal at maturity).
+
+    * ``finish_at_maturity`` (with ``harvesting``): the agromanagement still ends the crop (at
+      maturity for ``crop_end_type: maturity``), and the "harvest" action can end it earlier. The
+      grain at that point is kept. Without it a crop left standing keeps growing after maturity
+      for as long as it has green leaves, until ``max_duration``."""
 
     planting: bool = True
     harvesting: bool = True
+    finish_at_maturity: bool = False
 
 
 @dataclass

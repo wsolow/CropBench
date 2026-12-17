@@ -96,7 +96,7 @@
     return 'replay.html?' + p.toString();
   };
 
-  A.CROP_LABEL = { maize: 'Maize', wheat: 'Winter wheat', barley: 'Spring barley', potato: 'Potato', sugarbeet: 'Sugar beet', fababean: 'Faba bean', soybean: 'Soybean', rapeseed: 'Rapeseed', sunflower: 'Sunflower' };
+  A.CROP_LABEL = { maize: 'Maize', wheat: 'Winter wheat', barley: 'Spring barley', potato: 'Potato', sugarbeet: 'Sugar beet', fababean: 'Faba bean', soybean: 'Soybean', rapeseed: 'Rapeseed', sunflower: 'Sunflower', millet: 'Pearl millet' };
   A.cropLabel = function (c) { return A.CROP_LABEL[c] || c; };
   A.SOIL_LABEL = { sand: 'sand', loamy_sand: 'loamy sand', loam: 'loam', clay_loam: 'clay loam', clay: 'clay' };
   A.soilLabel = function (s) { return A.SOIL_LABEL[s] || s; };

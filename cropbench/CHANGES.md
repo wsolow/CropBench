@@ -9,6 +9,10 @@ All numbers are for winter wheat at Wageningen, Oct 2016 to Sep 2017.
 no penalties, is kept as `wheat_nl_nopenalty_2016`. Its results, including the two LLM runs,
 moved there unchanged; every run was replayed under the new name and gives the same score.
 
+Sections 1 to 5 are what PR #11 first contained, with the numbers from then. Sections 6 to 8
+came later: the crop now ends at maturity, which changes all the wheat numbers a little, and there
+are five new scenarios. Section 8 has the current numbers.
+
 ## 1. do_nothing now lets the crop grow
 
 **Before:** `do_nothing` never planted, so it ended with no crop: 0 kg/ha and 0 USD.
@@ -132,12 +136,83 @@ What this shows:
   - Every agent's new season total equals its profit − 1,522.11.
   - do_nothing scores exactly 0 every week.
 
+## 6. The crop ends at maturity
+
+**Before:** the agent decides when to harvest, so the crop calendar never ended the crop at
+maturity. A crop left standing kept adding grain for as long as it had green leaves, until
+`max_duration`. For wheat that was a few days of grain filling after maturity, because the weekly
+harvest came after it. Millet keeps its leaves, so it added about 450 kg/ha a week after maturity
+and doing nothing beat harvesting. WOFOSTGym's harvest envs behave the same way.
+
+**Now:** a crop the agent hasn't harvested ends at maturity (DVS 2), as in plain WOFOST, with its
+grain kept. The agent can still harvest earlier.
+
+- New setting `action.calendar.finish_at_maturity` (`wofost_gym/wofost_gym/config.py`). The env
+  simply doesn't switch off the calendar's maturity end (`wofost_env.py`). No engine change.
+- Off in `wofost_gym`'s defaults, on in every CropBench scenario.
+- `standard_practice` stops applying inputs once the crop is gone.
+- New test `test_finish_at_maturity`.
+
+The two LLM runs were made before this. Their rewards were recomputed by replaying their actions
+(each file says so). Nemotron harvested before maturity, so its score is unchanged (2,418).
+GPT-6.1-sol harvested the week after maturity and drops from 2,670 to 2,562. What the models saw
+only differs from that harvest week on.
+
+## 7. Five more scenarios
+
+| scenario | crop and place | what it tests |
+|---|---|---|
+| `maize_us_ne_2022` | irrigated grain maize, Clay Center, Nebraska | water |
+| `potato_nl_2018` | ware potato, Lelystad, Flevoland, drought year | N and water on a high-value crop |
+| `soybean_us_ia_2023` | rain-fed soybean, Ames, Iowa | not fertilizing: it fixes 80 % of its own N |
+| `millet_niger_2023` | rain-fed pearl millet, Sadoré, Niger (no irrigation) | sowing date and low inputs |
+| `wheat_us_ks_2022` | rain-fed winter wheat, Hays, Kansas, drought year | wheat in a dry climate |
+
+- Same N penalties as `wheat_nl_2016`: N at 10 x the grain price, a season N limit, WOFOSTGym's
+  soil N model and runoff penalty. Default WOFOST soil.
+- Varieties are the closest European calibrations in the crop files (there are no US ones).
+- Prices: USDA season averages for the US grain; the potato and millet prices, water prices and N
+  limits are placeholders, marked "Check" in each YAML.
+- Each scenario has its own sowing window and standard practice (`PRACTICES` in
+  `cropbench/agents/__init__.py`, picked by scenario name). Wheat NL's is unchanged.
+- New agromanagement files in `wofost_gym/wofost_gym/data/agromanagement/` (`maize203_US_NE`,
+  `potato_fontane_NL_FLEVO`, `soybean902_US_IA`, `millet_NE_SADORE`, `ww105_US_KS`).
+
+What the best-known schedules do: they sow maize, potato and soybean in February or March, since
+WOFOST (like WOFOSTGym) doesn't kill a crop with frost; they irrigate the rain-fed Kansas wheat
+(31.5 cm at 7.5 USD/cm), which turns a failed crop into 6.5 t/ha; and they use little N.
+
+## 8. Current results
+
+| scenario | do_nothing kg/ha | do_nothing USD/ha | standard practice kg/ha | standard practice USD/ha | best-known N kg/ha | best-known kg/ha | best-known USD/ha |
+|---|---|---|---|---|---|---|---|
+| `wheat_nl_2016` (default) | 5,141 | 1,439 | 5,916 | 1,152 | 240 | 9,670 | 2,036 |
+| `wheat_nl_nopenalty_2016` | 5,141 | 1,439 | 8,257 | 2,171 | 450 | 11,502 | 2,870 |
+| `wheat_nl_beta10_2016` | 5,141 | 1,439 | 8,257 | 1,808 | 330 | 10,747 | 2,085 |
+| `wheat_nl_capped_2016` | 5,141 | 1,439 | 8,257 | 1,808 | 240 | 9,693 | 2,042 |
+| `maize_us_ne_2022` | 2,100 | 445 | 4,867 | 560 | 120 | 8,737 | 1,380 |
+| `potato_nl_2018` | 7,613 | 7,842 | 11,275 | 9,300 | 60 | 17,839 | 17,181 |
+| `soybean_us_ia_2023` | 2,684 | 1,406 | 2,684 | 1,406 | 0 | 3,858 | 1,984 |
+| `millet_niger_2023` | 908 | 336 | 908 | 262 | 0 | 2,319 | 858 |
+| `wheat_us_ks_2022` | 318 | 94 | 318 | -84 | 150 | 6,536 | 1,255 |
+
+- Ending the crop at maturity lowers wheat NL by 3 to 6 % (do_nothing 5,436 → 5,141 kg/ha,
+  standard practice without penalties 8,602 → 8,257). The N story is the same: 450 kg without
+  penalties, 330 with the price, 240 with the limit.
+- Standard practice doesn't beat doing nothing on `wheat_nl_2016`, soybean or millet, so the site
+  leaves the ratio blank there.
+- Tests: wofost_gym 39 passed, 2 skipped; engine 169 passed, 11 skipped.
+
 ## Open questions
 
+- Kansas 2022/23 is a crop failure (318 kg/ha with no inputs, near the lowest of 42 years). A
+  normal year such as 2019/20 would test N and water better.
 - Is a 50 kg/ha soil N ceiling right for Dutch clay? It comes from WOFOSTGym's Oregon soil file.
 - Should we try WOFOST's SNOMIN soil N model? It models leaching and losses to the air, and might
   give a more realistic N response without a hard cap.
 - A yield-versus-N curve (0 to 480 kg) compared with Dutch trial data would show how far off
   WOFOST's N response is.
 - We still need to report constraint violations next to profit (Will's ask).
-- The LLM agents have only been run on `wheat_nl_nopenalty_2016`, not the new default.
+- The LLM agents have only been run on `wheat_nl_nopenalty_2016`, not the new default or the new
+  scenarios. Their prompt (`cropbench/agents/llm.py`) still says "winter-wheat field at
+  Wageningen" and needs the crop and place from the scenario before it can run on the others.

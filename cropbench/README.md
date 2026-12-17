@@ -5,11 +5,14 @@ on one scenario for one season.
 
 - `scenarios/`: one YAML per scenario. A scenario is a `wofost_gym` config for a single field with
   weekly decisions and 2023 prices as reward weights, so the season reward is USD per hectare.
-- `agents/`: `do_nothing` (the floor: sows in the standard window from 15 October, then leaves
-  the crop alone with no N, no water and no harvest, like WOFOSTGym's default envs where the
-  calendar sows), `standard_practice` (Dutch winter-wheat schedule, the reference score of 1.0) and `llm` (one chat completion per week through any
-  OpenAI-compatible endpoint, reply = one action name). An agent is a class with `reset()` and
-  `act(obs, date, env) -> action index`.
+  Nine so far: winter wheat in the Netherlands (the default and three variants that add the N
+  penalties one at a time) and five other crops and regions (see "More crops and regions").
+- `agents/`: `do_nothing` (the floor: sows in the scenario's standard window, then leaves the crop
+  alone with no N, no water and no harvest, like WOFOSTGym's default envs where the calendar
+  sows), `standard_practice` (the region's usual schedule, the reference score of 1.0) and `llm`
+  (one chat completion per week through any OpenAI-compatible endpoint, reply = one action name).
+  Sowing windows and standard schedules are in `PRACTICES` in `agents/__init__.py`, one per crop
+  and region. An agent is a class with `reset()` and `act(obs, date, env) -> action index`.
 - `run.py`: runs one agent on one scenario and writes `results/<scenario>/<agent>.json` with every
   week's date, observation, action and reward, plus the season total.
 - `search.py`: finds the best-known schedule for a scenario by batched search (the ceiling) and
@@ -64,8 +67,13 @@ prices so the season total is **USD per hectare**:
 All of these are off in `wofost_gym`'s own defaults; the scenario turns them on.
 `wheat_nl_nopenalty_2016` is the earlier setup without them (N at 0.78, no limit, classic soil N).
 
-Worked example, `standard_practice`: 6,243 kg DM/ha * 0.28 = 1,748 USD, minus 180 kg N * 2.80 =
-504 USD, no irrigation, total 1,244 USD/ha.
+**The crop ends at maturity.** The agent decides when to harvest, but a crop it hasn't harvested
+ends at maturity (DVS 2) as in WOFOST, with its grain kept (`action.calendar.finish_at_maturity`,
+on in every scenario, off in `wofost_gym`'s defaults). Without it the crop stays in the field and
+keeps adding grain for as long as it has green leaves, which WOFOSTGym's harvest envs also allow.
+
+Worked example, `standard_practice`: 5,916 kg DM/ha * 0.28 = 1,656 USD, minus 180 kg N * 2.80 =
+504 USD, no irrigation, total 1,152 USD/ha.
 
 What the score does **not** include: seed, machinery, fuel, labour, land, crop protection, drying,
 insurance, subsidies, and application costs beyond the price of N and water. It is a gross margin
@@ -92,7 +100,7 @@ reward.
 `run.py` logs this reward next to the profit for every week, plus a season total.
 
 The baseline doesn't depend on what the agent does. Over a season it just subtracts a fixed amount
-for that weather year (1,522 USD/ha for 2016/17, i.e. 5,436 kg/ha of no-input grain), so the best
+for that weather year (1,439 USD/ha for 2016/17, i.e. 5,141 kg/ha of no-input grain), so the best
 schedule and the agent ranking are the same as with profit. What changes is the weekly signal,
 which now says whether that week's inputs paid off. That should help RL training. We still report
 profit as the score.
@@ -104,47 +112,49 @@ penalties:
 
 | agent | yield kg DM/ha | N kg/ha | reward USD/ha |
 |---|---|---|---|
-| do_nothing | 5,436 | 0 | 1,522 |
-| standard_practice | 6,243 | 180 | 1,244 |
-| best_known | 9,613 | 240 | 2,020 |
+| do_nothing | 5,141 | 0 | 1,439 |
+| standard_practice | 5,916 | 180 | 1,152 |
+| best_known | 9,670 | 240 | 2,036 |
 
-Standard practice now earns less than doing nothing. It puts down 60 kg at a time, which goes over
-the 50 kg soil ceiling, so part of each dose is lost: its yield drops from 8,602 to 6,243 kg/ha.
+Standard practice earns less than doing nothing. It puts down 60 kg at a time, which goes over
+the 50 kg soil ceiling, so part of each dose is lost: its yield drops from 8,257 to 5,916 kg/ha.
 So the ratio to standard practice means nothing on this scenario, and the site leaves it blank.
-The best-known schedule gets around the ceiling by splitting 240 kg into 30 and 60 kg doses from
-mid-April to early June, after sowing on 29 Oct. The LLM agents haven't been run on it yet.
+The best-known schedule sows on 19 Nov and gets around the ceiling by splitting 240 kg into 30
+and 60 kg doses from mid-April to early June. The LLM agents haven't been run on it yet.
 
 `wheat_nl_nopenalty_2016`, the earlier setup without the penalties:
 
 | agent | yield kg DM/ha | N kg/ha | reward USD/ha | ratio | gap closed |
 |---|---|---|---|---|---|
-| do_nothing | 5,436 | 0 | 1,522 | 0.00 | |
-| standard_practice | 8,602 | 180 | 2,268 | 1.00 | 0.00 |
-| llm: nvidia/nvidia/nemotron-3.5-super-vl | 9,473 | 300 | 2,418 | 1.20 | 0.24 |
-| llm: openai/openai/gpt-6.1-sol | 10,539 | 360 | 2,670 | 1.54 | 0.64 |
-| best_known | 11,688 | 480 | 2,898 | 1.84 | 1.00 |
+| do_nothing | 5,141 | 0 | 1,439 | 0.00 | |
+| standard_practice | 8,257 | 180 | 2,171 | 1.00 | 0.00 |
+| llm: nvidia/nvidia/nemotron-3.5-super-vl | 9,473 | 300 | 2,418 | 1.34 | 0.35 |
+| llm: openai/openai/gpt-6.1-sol | 10,154 | 360 | 2,562 | 1.53 | 0.56 |
+| best_known | 11,502 | 450 | 2,870 | 1.95 | 1.00 |
 
 Ratio = (reward - do_nothing) / (standard_practice - do_nothing), the same as the site. Gap
 closed = (reward - standard_practice) / (best_known - standard_practice). LLM runs are one attempt
 each at temperature 0, direct mode (no tools, no memory beyond the list of its own past actions),
-via NVIDIA Inference.
+via NVIDIA Inference. They were run before the crop ended at maturity; their rewards were
+recomputed by replaying their actions (each file says so). Nemotron harvested before maturity, so
+its score didn't change. GPT-6.1-sol harvested the week after maturity, so the grain the crop added
+in those days no longer counts (it scored 2,670 before).
 
-Standard practice sowed 15 Oct, applied 60 kg N on 4 Feb, 4 Mar and 1 Apr, and harvested at
-maturity on 29 Jul. The best-known schedule sowed 22 Oct, applied 480 kg N in twelve doses from
-December to July, never irrigated, and harvested on 2 Sep (the crop had matured on 29 Jul; waiting
-costs nothing here).
+Standard practice sowed 15 Oct and applied 60 kg N on 4 Feb, 4 Mar and 1 Apr; the crop matured in
+late July. The best-known schedule sowed 19 Nov, applied 450 kg N in ten doses from November to
+July and never irrigated.
 
 ## What each N penalty does
 
-480 kg N/ha is far above Dutch practice (150 to 200). Two more scenarios add the penalties one at
+450 kg N/ha is far above Dutch practice (150 to 200). Two more scenarios add the penalties one at
 a time, so we can see what each does:
 
 | scenario | adds | best-known N kg/ha | yield kg DM/ha | reward USD/ha | standard_practice USD/ha |
 |---|---|---|---|---|---|
-| wheat_nl_nopenalty_2016 | nothing | 480 | 11,688 | 2,898 | 2,268 |
-| wheat_nl_beta10_2016 | N at 2.80 USD/kg | 330 | 10,808 | 2,102 | 1,905 |
-| wheat_nl_capped_2016 | + 245 kg limit | 240 | 9,753 | 2,059 | 1,905 |
-| wheat_nl_2016 | + surface pool and runoff penalty | 240 | 9,613 | 2,020 | 1,244 |
+| wheat_nl_nopenalty_2016 | nothing | 450 | 11,502 | 2,870 | 2,171 |
+| wheat_nl_beta10_2016 | N at 2.80 USD/kg | 330 | 10,747 | 2,085 | 1,808 |
+| wheat_nl_capped_2016 | + 245 kg limit | 240 | 9,693 | 2,042 | 1,808 |
+| wheat_nl_2016 | + surface pool and runoff penalty | 240 | 9,670 | 2,036 | 1,152 |
 
 - The price alone isn't enough: at 330 kg, WOFOST still turns one more kg of N into more than 10
   kg of grain. WOFOST's classic soil N model loses the same share of every dose however big it is,
@@ -153,10 +163,53 @@ a time, so we can see what each does:
   fertilizer soaks in within about four days. Of a 90 kg dose given in any one week of the
   season, only one week (9 September) loses any N (0.2 kg). The 50 kg soil ceiling matters much
   more.
-- The searches with penalties are less settled than the one without. Seeds ended at 2,096 /
-  2,098 / 2,094 (beta10), 2,021 / 2,034 / 2,023 (capped) and 1,965 / 1,959 / 1,995 (default), and
-  single-week changes then added up to 25. Treat these as lower bounds. The capped schedule also
-  puts 30 kg of N down before sowing, which the classic N balance keeps in the soil.
+- The searches with penalties are less settled than the one without. Seeds ended at 2,082 /
+  2,085 / 2,076 (beta10), 2,004 / 2,004 / 1,992 (capped) and 1,935 / 1,936 / 1,965 (default),
+  and single-week changes then added up to 71. Treat these as lower bounds. The beta10 and capped
+  schedules also put 30 to 60 kg of N down before sowing, which the classic N balance keeps in the
+  soil.
+
+## More crops and regions
+
+Five scenarios on other crops, climates and decisions, all with the same N penalties as
+`wheat_nl_2016` (fertilizer at 10 x the grain price, a season N limit, WOFOSTGym's soil N model and
+runoff penalty) and the default WOFOST soil:
+
+| scenario | crop and place | what it tests |
+|---|---|---|
+| `maize_us_ne_2022` | irrigated grain maize, Clay Center, Nebraska | water |
+| `potato_nl_2018` | ware potato, Lelystad, Flevoland, in a drought year | N and water on a high-value crop |
+| `soybean_us_ia_2023` | rain-fed soybean, Ames, Iowa | not fertilizing: it fixes 80 % of its own N |
+| `millet_niger_2023` | rain-fed pearl millet, Sadoré, Niger (no irrigation) | sowing date and low inputs |
+| `wheat_us_ks_2022` | rain-fed winter wheat, Hays, Kansas, in a drought year | the same crop as wheat NL in a dry climate |
+
+Varieties are the closest European calibrations in the WOFOST crop files (there are no US ones).
+Grain prices for the US scenarios are USDA season averages; the potato and millet prices, the
+water prices and the N limits are placeholders, marked in each YAML.
+
+| scenario | do_nothing kg/ha | do_nothing USD/ha | standard practice kg/ha | standard practice USD/ha | best-known kg/ha | best-known USD/ha |
+|---|---|---|---|---|---|---|
+| maize_us_ne_2022 | 2,100 | 445 | 4,867 | 560 | 8,737 | 1,380 |
+| potato_nl_2018 | 7,613 | 7,842 | 11,275 | 9,300 | 17,839 | 17,181 |
+| soybean_us_ia_2023 | 2,684 | 1,406 | 2,684 | 1,406 | 3,858 | 1,984 |
+| millet_niger_2023 | 908 | 336 | 908 | 262 | 2,319 | 858 |
+| wheat_us_ks_2022 | 318 | 94 | 318 | -84 | 6,536 | 1,255 |
+
+What the best-known schedules do:
+
+- **Sow much earlier than the standard window.** Maize on 19 Feb, potato on 5 Mar, soybean on 12
+  Mar. WOFOST doesn't kill a crop with frost (neither does WOFOSTGym), so a longer season only
+  helps. Millet goes the other way: it sows a month later, on 16 Jul.
+- **Irrigate the rain-fed Kansas wheat** with 31.5 cm, which turns a failed crop (318 kg/ha with
+  no inputs in 2022/23) into 6.5 t/ha. Irrigation is cheap there (7.5 USD/cm). Maize gets 29 cm,
+  some of it in winter before sowing; potato 23 cm.
+- **Use little N.** Maize 120 kg, potato 60 kg, Kansas wheat 150 kg (its limit), soybean and
+  millet none.
+
+Standard practice doesn't beat doing nothing on soybean (no N, so it's the same crop) or millet
+(the 20 kg N dose doesn't change the yield), so the site leaves the ratio blank there. On Kansas
+wheat the crop fails either way. The seeds agreed within 1 %, except millet (779 / 858 / 858);
+single-week changes then added up to 115 USD (potato).
 
 ## Best-known schedule
 
@@ -166,12 +219,12 @@ samples `pop` schedules from the current distribution, runs them as one batch of
 the distribution toward the best 5 %. Plant and harvest are sampled as single weeks, not per-week
 coin flips: with a few percent chance of harvesting in every week, most samples kill the crop early
 and the search stalls. On `wheat_nl_nopenalty_2016` it used 2,048 schedules x 30 generations x 3 seeds on
-a laptop CPU (6 min). All three seeds ended within 0.02 USD/ha of each other (2,898.11 / 2,898.13 /
-2,898.13), and a final hill-climb over all 416 single-week changes to the winner found no
-improvement, so the schedule is a verified 1-opt local optimum. It is still a lower bound on the
-true optimum, not a proof of it (the search is stochastic; multi-week changes are not enumerated).
+a laptop CPU (9 min). All three seeds ended at 2,869.60 USD/ha, and a final hill-climb over all
+416 single-week changes to the winner found one more step and then nothing, so the schedule is a
+verified 1-opt local optimum. It is still a lower bound on the true optimum, not a proof of it (the
+search is stochastic; multi-week changes are not enumerated).
 
-That schedule used 480 kg N/ha, far above practice, which is why `wheat_nl_2016` now has the N
+That schedule used 450 kg N/ha, far above practice, which is why `wheat_nl_2016` now has the N
 penalties (see above). The 2016/17 season at Wageningen needed no irrigation in any scenario.
 
 Running `search.py` also found and fixed a bug in `wofost_gym`: `reset()` carried the previous
@@ -211,9 +264,9 @@ that are unset. `--base-url` on the command line overrides both. Model ids are w
 endpoint expects (`nvidia/nvidia/nemotron-3.5-super-vl`, `openai/openai/gpt-6.1-sol`, ...). The
 result goes to `results/<scenario>/llm_<model>.json`; it contains prompts and replies, never keys.
 
-Both models planted on day one, fertilized only in spring and never irrigated. Nemotron harvested
-a week before maturity (DVS 1.90) and lost yield to that; GPT-6.1-sol harvested at maturity and
-applied more N. Neither found the ceiling's autumn/winter N applications. Nemotron's replies are
+On `wheat_nl_nopenalty_2016`, both models planted on day one, fertilized only in spring and never
+irrigated. Nemotron harvested a week before maturity (DVS 1.90) and lost yield to that;
+GPT-6.1-sol let the crop mature and applied more N. Neither found the ceiling's autumn/winter N applications. Nemotron's replies are
 long (68k output tokens for 52 decisions; with a 4,000-token reply cap, 6 of 52 replies came back
 empty and it scored 2,072); GPT-6.1-sol answered in 1.6k tokens total.
 

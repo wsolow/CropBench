@@ -62,6 +62,7 @@ action:
   calendar:                           # plant/harvest actions (discrete: last two indices)
     planting: true                    # false: the agromanagement's crop calendar sows
     harvesting: true                  # false: the calendar harvests (crop_end_date / maturity)
+    finish_at_maturity: false         # true: the calendar still ends the crop at maturity; harvest can end it earlier
 
 reward:
   yield_var: TWSO                     # reward = increase of this variable ...

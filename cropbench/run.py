@@ -30,7 +30,7 @@ sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]
 import torch  # noqa: E402
 from wofost_gym import WofostEnv, load_config  # noqa: E402
 
-from cropbench.agents import AGENTS  # noqa: E402
+from cropbench.agents import AGENTS, practice_for  # noqa: E402
 from cropbench.baseline import NoInputsReward  # noqa: E402
 
 
@@ -88,7 +88,7 @@ def main(argv=None):
             ap.error("--agent llm needs --model")
         agent, tag = AGENTS["llm"](a.model, base_url=a.base_url), "llm_" + re.sub(r"[^A-Za-z0-9.-]+", "_", a.model)
     else:
-        agent, tag = AGENTS[a.agent](), a.agent
+        agent, tag = AGENTS[a.agent](practice_for(scenario)), a.agent
     vs = NoInputsReward(scenario, env.cfg.reward.yield_weight)
     result = run_episode(env, agent, year, vs)
     result = {"scenario": scenario.stem, "agent": tag, **({"model": a.model} if a.model else {}), **result}

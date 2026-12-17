@@ -816,7 +816,7 @@
    "prompt": "Week 36, 2017-06-10 (Saturday).\nObservation: DVS 1, LAI 7, TAGP 1.23e+04, TWSO 534, SM 0.282, NAVAIL 0.05, TMIN 9.93, TMAX 22.9, RAIN 0.001, IRRAD 2.68e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "",
    "valid": false,
-   "reward_vs_no_inputs": 183.68
+   "reward_vs_no_inputs": 183.69
   },
   {
    "week": 37,
@@ -926,7 +926,7 @@
    "prompt": "Week 41, 2017-07-15 (Saturday).\nObservation: DVS 1.74, LAI 3.25, TAGP 1.99e+04, TWSO 8.76e+03, SM 0.259, NAVAIL 0.05, TMIN 11.2, TMAX 20.3, RAIN 0.063, IRRAD 1.81e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "noop",
    "valid": true,
-   "reward_vs_no_inputs": 78.1
+   "reward_vs_no_inputs": 78.09
   },
   {
    "week": 42,
@@ -948,7 +948,7 @@
    "prompt": "Week 42, 2017-07-22 (Saturday).\nObservation: DVS 1.9, LAI 1.66, TAGP 2.02e+04, TWSO 9.47e+03, SM 0.25, NAVAIL 0.05, TMIN 15.3, TMAX 25.1, RAIN 1.39, IRRAD 1.77e+07.\nActions so far: 2016-10-01 plant, 2017-03-04 fertilization:60, 2017-04-08 fertilization:60, 2017-04-29 fertilization:60, 2017-05-13 fertilization:60, 2017-05-27 fertilization:60.\nYour action for this week?",
    "reply": "harvest",
    "valid": true,
-   "reward_vs_no_inputs": -82.67
+   "reward_vs_no_inputs": 0.0
   },
   {
    "week": 43,
@@ -1150,12 +1150,13 @@
   }
  ],
  "total_reward": 2418.34,
- "total_reward_vs_no_inputs": 896.23,
+ "total_reward_vs_no_inputs": 978.9,
  "final_yield_kg_ha": 9472.6,
  "usage": {
   "input_tokens": 30135,
   "output_tokens": 68316,
   "requests": 52,
   "invalid_replies": 1
- }
+ },
+ "rescored": "Rewards recomputed by replaying the model's actions after action.calendar.finish_at_maturity was turned on (the crop now ends at maturity if not harvested). Prompts, replies and the observations the model saw are from the original run."
 }
