@@ -169,3 +169,25 @@ def test_reset_starts_from_zero_yield():
     first, second = season_reward(), season_reward()
     assert float(first.min()) > 1000  # kg grain: a real season
     torch.testing.assert_close(second, first)
+
+
+def test_n_limit_penalty():
+    """reward.max_n (WOFOSTGym's threshold wrapper): N applied once the season total is over the
+    limit scores -threshold_penalty * amount; N within the limit and other steps are unchanged."""
+    env = make_env("Wofost81_NWLP_CWB_CNB", agromanagement="ww103_NL_8485.yaml", n_envs=2, observation=OBS)
+    env.cfg.reward.max_n = 100.0
+    names = env.action_names
+    n = max((x for x in names if x.startswith("fertilization:")), key=lambda x: float(x.split(":")[1]))
+    amount = float(n.split(":")[1])
+    env.reset()
+    rewards = []
+    for _ in range(4):
+        _, r, _, _, _ = env.step(torch.tensor([names.index(n), 0]))
+        rewards.append(r)
+    totals = [amount * (i + 1) for i in range(4)]
+    for r, total in zip(rewards, totals):
+        if total > 100.0:
+            assert float(r[0]) == -env.cfg.reward.threshold_penalty * amount
+        else:
+            assert float(r[0]) > -1000
+        assert float(r[1]) > -1000  # the env that applied nothing is never penalised

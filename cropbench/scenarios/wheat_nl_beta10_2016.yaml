@@ -1,0 +1,10 @@
+# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, CropGym N penalty.
+#
+# Same field, weather, actions and grain price as wheat_nl_nopenalty_2016.yaml. Only the N price changes:
+# CropGym (Overweg et al. 2021, arXiv:2104.04326) charges beta = 10 kg of grain per kg of N to
+# stand in for the environmental cost of N. At 0.28 USD/kg grain that is 2.80 USD/kg N, against
+# 0.78 USD/kg N (the urea market price) in wheat_nl_nopenalty_2016.
+extends: wheat_nl_nopenalty_2016.yaml
+
+reward:
+  fertilizer_cost: 2.8              # beta 10 x yield_weight 0.28

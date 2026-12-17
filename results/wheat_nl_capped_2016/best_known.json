@@ -1,0 +1,2027 @@
+{
+ "scenario": "wheat_nl_capped_2016",
+ "agent": "best_known",
+ "year": 2016,
+ "weeks": [
+  {
+   "week": 0,
+   "date": "2016-10-01",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.4,
+    "NAVAIL": 10.0,
+    "TMIN": 8.47,
+    "TMAX": 17.59,
+    "RAIN": 0.186,
+    "IRRAD": 8410000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 1,
+   "date": "2016-10-08",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.343,
+    "NAVAIL": 15.6,
+    "TMIN": 5.6,
+    "TMAX": 13.71,
+    "RAIN": 0.012,
+    "IRRAD": 9510000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 2,
+   "date": "2016-10-15",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.348,
+    "NAVAIL": 21.2,
+    "TMIN": 7.19,
+    "TMAX": 14.09,
+    "RAIN": 0.415,
+    "IRRAD": 5350000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 3,
+   "date": "2016-10-22",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.371,
+    "NAVAIL": 26.8,
+    "TMIN": 4.44,
+    "TMAX": 9.96,
+    "RAIN": 0.022,
+    "IRRAD": 5870000.0
+   },
+   "action": "fertilization:30",
+   "reward": -84.0,
+   "reward_vs_no_inputs": -84.0
+  },
+  {
+   "week": 4,
+   "date": "2016-10-29",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.353,
+    "NAVAIL": 53.4,
+    "TMIN": 6.63,
+    "TMAX": 15.18,
+    "RAIN": 0.001,
+    "IRRAD": 6900000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 5,
+   "date": "2016-11-05",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.363,
+    "NAVAIL": 59.0,
+    "TMIN": 4.55,
+    "TMAX": 9.44,
+    "RAIN": 0.166,
+    "IRRAD": 5090000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 6,
+   "date": "2016-11-12",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.357,
+    "NAVAIL": 63.1,
+    "TMIN": -2.82,
+    "TMAX": 4.17,
+    "RAIN": 0.015,
+    "IRRAD": 3410000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 7,
+   "date": "2016-11-19",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.0,
+    "TAGP": 0.0,
+    "TWSO": 0.0,
+    "SM": 0.442,
+    "NAVAIL": 63.45,
+    "TMIN": 3.33,
+    "TMAX": 6.2,
+    "RAIN": 0.041,
+    "IRRAD": 3500000.0
+   },
+   "action": "plant",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 8,
+   "date": "2016-11-26",
+   "obs": {
+    "DVS": -0.064,
+    "LAI": 0.034,
+    "TAGP": 25.0,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 63.8,
+    "TMIN": -1.89,
+    "TMAX": 4.68,
+    "RAIN": 0.006,
+    "IRRAD": 3180000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 9,
+   "date": "2016-12-03",
+   "obs": {
+    "DVS": -0.05,
+    "LAI": 0.034,
+    "TAGP": 25.0,
+    "TWSO": 0.0,
+    "SM": 0.359,
+    "NAVAIL": 64.15,
+    "TMIN": -2.05,
+    "TMAX": 3.74,
+    "RAIN": 0.004,
+    "IRRAD": 4390000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 10,
+   "date": "2016-12-10",
+   "obs": {
+    "DVS": -0.039,
+    "LAI": 0.034,
+    "TAGP": 25.0,
+    "TWSO": 0.0,
+    "SM": 0.355,
+    "NAVAIL": 64.5,
+    "TMIN": 3.95,
+    "TMAX": 7.74,
+    "RAIN": 0.546,
+    "IRRAD": 950000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 11,
+   "date": "2016-12-17",
+   "obs": {
+    "DVS": -0.009,
+    "LAI": 0.034,
+    "TAGP": 25.0,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 64.85,
+    "TMIN": 1.35,
+    "TMAX": 6.25,
+    "RAIN": 0.027,
+    "IRRAD": 1170000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 12,
+   "date": "2016-12-24",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.034,
+    "TAGP": 25.0,
+    "TWSO": 0.0,
+    "SM": 0.351,
+    "NAVAIL": 65.2,
+    "TMIN": 4.17,
+    "TMAX": 7.66,
+    "RAIN": 0.1,
+    "IRRAD": 2320000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 13,
+   "date": "2016-12-31",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.341,
+    "NAVAIL": 65.42,
+    "TMIN": -2.06,
+    "TMAX": 0.57,
+    "RAIN": 0.031,
+    "IRRAD": 1340000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 14,
+   "date": "2017-01-07",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.346,
+    "NAVAIL": 65.77,
+    "TMIN": -2.63,
+    "TMAX": 2.41,
+    "RAIN": 0.37,
+    "IRRAD": 1150000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 15,
+   "date": "2017-01-14",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.376,
+    "NAVAIL": 66.12,
+    "TMIN": -0.36,
+    "TMAX": 2.2,
+    "RAIN": 0.316,
+    "IRRAD": 2650000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 16,
+   "date": "2017-01-21",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.349,
+    "NAVAIL": 66.47,
+    "TMIN": -5.73,
+    "TMAX": 2.51,
+    "RAIN": 0.001,
+    "IRRAD": 5630000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 17,
+   "date": "2017-01-28",
+   "obs": {
+    "DVS": 0.0,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.348,
+    "NAVAIL": 66.82,
+    "TMIN": -0.02,
+    "TMAX": 4.31,
+    "RAIN": 0.013,
+    "IRRAD": 3720000.0
+   },
+   "action": "fertilization:60",
+   "reward": -168.0,
+   "reward_vs_no_inputs": -168.0
+  },
+  {
+   "week": 18,
+   "date": "2017-02-04",
+   "obs": {
+    "DVS": 0.002,
+    "LAI": 0.037,
+    "TAGP": 26.639,
+    "TWSO": 0.0,
+    "SM": 0.351,
+    "NAVAIL": 109.17,
+    "TMIN": 1.72,
+    "TMAX": 7.04,
+    "RAIN": 0.62,
+    "IRRAD": 2160000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 19,
+   "date": "2017-02-11",
+   "obs": {
+    "DVS": 0.003,
+    "LAI": 0.037,
+    "TAGP": 26.745,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 109.511,
+    "TMIN": -2.8,
+    "TMAX": 2.06,
+    "RAIN": 0.422,
+    "IRRAD": 2080000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 20,
+   "date": "2017-02-18",
+   "obs": {
+    "DVS": 0.007,
+    "LAI": 0.037,
+    "TAGP": 26.745,
+    "TWSO": 0.0,
+    "SM": 0.351,
+    "NAVAIL": 109.861,
+    "TMIN": 1.57,
+    "TMAX": 9.72,
+    "RAIN": 0.014,
+    "IRRAD": 6230000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 21,
+   "date": "2017-02-25",
+   "obs": {
+    "DVS": 0.02,
+    "LAI": 0.041,
+    "TAGP": 30.017,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 109.954,
+    "TMIN": 0.47,
+    "TMAX": 6.74,
+    "RAIN": 0.122,
+    "IRRAD": 4160000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 22,
+   "date": "2017-03-04",
+   "obs": {
+    "DVS": 0.035,
+    "LAI": 0.049,
+    "TAGP": 35.302,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 109.893,
+    "TMIN": 5.42,
+    "TMAX": 14.27,
+    "RAIN": 1.099,
+    "IRRAD": 5560000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 23,
+   "date": "2017-03-11",
+   "obs": {
+    "DVS": 0.056,
+    "LAI": 0.063,
+    "TAGP": 45.811,
+    "TWSO": 0.0,
+    "SM": 0.35,
+    "NAVAIL": 109.44,
+    "TMIN": 0.1,
+    "TMAX": 12.02,
+    "RAIN": 0.0,
+    "IRRAD": 8920000.0
+   },
+   "action": "fertilization:30",
+   "reward": -84.0,
+   "reward_vs_no_inputs": -84.0
+  },
+  {
+   "week": 24,
+   "date": "2017-03-18",
+   "obs": {
+    "DVS": 0.085,
+    "LAI": 0.093,
+    "TAGP": 67.381,
+    "TWSO": 0.0,
+    "SM": 0.353,
+    "NAVAIL": 129.174,
+    "TMIN": 5.67,
+    "TMAX": 10.02,
+    "RAIN": 0.805,
+    "IRRAD": 5570000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 25,
+   "date": "2017-03-25",
+   "obs": {
+    "DVS": 0.118,
+    "LAI": 0.133,
+    "TAGP": 96.192,
+    "TWSO": 0.0,
+    "SM": 0.349,
+    "NAVAIL": 127.45,
+    "TMIN": 0.91,
+    "TMAX": 12.7,
+    "RAIN": 0.0,
+    "IRRAD": 17200000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 26,
+   "date": "2017-04-01",
+   "obs": {
+    "DVS": 0.166,
+    "LAI": 0.21,
+    "TAGP": 151.119,
+    "TWSO": 0.0,
+    "SM": 0.348,
+    "NAVAIL": 124.132,
+    "TMIN": 5.78,
+    "TMAX": 14.1,
+    "RAIN": 0.236,
+    "IRRAD": 8440000.0
+   },
+   "action": "fertilization:30",
+   "reward": -84.0,
+   "reward_vs_no_inputs": -84.0
+  },
+  {
+   "week": 27,
+   "date": "2017-04-08",
+   "obs": {
+    "DVS": 0.212,
+    "LAI": 0.377,
+    "TAGP": 267.222,
+    "TWSO": 0.0,
+    "SM": 0.346,
+    "NAVAIL": 138.499,
+    "TMIN": 5.41,
+    "TMAX": 15.94,
+    "RAIN": 0.002,
+    "IRRAD": 17590000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 28,
+   "date": "2017-04-15",
+   "obs": {
+    "DVS": 0.262,
+    "LAI": 0.702,
+    "TAGP": 488.087,
+    "TWSO": 0.0,
+    "SM": 0.344,
+    "NAVAIL": 126.832,
+    "TMIN": 6.07,
+    "TMAX": 11.04,
+    "RAIN": 0.316,
+    "IRRAD": 13260000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 29,
+   "date": "2017-04-22",
+   "obs": {
+    "DVS": 0.302,
+    "LAI": 1.11,
+    "TAGP": 772.438,
+    "TWSO": 0.0,
+    "SM": 0.345,
+    "NAVAIL": 113.309,
+    "TMIN": 3.89,
+    "TMAX": 10.93,
+    "RAIN": 0.031,
+    "IRRAD": 15010000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 30,
+   "date": "2017-04-29",
+   "obs": {
+    "DVS": 0.343,
+    "LAI": 1.519,
+    "TAGP": 1072.753,
+    "TWSO": 0.0,
+    "SM": 0.342,
+    "NAVAIL": 100.597,
+    "TMIN": 1.17,
+    "TMAX": 14.39,
+    "RAIN": 0.0,
+    "IRRAD": 16900000.0
+   },
+   "action": "fertilization:30",
+   "reward": -84.0,
+   "reward_vs_no_inputs": -84.0
+  },
+  {
+   "week": 31,
+   "date": "2017-05-06",
+   "obs": {
+    "DVS": 0.407,
+    "LAI": 2.264,
+    "TAGP": 1658.112,
+    "TWSO": 0.0,
+    "SM": 0.343,
+    "NAVAIL": 99.957,
+    "TMIN": 6.31,
+    "TMAX": 18.87,
+    "RAIN": 0.002,
+    "IRRAD": 23630000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 32,
+   "date": "2017-05-13",
+   "obs": {
+    "DVS": 0.489,
+    "LAI": 3.806,
+    "TAGP": 2990.172,
+    "TWSO": 0.0,
+    "SM": 0.334,
+    "NAVAIL": 70.487,
+    "TMIN": 10.85,
+    "TMAX": 19.45,
+    "RAIN": 0.401,
+    "IRRAD": 14270000.0
+   },
+   "action": "fertilization:30",
+   "reward": -84.0,
+   "reward_vs_no_inputs": -84.0
+  },
+  {
+   "week": 33,
+   "date": "2017-05-20",
+   "obs": {
+    "DVS": 0.607,
+    "LAI": 5.299,
+    "TAGP": 4553.146,
+    "TWSO": 0.0,
+    "SM": 0.326,
+    "NAVAIL": 62.017,
+    "TMIN": 7.82,
+    "TMAX": 16.27,
+    "RAIN": 0.082,
+    "IRRAD": 20700000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 34,
+   "date": "2017-05-27",
+   "obs": {
+    "DVS": 0.722,
+    "LAI": 6.462,
+    "TAGP": 6600.598,
+    "TWSO": 0.0,
+    "SM": 0.304,
+    "NAVAIL": 32.547,
+    "TMIN": 14.48,
+    "TMAX": 28.26,
+    "RAIN": 0.178,
+    "IRRAD": 27950000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 35,
+   "date": "2017-06-03",
+   "obs": {
+    "DVS": 0.863,
+    "LAI": 6.784,
+    "TAGP": 8542.293,
+    "TWSO": 0.0,
+    "SM": 0.293,
+    "NAVAIL": 3.836,
+    "TMIN": 13.83,
+    "TMAX": 22.78,
+    "RAIN": 0.255,
+    "IRRAD": 19040000.0
+   },
+   "action": "noop",
+   "reward": 19.64,
+   "reward_vs_no_inputs": -56.41
+  },
+  {
+   "week": 36,
+   "date": "2017-06-10",
+   "obs": {
+    "DVS": 0.979,
+    "LAI": 6.567,
+    "TAGP": 10431.952,
+    "TWSO": 70.15,
+    "SM": 0.297,
+    "NAVAIL": 0.05,
+    "TMIN": 9.93,
+    "TMAX": 22.86,
+    "RAIN": 0.001,
+    "IRRAD": 26830000.0
+   },
+   "action": "fertilization:30",
+   "reward": 439.23,
+   "reward_vs_no_inputs": 73.47
+  },
+  {
+   "week": 37,
+   "date": "2017-06-17",
+   "obs": {
+    "DVS": 1.099,
+    "LAI": 6.286,
+    "TAGP": 12450.308,
+    "TWSO": 1938.811,
+    "SM": 0.274,
+    "NAVAIL": 0.119,
+    "TMIN": 11.02,
+    "TMAX": 23.63,
+    "RAIN": 0.039,
+    "IRRAD": 17960000.0
+   },
+   "action": "noop",
+   "reward": 529.02,
+   "reward_vs_no_inputs": 287.79
+  },
+  {
+   "week": 38,
+   "date": "2017-06-24",
+   "obs": {
+    "DVS": 1.269,
+    "LAI": 6.077,
+    "TAGP": 14339.672,
+    "TWSO": 3828.174,
+    "SM": 0.248,
+    "NAVAIL": 0.05,
+    "TMIN": 13.8,
+    "TMAX": 19.89,
+    "RAIN": 0.327,
+    "IRRAD": 7330000.0
+   },
+   "action": "noop",
+   "reward": 345.82,
+   "reward_vs_no_inputs": 167.62
+  },
+  {
+   "week": 39,
+   "date": "2017-07-01",
+   "obs": {
+    "DVS": 1.411,
+    "LAI": 5.918,
+    "TAGP": 15574.74,
+    "TWSO": 5063.243,
+    "SM": 0.26,
+    "NAVAIL": 0.05,
+    "TMIN": 11.86,
+    "TMAX": 19.57,
+    "RAIN": 1.13,
+    "IRRAD": 7810000.0
+   },
+   "action": "noop",
+   "reward": 450.68,
+   "reward_vs_no_inputs": 222.22
+  },
+  {
+   "week": 40,
+   "date": "2017-07-08",
+   "obs": {
+    "DVS": 1.559,
+    "LAI": 5.796,
+    "TAGP": 17067.828,
+    "TWSO": 6672.812,
+    "SM": 0.26,
+    "NAVAIL": 0.05,
+    "TMIN": 12.81,
+    "TMAX": 24.6,
+    "RAIN": 0.041,
+    "IRRAD": 21670000.0
+   },
+   "action": "noop",
+   "reward": 485.21,
+   "reward_vs_no_inputs": 255.87
+  },
+  {
+   "week": 41,
+   "date": "2017-07-15",
+   "obs": {
+    "DVS": 1.7,
+    "LAI": 3.809,
+    "TAGP": 18393.029,
+    "TWSO": 8405.699,
+    "SM": 0.275,
+    "NAVAIL": 0.05,
+    "TMIN": 11.2,
+    "TMAX": 20.33,
+    "RAIN": 0.063,
+    "IRRAD": 18090000.0
+   },
+   "action": "noop",
+   "reward": 242.39,
+   "reward_vs_no_inputs": 121.99
+  },
+  {
+   "week": 42,
+   "date": "2017-07-22",
+   "obs": {
+    "DVS": 1.854,
+    "LAI": 2.101,
+    "TAGP": 18851.004,
+    "TWSO": 9271.36,
+    "SM": 0.265,
+    "NAVAIL": 0.05,
+    "TMIN": 15.31,
+    "TMAX": 25.06,
+    "RAIN": 1.394,
+    "IRRAD": 17720000.0
+   },
+   "action": "noop",
+   "reward": 117.98,
+   "reward_vs_no_inputs": 35.31
+  },
+  {
+   "week": 43,
+   "date": "2017-07-29",
+   "obs": {
+    "DVS": 1.996,
+    "LAI": 0.808,
+    "TAGP": 18864.662,
+    "TWSO": 9692.703,
+    "SM": 0.274,
+    "NAVAIL": 0.05,
+    "TMIN": 15.29,
+    "TMAX": 22.18,
+    "RAIN": 0.408,
+    "IRRAD": 11410000.0
+   },
+   "action": "noop",
+   "reward": 16.99,
+   "reward_vs_no_inputs": 16.99
+  },
+  {
+   "week": 44,
+   "date": "2017-08-05",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.147,
+    "TAGP": 18861.469,
+    "TWSO": 9753.365,
+    "SM": 0.27,
+    "NAVAIL": 0.05,
+    "TMIN": 11.33,
+    "TMAX": 20.13,
+    "RAIN": 0.298,
+    "IRRAD": 14990000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 45,
+   "date": "2017-08-12",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.469,
+    "TWSO": 9753.365,
+    "SM": 0.269,
+    "NAVAIL": 0.05,
+    "TMIN": 12.1,
+    "TMAX": 21.48,
+    "RAIN": 0.559,
+    "IRRAD": 11920000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 46,
+   "date": "2017-08-19",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.469,
+    "TWSO": 9753.365,
+    "SM": 0.276,
+    "NAVAIL": 0.05,
+    "TMIN": 10.86,
+    "TMAX": 18.82,
+    "RAIN": 0.338,
+    "IRRAD": 16600000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 47,
+   "date": "2017-08-26",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.469,
+    "TWSO": 9753.365,
+    "SM": 0.273,
+    "NAVAIL": 0.05,
+    "TMIN": 13.03,
+    "TMAX": 23.75,
+    "RAIN": 0.001,
+    "IRRAD": 15990000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 48,
+   "date": "2017-09-02",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.469,
+    "TWSO": 9753.365,
+    "SM": 0.282,
+    "NAVAIL": 0.05,
+    "TMIN": 9.72,
+    "TMAX": 19.09,
+    "RAIN": 0.067,
+    "IRRAD": 17360000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 49,
+   "date": "2017-09-09",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.471,
+    "TWSO": 9753.365,
+    "SM": 0.304,
+    "NAVAIL": 0.05,
+    "TMIN": 9.23,
+    "TMAX": 16.77,
+    "RAIN": 0.514,
+    "IRRAD": 12170000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 50,
+   "date": "2017-09-16",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.471,
+    "TWSO": 9753.365,
+    "SM": 0.326,
+    "NAVAIL": 0.05,
+    "TMIN": 7.98,
+    "TMAX": 14.17,
+    "RAIN": 0.329,
+    "IRRAD": 9590000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  },
+  {
+   "week": 51,
+   "date": "2017-09-23",
+   "obs": {
+    "DVS": 2.0,
+    "LAI": 0.0,
+    "TAGP": 18861.471,
+    "TWSO": 9753.365,
+    "SM": 0.331,
+    "NAVAIL": 0.05,
+    "TMIN": 8.4,
+    "TMAX": 18.29,
+    "RAIN": 0.009,
+    "IRRAD": 15010000.0
+   },
+   "action": "noop",
+   "reward": 0.0,
+   "reward_vs_no_inputs": 0.0
+  }
+ ],
+ "total_reward": 2058.94,
+ "final_yield_kg_ha": 9753.4,
+ "search": {
+  "method": "cross-entropy over open-loop schedules: planting week, harvest week, one input action per week",
+  "device": "cpu",
+  "pop": 2048,
+  "generations": 30,
+  "elite_frac": 0.05,
+  "smoothing": 0.7,
+  "seconds": 413.7,
+  "per_seed": [
+   {
+    "seed": 0,
+    "score": 2021.44
+   },
+   {
+    "seed": 1,
+    "score": 2033.94
+   },
+   {
+    "seed": 2,
+    "score": 2023.01
+   }
+  ],
+  "one_opt": [
+   {
+    "variants": 416,
+    "best_gain": 12.5
+   },
+   {
+    "variants": 416,
+    "best_gain": 12.5
+   },
+   {
+    "variants": 416,
+    "best_gain": 0.0
+   }
+  ],
+  "runs": [
+   {
+    "seed": 0,
+    "score": 2021.44,
+    "schedule": [
+     5,
+     0,
+     5,
+     0,
+     0,
+     0,
+     0,
+     7,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     4,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     4,
+     0,
+     1,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "history": [
+     {
+      "gen": 0,
+      "best": -4198540.2,
+      "gen_best": -4198540.2,
+      "elite_mean": -6047978.38,
+      "mean": -10904634.65,
+      "frac_negative": 1.0,
+      "concentration": 0.163
+     },
+     {
+      "gen": 1,
+      "best": -1801709.5,
+      "gen_best": -1801709.5,
+      "elite_mean": -4677180.47,
+      "mean": -9365767.56,
+      "frac_negative": 1.0,
+      "concentration": 0.182
+     },
+     {
+      "gen": 2,
+      "best": -1201784.5,
+      "gen_best": -1201784.5,
+      "elite_mean": -3518360.1,
+      "mean": -7819671.0,
+      "frac_negative": 1.0,
+      "concentration": 0.199
+     },
+     {
+      "gen": 3,
+      "best": -299251.21,
+      "gen_best": -299251.21,
+      "elite_mean": -2400677.37,
+      "mean": -6560167.8,
+      "frac_negative": 1.0,
+      "concentration": 0.217
+     },
+     {
+      "gen": 4,
+      "best": 930.89,
+      "gen_best": 930.89,
+      "elite_mean": -1503340.31,
+      "mean": -5311926.5,
+      "frac_negative": 0.999,
+      "concentration": 0.234
+     },
+     {
+      "gen": 5,
+      "best": 952.22,
+      "gen_best": 952.22,
+      "elite_mean": -741416.35,
+      "mean": -4198825.11,
+      "frac_negative": 0.997,
+      "concentration": 0.252
+     },
+     {
+      "gen": 6,
+      "best": 1194.7,
+      "gen_best": 1194.7,
+      "elite_mean": -129732.12,
+      "mean": -3127016.05,
+      "frac_negative": 0.985,
+      "concentration": 0.268
+     },
+     {
+      "gen": 7,
+      "best": 1308.72,
+      "gen_best": 1308.72,
+      "elite_mean": 728.27,
+      "mean": -2214416.24,
+      "frac_negative": 0.95,
+      "concentration": 0.28
+     },
+     {
+      "gen": 8,
+      "best": 1321.98,
+      "gen_best": 1321.98,
+      "elite_mean": 992.52,
+      "mean": -1564250.46,
+      "frac_negative": 0.864,
+      "concentration": 0.295
+     },
+     {
+      "gen": 9,
+      "best": 1321.98,
+      "gen_best": 1321.98,
+      "elite_mean": 1117.16,
+      "mean": -1062732.19,
+      "frac_negative": 0.75,
+      "concentration": 0.312
+     },
+     {
+      "gen": 10,
+      "best": 1406.01,
+      "gen_best": 1406.01,
+      "elite_mean": 1187.02,
+      "mean": -780248.13,
+      "frac_negative": 0.655,
+      "concentration": 0.332
+     },
+     {
+      "gen": 11,
+      "best": 1471.97,
+      "gen_best": 1471.97,
+      "elite_mean": 1285.01,
+      "mean": -592982.96,
+      "frac_negative": 0.554,
+      "concentration": 0.353
+     },
+     {
+      "gen": 12,
+      "best": 1520.27,
+      "gen_best": 1520.27,
+      "elite_mean": 1359.68,
+      "mean": -502713.46,
+      "frac_negative": 0.459,
+      "concentration": 0.373
+     },
+     {
+      "gen": 13,
+      "best": 1571.08,
+      "gen_best": 1571.08,
+      "elite_mean": 1417.03,
+      "mean": -448280.04,
+      "frac_negative": 0.432,
+      "concentration": 0.399
+     },
+     {
+      "gen": 14,
+      "best": 1676.23,
+      "gen_best": 1676.23,
+      "elite_mean": 1487.02,
+      "mean": -402759.65,
+      "frac_negative": 0.391,
+      "concentration": 0.419
+     },
+     {
+      "gen": 15,
+      "best": 1696.44,
+      "gen_best": 1696.44,
+      "elite_mean": 1529.63,
+      "mean": -374983.1,
+      "frac_negative": 0.37,
+      "concentration": 0.44
+     },
+     {
+      "gen": 16,
+      "best": 1761.33,
+      "gen_best": 1761.33,
+      "elite_mean": 1582.73,
+      "mean": -314242.47,
+      "frac_negative": 0.328,
+      "concentration": 0.465
+     },
+     {
+      "gen": 17,
+      "best": 1761.33,
+      "gen_best": 1761.33,
+      "elite_mean": 1626.26,
+      "mean": -329402.26,
+      "frac_negative": 0.339,
+      "concentration": 0.486
+     },
+     {
+      "gen": 18,
+      "best": 1793.88,
+      "gen_best": 1793.88,
+      "elite_mean": 1672.3,
+      "mean": -312035.21,
+      "frac_negative": 0.332,
+      "concentration": 0.509
+     },
+     {
+      "gen": 19,
+      "best": 1831.38,
+      "gen_best": 1831.38,
+      "elite_mean": 1709.69,
+      "mean": -306132.17,
+      "frac_negative": 0.317,
+      "concentration": 0.533
+     },
+     {
+      "gen": 20,
+      "best": 1851.58,
+      "gen_best": 1851.58,
+      "elite_mean": 1744.24,
+      "mean": -282346.46,
+      "frac_negative": 0.302,
+      "concentration": 0.556
+     },
+     {
+      "gen": 21,
+      "best": 1882.68,
+      "gen_best": 1882.68,
+      "elite_mean": 1773.89,
+      "mean": -304557.41,
+      "frac_negative": 0.323,
+      "concentration": 0.576
+     },
+     {
+      "gen": 22,
+      "best": 1896.44,
+      "gen_best": 1896.44,
+      "elite_mean": 1805.99,
+      "mean": -310668.04,
+      "frac_negative": 0.328,
+      "concentration": 0.598
+     },
+     {
+      "gen": 23,
+      "best": 1911.33,
+      "gen_best": 1911.33,
+      "elite_mean": 1838.22,
+      "mean": -289975.36,
+      "frac_negative": 0.316,
+      "concentration": 0.621
+     },
+     {
+      "gen": 24,
+      "best": 1918.88,
+      "gen_best": 1918.88,
+      "elite_mean": 1859.47,
+      "mean": -260935.11,
+      "frac_negative": 0.31,
+      "concentration": 0.644
+     },
+     {
+      "gen": 25,
+      "best": 1952.17,
+      "gen_best": 1952.17,
+      "elite_mean": 1886.71,
+      "mean": -307028.57,
+      "frac_negative": 0.328,
+      "concentration": 0.666
+     },
+     {
+      "gen": 26,
+      "best": 1977.92,
+      "gen_best": 1977.92,
+      "elite_mean": 1910.43,
+      "mean": -269217.66,
+      "frac_negative": 0.314,
+      "concentration": 0.686
+     },
+     {
+      "gen": 27,
+      "best": 2000.39,
+      "gen_best": 2000.39,
+      "elite_mean": 1930.48,
+      "mean": -292332.51,
+      "frac_negative": 0.328,
+      "concentration": 0.705
+     },
+     {
+      "gen": 28,
+      "best": 2000.39,
+      "gen_best": 2000.39,
+      "elite_mean": 1943.49,
+      "mean": -295396.2,
+      "frac_negative": 0.337,
+      "concentration": 0.722
+     },
+     {
+      "gen": 29,
+      "best": 2021.44,
+      "gen_best": 2021.44,
+      "elite_mean": 1960.75,
+      "mean": -311029.42,
+      "frac_negative": 0.343,
+      "concentration": 0.739
+     }
+    ]
+   },
+   {
+    "seed": 1,
+    "score": 2033.94,
+    "schedule": [
+     1,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     7,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     5,
+     0,
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4,
+     0,
+     4,
+     0,
+     0,
+     0,
+     4,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "history": [
+     {
+      "gen": 0,
+      "best": -3898753.67,
+      "gen_best": -3898753.67,
+      "elite_mean": -6050872.95,
+      "mean": -10875787.22,
+      "frac_negative": 1.0,
+      "concentration": 0.163
+     },
+     {
+      "gen": 1,
+      "best": -1501534.5,
+      "gen_best": -1501534.5,
+      "elite_mean": -4424420.06,
+      "mean": -9320837.54,
+      "frac_negative": 1.0,
+      "concentration": 0.182
+     },
+     {
+      "gen": 2,
+      "best": -1201659.5,
+      "gen_best": -1201659.5,
+      "elite_mean": -3509343.44,
+      "mean": -7883573.38,
+      "frac_negative": 1.0,
+      "concentration": 0.199
+     },
+     {
+      "gen": 3,
+      "best": -599562.63,
+      "gen_best": -599562.63,
+      "elite_mean": -2412383.62,
+      "mean": -6549340.7,
+      "frac_negative": 1.0,
+      "concentration": 0.216
+     },
+     {
+      "gen": 4,
+      "best": 705.14,
+      "gen_best": 705.14,
+      "elite_mean": -1426959.99,
+      "mean": -5253718.78,
+      "frac_negative": 1.0,
+      "concentration": 0.231
+     },
+     {
+      "gen": 5,
+      "best": 791.86,
+      "gen_best": 791.86,
+      "elite_mean": -659160.36,
+      "mean": -4134570.01,
+      "frac_negative": 0.997,
+      "concentration": 0.248
+     },
+     {
+      "gen": 6,
+      "best": 1074.0,
+      "gen_best": 1074.0,
+      "elite_mean": -111974.05,
+      "mean": -3084007.75,
+      "frac_negative": 0.981,
+      "concentration": 0.262
+     },
+     {
+      "gen": 7,
+      "best": 1160.98,
+      "gen_best": 1160.98,
+      "elite_mean": 675.19,
+      "mean": -2111398.85,
+      "frac_negative": 0.951,
+      "concentration": 0.276
+     },
+     {
+      "gen": 8,
+      "best": 1202.01,
+      "gen_best": 1202.01,
+      "elite_mean": 922.49,
+      "mean": -1490125.07,
+      "frac_negative": 0.87,
+      "concentration": 0.293
+     },
+     {
+      "gen": 9,
+      "best": 1403.38,
+      "gen_best": 1403.38,
+      "elite_mean": 1048.67,
+      "mean": -985446.59,
+      "frac_negative": 0.762,
+      "concentration": 0.31
+     },
+     {
+      "gen": 10,
+      "best": 1405.65,
+      "gen_best": 1405.65,
+      "elite_mean": 1172.8,
+      "mean": -812377.89,
+      "frac_negative": 0.664,
+      "concentration": 0.331
+     },
+     {
+      "gen": 11,
+      "best": 1476.23,
+      "gen_best": 1476.23,
+      "elite_mean": 1255.1,
+      "mean": -632269.66,
+      "frac_negative": 0.547,
+      "concentration": 0.351
+     },
+     {
+      "gen": 12,
+      "best": 1641.21,
+      "gen_best": 1641.21,
+      "elite_mean": 1340.62,
+      "mean": -464253.75,
+      "frac_negative": 0.454,
+      "concentration": 0.376
+     },
+     {
+      "gen": 13,
+      "best": 1652.16,
+      "gen_best": 1652.16,
+      "elite_mean": 1405.97,
+      "mean": -437160.19,
+      "frac_negative": 0.43,
+      "concentration": 0.398
+     },
+     {
+      "gen": 14,
+      "best": 1652.16,
+      "gen_best": 1652.16,
+      "elite_mean": 1460.25,
+      "mean": -379183.19,
+      "frac_negative": 0.373,
+      "concentration": 0.421
+     },
+     {
+      "gen": 15,
+      "best": 1736.33,
+      "gen_best": 1736.33,
+      "elite_mean": 1519.41,
+      "mean": -350228.81,
+      "frac_negative": 0.353,
+      "concentration": 0.444
+     },
+     {
+      "gen": 16,
+      "best": 1736.33,
+      "gen_best": 1736.33,
+      "elite_mean": 1562.59,
+      "mean": -334912.89,
+      "frac_negative": 0.333,
+      "concentration": 0.468
+     },
+     {
+      "gen": 17,
+      "best": 1781.38,
+      "gen_best": 1781.38,
+      "elite_mean": 1614.35,
+      "mean": -311403.19,
+      "frac_negative": 0.321,
+      "concentration": 0.489
+     },
+     {
+      "gen": 18,
+      "best": 1790.82,
+      "gen_best": 1790.82,
+      "elite_mean": 1661.77,
+      "mean": -307526.39,
+      "frac_negative": 0.316,
+      "concentration": 0.512
+     },
+     {
+      "gen": 19,
+      "best": 1806.26,
+      "gen_best": 1806.26,
+      "elite_mean": 1700.87,
+      "mean": -315361.63,
+      "frac_negative": 0.325,
+      "concentration": 0.535
+     },
+     {
+      "gen": 20,
+      "best": 1868.15,
+      "gen_best": 1868.15,
+      "elite_mean": 1730.54,
+      "mean": -328047.93,
+      "frac_negative": 0.329,
+      "concentration": 0.556
+     },
+     {
+      "gen": 21,
+      "best": 1881.38,
+      "gen_best": 1881.38,
+      "elite_mean": 1777.98,
+      "mean": -305585.26,
+      "frac_negative": 0.309,
+      "concentration": 0.578
+     },
+     {
+      "gen": 22,
+      "best": 1881.38,
+      "gen_best": 1881.38,
+      "elite_mean": 1801.2,
+      "mean": -286941.05,
+      "frac_negative": 0.306,
+      "concentration": 0.6
+     },
+     {
+      "gen": 23,
+      "best": 1918.15,
+      "gen_best": 1918.15,
+      "elite_mean": 1833.11,
+      "mean": -313996.6,
+      "frac_negative": 0.323,
+      "concentration": 0.621
+     },
+     {
+      "gen": 24,
+      "best": 1956.38,
+      "gen_best": 1956.38,
+      "elite_mean": 1861.74,
+      "mean": -276170.2,
+      "frac_negative": 0.304,
+      "concentration": 0.642
+     },
+     {
+      "gen": 25,
+      "best": 1956.38,
+      "gen_best": 1956.38,
+      "elite_mean": 1884.29,
+      "mean": -267053.95,
+      "frac_negative": 0.301,
+      "concentration": 0.662
+     },
+     {
+      "gen": 26,
+      "best": 1982.77,
+      "gen_best": 1982.77,
+      "elite_mean": 1905.81,
+      "mean": -293965.8,
+      "frac_negative": 0.32,
+      "concentration": 0.684
+     },
+     {
+      "gen": 27,
+      "best": 1982.77,
+      "gen_best": 1982.77,
+      "elite_mean": 1919.93,
+      "mean": -308716.39,
+      "frac_negative": 0.335,
+      "concentration": 0.702
+     },
+     {
+      "gen": 28,
+      "best": 1996.44,
+      "gen_best": 1996.44,
+      "elite_mean": 1940.94,
+      "mean": -301076.89,
+      "frac_negative": 0.34,
+      "concentration": 0.722
+     },
+     {
+      "gen": 29,
+      "best": 2033.94,
+      "gen_best": 2033.94,
+      "elite_mean": 1958.43,
+      "mean": -285674.9,
+      "frac_negative": 0.325,
+      "concentration": 0.74
+     }
+    ]
+   },
+   {
+    "seed": 2,
+    "score": 2023.01,
+    "schedule": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     7,
+     0,
+     0,
+     4,
+     0,
+     0,
+     4,
+     0,
+     0,
+     5,
+     0,
+     0,
+     4,
+     0,
+     0,
+     4,
+     0,
+     4,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     4,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "history": [
+     {
+      "gen": 0,
+      "best": -3899839.36,
+      "gen_best": -3899839.36,
+      "elite_mean": -6062459.8,
+      "mean": -10734871.14,
+      "frac_negative": 1.0,
+      "concentration": 0.164
+     },
+     {
+      "gen": 1,
+      "best": -1501634.5,
+      "gen_best": -1501634.5,
+      "elite_mean": -4691811.54,
+      "mean": -9410156.3,
+      "frac_negative": 1.0,
+      "concentration": 0.181
+     },
+     {
+      "gen": 2,
+      "best": -1199380.43,
+      "gen_best": -1199380.43,
+      "elite_mean": -3562337.99,
+      "mean": -7907256.43,
+      "frac_negative": 1.0,
+      "concentration": 0.201
+     },
+     {
+      "gen": 3,
+      "best": 496.26,
+      "gen_best": 496.26,
+      "elite_mean": -2462000.37,
+      "mean": -6595714.63,
+      "frac_negative": 1.0,
+      "concentration": 0.216
+     },
+     {
+      "gen": 4,
+      "best": 958.53,
+      "gen_best": 958.53,
+      "elite_mean": -1479854.25,
+      "mean": -5308772.04,
+      "frac_negative": 0.999,
+      "concentration": 0.232
+     },
+     {
+      "gen": 5,
+      "best": 971.67,
+      "gen_best": 971.67,
+      "elite_mean": -861914.3,
+      "mean": -4184269.59,
+      "frac_negative": 0.996,
+      "concentration": 0.253
+     },
+     {
+      "gen": 6,
+      "best": 1305.74,
+      "gen_best": 1305.74,
+      "elite_mean": -147148.4,
+      "mean": -3163286.8,
+      "frac_negative": 0.982,
+      "concentration": 0.267
+     },
+     {
+      "gen": 7,
+      "best": 1305.74,
+      "gen_best": 1305.74,
+      "elite_mean": 516.26,
+      "mean": -2261800.3,
+      "frac_negative": 0.958,
+      "concentration": 0.283
+     },
+     {
+      "gen": 8,
+      "best": 1305.74,
+      "gen_best": 1305.74,
+      "elite_mean": 997.75,
+      "mean": -1540091.18,
+      "frac_negative": 0.869,
+      "concentration": 0.301
+     },
+     {
+      "gen": 9,
+      "best": 1346.17,
+      "gen_best": 1346.17,
+      "elite_mean": 1095.9,
+      "mean": -1068863.88,
+      "frac_negative": 0.771,
+      "concentration": 0.318
+     },
+     {
+      "gen": 10,
+      "best": 1501.82,
+      "gen_best": 1501.82,
+      "elite_mean": 1199.04,
+      "mean": -806885.51,
+      "frac_negative": 0.66,
+      "concentration": 0.339
+     },
+     {
+      "gen": 11,
+      "best": 1524.1,
+      "gen_best": 1524.1,
+      "elite_mean": 1285.62,
+      "mean": -612018.04,
+      "frac_negative": 0.555,
+      "concentration": 0.362
+     },
+     {
+      "gen": 12,
+      "best": 1528.16,
+      "gen_best": 1528.16,
+      "elite_mean": 1347.78,
+      "mean": -515188.38,
+      "frac_negative": 0.486,
+      "concentration": 0.382
+     },
+     {
+      "gen": 13,
+      "best": 1593.24,
+      "gen_best": 1593.24,
+      "elite_mean": 1425.8,
+      "mean": -412661.38,
+      "frac_negative": 0.412,
+      "concentration": 0.403
+     },
+     {
+      "gen": 14,
+      "best": 1777.81,
+      "gen_best": 1777.81,
+      "elite_mean": 1482.79,
+      "mean": -394252.01,
+      "frac_negative": 0.395,
+      "concentration": 0.424
+     },
+     {
+      "gen": 15,
+      "best": 1777.81,
+      "gen_best": 1777.81,
+      "elite_mean": 1532.95,
+      "mean": -367351.19,
+      "frac_negative": 0.383,
+      "concentration": 0.446
+     },
+     {
+      "gen": 16,
+      "best": 1777.81,
+      "gen_best": 1777.81,
+      "elite_mean": 1583.85,
+      "mean": -325960.77,
+      "frac_negative": 0.337,
+      "concentration": 0.469
+     },
+     {
+      "gen": 17,
+      "best": 1804.04,
+      "gen_best": 1804.04,
+      "elite_mean": 1641.94,
+      "mean": -335404.23,
+      "frac_negative": 0.331,
+      "concentration": 0.491
+     },
+     {
+      "gen": 18,
+      "best": 1808.86,
+      "gen_best": 1808.86,
+      "elite_mean": 1668.04,
+      "mean": -324790.72,
+      "frac_negative": 0.34,
+      "concentration": 0.512
+     },
+     {
+      "gen": 19,
+      "best": 1840.31,
+      "gen_best": 1840.31,
+      "elite_mean": 1711.59,
+      "mean": -318281.99,
+      "frac_negative": 0.333,
+      "concentration": 0.535
+     },
+     {
+      "gen": 20,
+      "best": 1840.31,
+      "gen_best": 1840.31,
+      "elite_mean": 1747.58,
+      "mean": -320118.24,
+      "frac_negative": 0.322,
+      "concentration": 0.555
+     },
+     {
+      "gen": 21,
+      "best": 1892.16,
+      "gen_best": 1892.16,
+      "elite_mean": 1780.46,
+      "mean": -310411.68,
+      "frac_negative": 0.335,
+      "concentration": 0.578
+     },
+     {
+      "gen": 22,
+      "best": 1921.81,
+      "gen_best": 1921.81,
+      "elite_mean": 1822.16,
+      "mean": -291767.21,
+      "frac_negative": 0.318,
+      "concentration": 0.602
+     },
+     {
+      "gen": 23,
+      "best": 1950.29,
+      "gen_best": 1950.29,
+      "elite_mean": 1841.93,
+      "mean": -310909.54,
+      "frac_negative": 0.336,
+      "concentration": 0.625
+     },
+     {
+      "gen": 24,
+      "best": 1971.44,
+      "gen_best": 1971.44,
+      "elite_mean": 1866.69,
+      "mean": -295935.79,
+      "frac_negative": 0.329,
+      "concentration": 0.646
+     },
+     {
+      "gen": 25,
+      "best": 1977.81,
+      "gen_best": 1977.81,
+      "elite_mean": 1891.53,
+      "mean": -279193.36,
+      "frac_negative": 0.311,
+      "concentration": 0.666
+     },
+     {
+      "gen": 26,
+      "best": 1977.81,
+      "gen_best": 1977.81,
+      "elite_mean": 1914.24,
+      "mean": -288679.68,
+      "frac_negative": 0.326,
+      "concentration": 0.686
+     },
+     {
+      "gen": 27,
+      "best": 2006.38,
+      "gen_best": 2006.38,
+      "elite_mean": 1933.96,
+      "mean": -293339.88,
+      "frac_negative": 0.323,
+      "concentration": 0.704
+     },
+     {
+      "gen": 28,
+      "best": 2023.01,
+      "gen_best": 2023.01,
+      "elite_mean": 1951.52,
+      "mean": -297113.35,
+      "frac_negative": 0.346,
+      "concentration": 0.722
+     },
+     {
+      "gen": 29,
+      "best": 2023.01,
+      "gen_best": 2023.01,
+      "elite_mean": 1960.67,
+      "mean": -328582.55,
+      "frac_negative": 0.365,
+      "concentration": 0.738
+     }
+    ]
+   }
+  ]
+ },
+ "total_reward_vs_no_inputs": 536.85
+}

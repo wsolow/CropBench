@@ -131,6 +131,16 @@ class RewardConfig:
     yield_weight: float = 1.0
     irrigation_cost: float = 0.0  # ... minus cost per cm water applied
     fertilizer_cost: float = 0.0  # ... minus cost per kg N (or material) applied
+    # Hard limits, as in WOFOSTGym's RewardFertilizationThresholdWrapper: a step that applies N
+    # (water) once the season's total is above max_n kg/ha (max_irrigation cm) gets
+    # -threshold_penalty * amount instead of its reward. inf = no limit.
+    max_n: float = float("inf")
+    max_irrigation: float = float("inf")
+    threshold_penalty: float = 1e4
+    # As in WOFOSTGym's RewardLimitedRunoffWrapper: a step in which N washes off the surface
+    # gets -runoff_penalty * kg N lost instead of its reward. 0 = off. Needs the surface N pool
+    # (site parameter N_SURFACE: 1), which tracks TOTN_RUNOFF.
+    runoff_penalty: float = 0.0
 
 
 @dataclass

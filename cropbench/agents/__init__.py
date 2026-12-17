@@ -32,13 +32,26 @@ class Agent:
         return env.action_names.index(name)
 
 
+def sowing_week(date: dt.date) -> bool:
+    """Standard sowing window for Dutch winter wheat: 15 October to the end of December."""
+    return (date.month == 10 and date.day >= 15) or date.month in (11, 12)
+
+
 @register
 class DoNothing(Agent):
-    """Never acts. Nothing is planted, so the season's reward is zero: the floor."""
+    """Sows on the standard date and then leaves the crop alone: no N, no water, no harvest (the
+    grain is kept anyway). Like WOFOSTGym's default envs, where the crop calendar sows and the
+    crop grows on its own. This is the floor, and the baseline of cropbench.baseline."""
 
     name = "do_nothing"
 
+    def reset(self):
+        self.planted = False
+
     def act(self, obs, date, env):
+        if not self.planted and sowing_week(date):
+            self.planted = True
+            return self.index(env, "plant")
         return self.index(env, "noop")
 
 
@@ -57,7 +70,7 @@ class StandardPractice(Agent):
     def act(self, obs, date, env):
         dvs = float(obs[0])
         if not self.planted:
-            if (date.month == 10 and date.day >= 15) or date.month in (11, 12):
+            if sowing_week(date):
                 self.planted = True
                 return self.index(env, "plant")
             return self.index(env, "noop")

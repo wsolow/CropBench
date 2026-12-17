@@ -64,6 +64,9 @@ class WofostEnv(VectorEnv):
         self._steps = torch.zeros(n, dtype=torch.long, device=self.device)
         self._prev_yield = torch.zeros(n, dtype=self.dtype, device=self.device)
         self._planted = torch.zeros(n, dtype=torch.bool, device=self.device)  # plant action taken
+        self._total_n = torch.zeros(n, dtype=self.dtype, device=self.device)  # season totals applied
+        self._total_irrigation = torch.zeros(n, dtype=self.dtype, device=self.device)
+        self._prev_runoff = torch.zeros(n, dtype=self.dtype, device=self.device)  # TOTN_RUNOFF last step
 
     @classmethod
     def from_yaml(cls, path, overrides=()) -> WofostEnv:
@@ -166,6 +169,11 @@ class WofostEnv(VectorEnv):
         self._reset_called = True
         self._steps = torch.where(mask, torch.zeros_like(self._steps), self._steps)
         self._planted = self._planted & ~mask
+        self._total_n = torch.where(mask, torch.zeros_like(self._total_n), self._total_n)
+        self._total_irrigation = torch.where(mask, torch.zeros_like(self._total_irrigation), self._total_irrigation)
+        if self.cfg.reward.runoff_penalty > 0:
+            ro = torch.nan_to_num(self.engine.get_variable("TOTN_RUNOFF").to(self.dtype), nan=0.0)
+            self._prev_runoff = torch.where(mask, ro, self._prev_runoff)
         # a restarted env starts from no crop: 0, not the previous season's final yield (which
         # _read_yield keeps while the crop variable is NaN, and the first growth step would pay back)
         y = self._require_engine().get_variable(self.cfg.reward.yield_var).to(self.dtype)
@@ -295,4 +303,22 @@ class WofostEnv(VectorEnv):
             r = r - rc.irrigation_cost * amounts["irrigation"]
         if "fertilization" in amounts:
             r = r - rc.fertilizer_cost * amounts["fertilization"]
+        # hard limits (WOFOSTGym RewardFertilizationThresholdWrapper): applying more once the
+        # season total is over the limit replaces the reward with a large penalty
+        if "irrigation" in amounts:
+            w = amounts["irrigation"]
+            self._total_irrigation = self._total_irrigation + w
+            over = (self._total_irrigation > rc.max_irrigation) & (w > 0)
+            r = torch.where(over, -rc.threshold_penalty * w, r)
+        if "fertilization" in amounts:
+            n = amounts["fertilization"]
+            self._total_n = self._total_n + n
+            over = (self._total_n > rc.max_n) & (n > 0)
+            r = torch.where(over, -rc.threshold_penalty * n, r)
+        # N runoff (WOFOSTGym RewardLimitedRunoffWrapper): any runoff this step replaces the reward
+        if rc.runoff_penalty > 0:
+            ro = torch.nan_to_num(self._require_engine().get_variable("TOTN_RUNOFF").to(self.dtype), nan=0.0)
+            lost = ro - self._prev_runoff
+            self._prev_runoff = ro
+            r = torch.where(lost > 0, -rc.runoff_penalty * lost, r)
         return torch.where(active, r, torch.zeros_like(r))

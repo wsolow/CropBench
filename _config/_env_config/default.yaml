@@ -68,3 +68,7 @@ reward:
   yield_weight: 1.0
   irrigation_cost: 0.0                # ... minus cost per cm water
   fertilizer_cost: 0.0                # ... minus cost per kg N (SNOMIN: kg material)
+  max_n: .inf                         # season N limit, kg/ha: applying N above it scores -threshold_penalty * amount
+  max_irrigation: .inf                # season irrigation limit, cm: same rule
+  threshold_penalty: 10000.0
+  runoff_penalty: 0.0                 # >0: a step with N runoff scores -runoff_penalty * kg N lost (needs site N_SURFACE: 1)

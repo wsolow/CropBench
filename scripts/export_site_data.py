@@ -282,7 +282,8 @@ def leaderboard(runs: list[dict], cards: dict) -> tuple[dict, list[dict]]:
             mean = sum(vals) / len(vals)
             std = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
             dn, sp, best = score("do_nothing", sid) or 0.0, score("standard_practice", sid), score("best_known", sid)
-            ratio = (mean - dn) / (sp - dn) if sp is not None and abs(sp - dn) > 1e-6 else None
+            # no ratio when standard practice doesn't beat doing nothing: the scale would flip sign
+            ratio = (mean - dn) / (sp - dn) if sp is not None and sp - dn > 1e-6 else None
             gap = (mean - sp) / (best - sp) if sp is not None and best is not None and abs(best - sp) > 1e-6 else None
             ha = cards[sid]["ha_seasons"]
             rows[sid] = {"profit": round(mean, 2), "min": round(min(vals), 2), "max": round(max(vals), 2), "n": len(vals),
