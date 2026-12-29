@@ -2046,6 +2046,12 @@
      }
     ]
    }
-  ]
+  ],
+  "start": "uniform",
+  "best_per_start": {
+   "idle": 13780.61,
+   "wet": 17181.38,
+   "uniform": 17181.38
+  }
  }
 }

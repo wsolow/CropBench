@@ -7,13 +7,15 @@ Usage (from the repository root)::
 Searches directly over open-loop schedules: one discrete action per week for the whole season. The
 cross-entropy method keeps a categorical distribution per week over the scenario's actions, samples
 ``pop`` schedules per generation, runs them all at once as a batch of fields in ``wofost_gym``, and
-moves the distribution toward the best ``elite_frac`` of them. This is repeated for several seeds;
-the single best schedule over all seeds is replayed through ``cropbench.run.run_episode`` and saved
+moves the distribution toward the best ``elite_frac`` of them. This is repeated for several seeds
+and from two starting points (few inputs; frequent irrigation), because a single one can settle on
+too little or too much water. The best schedule over all of them is replayed through ``cropbench.run.run_episode`` and saved
 as ``results/<scenario>/best_known.json`` in the same format as the agent logs.
 
 The result is a lower bound on the true optimum, not a proof of it: the search is stochastic and
 only covers open-loop schedules (the same actions regardless of weather, which is fine here since
-a scenario has one fixed weather year). Agreement of the per-seed bests is the convergence check.
+a scenario has one fixed weather year). Agreement between the seeds and starts is a check, not a guarantee: both seeds of one
+start can settle on the same poor schedule.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from cropbench.baseline import NoInputsReward  # noqa: E402
 from cropbench.catalog import resolve  # noqa: E402
 from cropbench.run import run_episode  # noqa: E402
 
+STARTS = ("idle", "wet")
 HORIZON = 60  # weeks; the season ends by the calendar before this (52/53 weeks)
 
 
@@ -74,13 +77,23 @@ class Schedules:
     Sampling plant/harvest as single weeks instead of per-week coin flips matters: a 5 % chance
     of harvesting in each week kills the crop early in most samples and the search stalls."""
 
-    def __init__(self, action_names: list[str], horizon: int):
+    def __init__(self, action_names: list[str], horizon: int, start: str = "idle"):
         self.plant, self.harvest = action_names.index("plant"), action_names.index("harvest")
         self.inputs = [i for i, n in enumerate(action_names) if n not in ("plant", "harvest")]
         self.h = horizon
         self.p_plant = torch.full((horizon,), 1.0 / horizon)
         self.p_harvest = torch.full((horizon + 1,), 1.0 / (horizon + 1))  # index h = never
-        self.p_input = torch.full((horizon, len(self.inputs)), 1.0 / len(self.inputs))
+        # N is rare in both starts: with equal odds for every action nearly all schedules break the N
+        # limit, and half the generations go into getting back under it.
+        #   idle: nothing 80 %, the rest shared by the irrigation and N levels
+        #   wet:  N 10 %, the rest shared by nothing and the irrigation levels
+        kinds = [action_names[i].split(":")[0] for i in self.inputs]
+        n_fert = kinds.count("fertilization")
+        if start == "idle":
+            p = [0.8 if k == "noop" else 0.2 / (len(kinds) - 1) for k in kinds]
+        else:
+            p = [0.1 / n_fert if k == "fertilization" else (0.9 if n_fert else 1.0) / (len(kinds) - n_fert) for k in kinds]
+        self.p_input = torch.tensor(p).repeat(horizon, 1)
 
     def sample(self, n: int, g: torch.Generator) -> torch.Tensor:
         plant = torch.multinomial(self.p_plant, n, replacement=True, generator=g)
@@ -115,10 +128,10 @@ class Schedules:
                                 self.p_input[:weeks].max(dim=1).values]).mean())
 
 
-def cem(env, year, action_names, gens, elite_frac, smoothing, seed, log):
+def cem(env, year, action_names, gens, elite_frac, smoothing, seed, log, start="idle"):
     g = torch.Generator(device="cpu").manual_seed(seed)
     pop = env.num_envs
-    dist = Schedules(action_names, HORIZON)
+    dist = Schedules(action_names, HORIZON, start)
     best_score, best_seq, history = -float("inf"), None, []
     for gen in range(gens):
         seqs = dist.sample(pop, g)
@@ -137,7 +150,7 @@ def cem(env, year, action_names, gens, elite_frac, smoothing, seed, log):
                         "frac_negative": round(float((scores < 0).float().mean()), 3),
                         "concentration": round(dist.concentration(weeks), 3)})
         h = history[-1]
-        log(f"  seed {seed} gen {gen:3d}  best {best_score:9.2f}  elite mean {h['elite_mean']:9.2f}  "
+        log(f"  {start} seed {seed} gen {gen:3d}  best {best_score:9.2f}  elite mean {h['elite_mean']:9.2f}  "
             f"pop mean {h['mean']:9.2f}  neg {h['frac_negative']:.2f}  conc {h['concentration']:.2f}  "
             f"({weeks} weeks, {time.time() - t0:.1f}s)")
     return best_score, best_seq[:weeks].tolist(), history
@@ -177,26 +190,27 @@ def main(argv=None):
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--year", type=int, default=None, help="default: from the scenario name")
     ap.add_argument("--device", default="cpu")
-    ap.add_argument("--pop", type=int, default=4096, help="schedules per generation (fields in the batch)")
-    ap.add_argument("--generations", type=int, default=30)
+    ap.add_argument("--pop", type=int, default=1024, help="schedules per generation (fields in the batch)")
+    ap.add_argument("--generations", type=int, default=25)
     ap.add_argument("--elite-frac", type=float, default=0.05)
     ap.add_argument("--smoothing", type=float, default=0.7, help="weight kept on the old distribution")
-    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
+    ap.add_argument("--starts", nargs="+", default=list(STARTS), choices=STARTS)
     ap.add_argument("--out", default=None, help="default: results/<scenario>/best_known.json")
     a = ap.parse_args(argv)
 
     sid, scenario, year = resolve(a.scenario, a.year)
     env = WofostEnv(load_config(scenario, overrides=[f"n_envs={a.pop}", f"device={a.device}"]))
     n_actions = len(env.action_names)
-    print(f"{sid}: {a.pop} schedules x {a.generations} generations x {len(a.seeds)} seeds on {a.device}, "
+    print(f"{sid}: {a.pop} schedules x {a.generations} generations x {len(a.seeds)} seeds x {len(a.starts)} starts on {a.device}, "
           f"{n_actions} actions/week")
 
     t0 = time.time()
     runs = []
-    for seed in a.seeds:
-        score, seq, history = cem(env, year, env.action_names, a.generations, a.elite_frac, a.smoothing, seed, print)
-        runs.append({"seed": seed, "score": round(score, 2), "schedule": seq, "history": history})
-        print(f"seed {seed}: best {score:,.2f} USD/ha")
+    for start, seed in [(st, sd) for st in a.starts for sd in a.seeds]:
+        score, seq, history = cem(env, year, env.action_names, a.generations, a.elite_frac, a.smoothing, seed, print, start)
+        runs.append({"start": start, "seed": seed, "score": round(score, 2), "schedule": seq, "history": history})
+        print(f"{start} seed {seed}: best {score:,.2f} USD/ha")
     best = max(runs, key=lambda r: r["score"])
     seq, score, polish_steps = polish(env, best["schedule"], best["score"], year, n_actions, print)
     best = {"seed": best["seed"], "score": round(score, 2), "schedule": seq}
@@ -211,7 +225,7 @@ def main(argv=None):
         "scenario": sid, "agent": "best_known", **replay,
         "search": {"method": "cross-entropy over open-loop schedules: planting week, harvest week, one input action per week", "device": a.device, "pop": a.pop,
                    "generations": a.generations, "elite_frac": a.elite_frac, "smoothing": a.smoothing,
-                   "seconds": round(search_s, 1), "per_seed": [{k: r[k] for k in ("seed", "score")} for r in runs],
+                   "seconds": round(search_s, 1), "per_seed": [{k: r[k] for k in ("start", "seed", "score")} for r in runs],
                    "one_opt": polish_steps, "runs": runs},
     }
     out = Path(a.out) if a.out else ROOT / "results" / sid / "best_known.json"

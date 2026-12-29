@@ -30,18 +30,16 @@
   }
   function renderMain() {
     const main = document.getElementById('lb-main');
-    const sp = LB.order.map(a => LB.agents[a].score).filter(v => v != null), pha = LB.order.map(a => LB.agents[a].profit_per_ha_season).filter(v => v != null);
+    const sp = LB.order.map(a => LB.agents[a].score).filter(v => v != null);
     const spMin = Math.min(...sp, 0), spMax = Math.max(...LB.order.map(a => (LB.agents[a].score || 0) + (LB.agents[a].score_sd || 0)), 1.2);
-    const phaMin = Math.min(...pha, 0), phaMax = Math.max(...LB.order.map(a => (LB.agents[a].profit_per_ha_season || 0) + (LB.agents[a].profit_per_ha_season_sd || 0)), 1);
-    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="mean season reward per hectare ± sd across attempt indices">reward / ha (${A.moneyUnit()})</th><th class="num" title="(reward - do nothing) / (best known - do nothing), at least 0">score</th><th class="num" title="scenarios where the run went over the season N limit or lost N to runoff">broke N limit / runoff</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
+    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="(reward - do nothing) / (best known - do nothing), at least 0">score</th><th class="num" title="scenarios where the agent earned more than a crop with no inputs">beats doing nothing</th><th class="num" title="scenarios where the run went over the season N limit or lost N to runoff">broke N limit / runoff</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
     main.querySelector('tbody').innerHTML = LB.order.map((agent, i) => {
       const a = LB.agents[agent]; const n = Math.max(1, a.n_scenarios);
       const sdNote = a.k > 1 ? `± sd over ${a.k} attempt indices` : 'single attempt';
       return `<tr class="${a.is_baseline ? 'baseline' : 'me'}"><td class="rank-col"><span class="rank">${i + 1}</span></td>
         <td class="agent-col"><a class="agent-name" href="${modelHref(agent)}" title="${A.esc(agent)} · model page">${A.esc(A.agentName(agent))}</a>${a.is_baseline ? '<span class="badge">baseline</span>' : `<span class="agent-kind">${A.agentKind(agent)}</span>`}</td>
-        ${barCell(a.profit_per_ha_season, a.profit_per_ha_season_sd, phaMin, phaMax, v => A.usd(v), null, `${A.usd(a.profit_per_ha_season)} per ha, ${sdNote}`)}
         ${barCell(a.score, a.score_sd, spMin, spMax, v => v.toFixed(2), 1, `score ${a.score == null ? '–' : a.score.toFixed(2)}, ${sdNote}; tick = best known`)}
-        <td class="num">${a.n_over_limit} / ${a.n_runoff}</td><td class="num">${a.n_scenarios}</td><td class="num">${a.attempts}</td>
+        <td class="num">${a.beats_nothing}</td><td class="num">${a.n_over_limit} / ${a.n_runoff}</td><td class="num">${a.n_scenarios}</td><td class="num">${a.attempts}</td>
         <td class="num">${Math.round(a.cost.tool_calls / n)}</td><td class="num">${A.fmtTokens(a.cost.input_tokens / n)} / ${A.fmtTokens(a.cost.output_tokens / n)}</td></tr>`;
     }).join('');
   }

@@ -29,11 +29,11 @@
       <h1 style="margin:.2em 0">${A.esc(A.agentName(agent))}</h1>
       <div class="stats">
         <div><b>${pm(a.score, a.score_sd, fmt2)}</b><span>score ± sd</span></div>
-        <div><b>${pm(a.profit_per_ha_season, a.profit_per_ha_season_sd, A.usd)}</b><span>reward / ha ± sd</span></div>
+        <div><b>${a.beats_nothing}</b><span>scenarios where it beats doing nothing</span></div>
         <div><b>${a.attempts}</b><span>attempts over ${a.n_scenarios} scenarios</span></div>
         <div><b>${A.fmtTokens(a.cost.input_tokens / n)} / ${A.fmtTokens(a.cost.output_tokens / n)}</b><span>tokens in / out per episode</span></div>
         <div><b>${Math.round(a.cost.tool_calls / n)}</b><span>LLM requests per episode</span></div>
-        <div><b>${A.usd(a.total_profit)}</b><span>total reward</span></div>
+        <div><b>${a.n_over_limit} / ${a.n_runoff}</b><span>broke the N limit / lost N to runoff</span></div>
       </div>
     </div>
     <div class="model-nav">
@@ -73,7 +73,7 @@
 
   // ------------------------------------------------------------ attempts table + derived profiles (loads all runs of this agent)
   const attempts = IDX.runs.filter(r => r.agent === agent && r.has_trace).sort((x, y) => x.scenario.localeCompare(y.scenario) || (x.tag || '').localeCompare(y.tag || ''));
-  $('attempts-note').textContent = `${attempts.length} runs · reward and score per attempt · links to the replay and to the steps view`;
+  $('attempts-note').textContent = `${attempts.length} runs on the hand-written scenarios · reward and score per attempt · links to the replay and to the steps view`;
   const tb = $('attempts');
   // profit bar: one shared scale across all rows, visible zero line (some profits are negative), bar left, number right
   const pMin = Math.min(0, ...attempts.map(r => r.profit_usd)), pMax = Math.max(1, ...attempts.map(r => r.profit_usd));

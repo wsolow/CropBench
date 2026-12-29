@@ -26,7 +26,7 @@ on one scenario for one season.
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent do_nothing
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent standard_practice
 python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model openai/openai/gpt-6.1-sol
-python -m cropbench.search --scenario cropbench/scenarios/wheat_nl_2016.yaml            # CPU, 2048 x 30 x 3 seeds, ~7 min
+python -m cropbench.search --scenario cropbench/scenarios/wheat_nl_2016.yaml            # CPU, 1024 x 25 x 2 seeds x 2 starts, ~8 min
 python -m cropbench.search --scenario cropbench/scenarios/wheat_nl_2016.yaml --device cuda --pop 65536
 ```
 
@@ -138,7 +138,7 @@ penalties:
 | standard_practice | 5,916 | 180 | 1,152 |
 | llm: openai/openai/gpt-6.1-sol | 8,264 | 240 | 1,642 |
 | llm: nvidia/nvidia/nemotron-3.5-super-vl | 8,809 | 240 | 1,795 |
-| best_known | 9,670 | 240 | 2,036 |
+| best_known | 9,686 | 240 | 2,040 |
 
 Standard practice earns less than doing nothing. It puts down 60 kg at a time, which goes over
 the 50 kg soil ceiling, so part of each dose is lost: its yield drops from 8,257 to 5,916 kg/ha.
@@ -211,18 +211,18 @@ water prices and the N limits are placeholders, marked in each YAML.
 
 | scenario | do_nothing kg/ha | do_nothing USD/ha | standard practice kg/ha | standard practice USD/ha | best-known kg/ha | best-known USD/ha |
 |---|---|---|---|---|---|---|
-| maize_us_ne_2022 | 2,100 | 445 | 4,867 | 560 | 8,737 | 1,380 |
+| maize_us_ne_2022 | 2,100 | 445 | 4,867 | 560 | 8,755 | 1,384 |
 | potato_nl_2018 | 7,613 | 7,842 | 11,275 | 9,300 | 17,839 | 17,181 |
-| soybean_us_ia_2023 | 2,684 | 1,406 | 2,684 | 1,406 | 3,858 | 1,984 |
+| soybean_us_ia_2023 | 2,684 | 1,406 | 2,684 | 1,406 | 3,860 | 1,985 |
 | millet_niger_2023 | 908 | 336 | 908 | 262 | 2,319 | 858 |
-| wheat_us_ks_2022 | 318 | 94 | 318 | -84 | 6,536 | 1,255 |
+| wheat_us_ks_2022 | 318 | 94 | 318 | -84 | 6,563 | 1,270 |
 
 What the best-known schedules do:
 
 - **Sow much earlier than the standard window.** Maize on 19 Feb, potato on 5 Mar, soybean on 12
   Mar. WOFOST doesn't kill a crop with frost (neither does WOFOSTGym), so a longer season only
   helps. Millet goes the other way: it sows a month later, on 16 Jul.
-- **Irrigate the Kansas wheat** with 31.5 cm, which turns a failed crop (318 kg/ha with
+- **Irrigate the Kansas wheat** with 30.5 cm, which turns a failed crop (318 kg/ha with
   no inputs in 2022/23) into 6.5 t/ha. Irrigation is cheap there (7.5 USD/cm). Maize gets 29 cm,
   some of it in winter before sowing; potato 23 cm.
 - **Use little N.** Maize 120 kg, potato 60 kg, Kansas wheat 150 kg (its limit), soybean and
@@ -269,6 +269,14 @@ the other test years, and the held-out crops and regions in training years.
   within a scenario, not yields between regions.
 
 ## Best-known schedule
+
+Every test scenario was searched from two starting points, with 1,024 schedules x 25 generations x 2
+seeds each: one that rarely applies anything, and one that irrigates often. Both apply little N, because
+otherwise nearly every early schedule breaks the N limit. One start is not enough: on 11 scenarios the
+two differed by more than 5 %, up to 41 % on Texas cotton, and both seeds of one start can agree on the same
+poor schedule. The better result is kept, as is an earlier search from evenly random schedules where that
+one was better (9 scenarios). `search.best_per_start` in each file has the scores. No agent has beaten one of
+these schedules, but they are still lower bounds.
 
 `search.py` is a cross-entropy method over open-loop schedules: a planting week, a harvest week (or
 none), and one input action per week (no-op, an irrigation amount or an N amount). Each generation
@@ -322,23 +330,41 @@ that are unset. `--base-url` on the command line overrides both. Model ids are w
 endpoint expects (`nvidia/nvidia/nemotron-3.5-super-vl`, `openai/openai/gpt-6.1-sol`, ...). The
 result goes to `results/<scenario>/llm_<model>.json`; it contains prompts and replies, never keys.
 
-Results on the default scenario and the five others, USD/ha, one attempt each at temperature 0:
+### Results on the test set
 
-| scenario | do_nothing | standard practice | nemotron-3.5-super-vl | gpt-6.1-sol | best-known |
-|---|---|---|---|---|---|
-| `wheat_nl_2016` | 1,439 | 1,152 | 1,795 | 1,642 | 2,036 |
-| `maize_us_ne_2022` | 445 | 560 | 450 | 828 | 1,380 |
-| `potato_nl_2018` | 7,842 | 9,300 | 7,991 | 13,933 | 17,181 |
-| `soybean_us_ia_2023` | 1,406 | 1,406 | 1,904 | 1,866 | 1,984 |
-| `millet_niger_2023` | 336 | 262 | 0 | 277 | 858 |
-| `wheat_us_ks_2022` | 94 | -84 | -274 | 609 | 1,255 |
+Four models on the 100 test scenarios, one run per scenario (29 Dec 2026, `python -m cropbench.score`):
 
-- GPT-6.1-sol beats standard practice on all six, but on millet it earns less than doing nothing.
-- Nemotron is ahead of GPT on both wheat NL and soybean, and well behind on the four others. It hardly
-  irrigates maize (2 cm), potato (3 cm) or Kansas wheat (2.5 cm), and sows millet in March, in the dry
-  season, so the crop fails.
-- Neither went over an N limit or lost N to runoff.
-- One attempt per scenario is too few to rank the models.
+| agent | score | 95 % range | seen pairs | new regions | new crops | beats doing nothing | over N limit | N runoff |
+|---|---|---|---|---|---|---|---|---|
+| gpt-6.1-sol | 0.28 | 0.23 to 0.34 | 0.27 | 0.29 | 0.30 | 65 | 0 | 3 |
+| claude-opus-5-5 | 0.20 | 0.16 to 0.25 | 0.21 | 0.18 | 0.19 | 59 | 0 | 0 |
+| glm-5.3 | 0.16 | 0.11 to 0.21 | 0.13 | 0.17 | 0.25 | 38 | 13 | 3 |
+| nemotron-3.5-super-vl | 0.16 | 0.11 to 0.20 | 0.17 | 0.14 | 0.12 | 43 | 0 | 0 |
+| standard practice | 0.04 | | 0.04 | 0.06 | 0.04 | 22 | 0 | 6 |
+
+The last three columns count scenarios out of 100. The 95 % range is a bootstrap over scenarios.
+
+- **The order:** GPT-6.1-sol is ahead of Opus 5.5 (by 0.04 to 0.12, paired bootstrap). The other
+  gaps between neighbours are within the noise.
+- **All are far from the best-known schedule.** On 19 scenarios no model earns more than doing nothing.
+- **Water:** on average the best-known schedules irrigate 14 cm. Nemotron uses 4 cm, and its yield is
+  under a tenth of the best on 28 scenarios. GLM uses 29 cm and GPT 22 cm.
+- **N:** GLM applies the most (124 kg/ha on average, best known 77) and goes over the limit on 13
+  scenarios, which score 0.
+- **Same prompt and defaults for all.** Temperature is 0, except for Opus 5.5, which doesn't accept
+  one. Nemotron gave 65 empty replies in 5,237 weeks (1.2 %), which count as `noop`.
+- **Not covered:** repeat runs of the same scenario, so run-to-run variation is unknown.
+
+The six hand-written test scenarios, USD/ha:
+
+| scenario | do_nothing | standard practice | nemotron | gpt-6.1-sol | glm-5.3 | opus-5-5 | best-known |
+|---|---|---|---|---|---|---|---|
+| `wheat_nl_2016` | 1,439 | 1,152 | 1,795 | 1,642 | 984 | 1,322 | 2,040 |
+| `maize_us_ne_2022` | 445 | 560 | 450 | 828 | 881 | 600 | 1,384 |
+| `potato_nl_2018` | 7,842 | 9,300 | 7,991 | 13,933 | 14,233 | 13,300 | 17,181 |
+| `soybean_us_ia_2023` | 1,406 | 1,406 | 1,904 | 1,866 | 1,826 | 1,867 | 1,985 |
+| `millet_niger_2023` | 336 | 262 | 0 | 277 | 336 | 277 | 858 |
+| `wheat_us_ks_2022` | 94 | -84 | -274 | 609 | 668 | -134 | 1,270 |
 
 On `wheat_nl_nopenalty_2016` (run earlier, with a prompt written for that field), both models planted on day one, fertilized only in spring and never
 irrigated. Nemotron harvested a week before maturity (DVS 1.90) and lost yield to that;
