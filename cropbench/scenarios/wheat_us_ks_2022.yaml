@@ -1,4 +1,4 @@
-# CropBench scenario: rain-fed winter wheat, Hays (US-KS), 2022/23 season, weekly decisions, profit reward with N penalties.
+# CropBench scenario: winter wheat, Hays (US-KS), 2022/23 season, weekly decisions, profit reward with N penalties.
 #
 # Western Kansas, rain-fed and dry; 2022/23 was a drought year. The same crop as wheat_nl in a
 # different climate: N only pays if it rains. Season 1 Sep 2022 .. 31 Aug 2023. Variety

@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 580" width="1500" height="580" font-family="NVIDIA Sans, Arial, Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4d4d4d"/></marker></defs>
+<rect width="1500" height="580" fill="#ffffff"/><rect width="1500" height="6" fill="#76B900"/>
+<text x="20" y="48" font-size="26" font-weight="700" fill="#000" text-anchor="start" >a</text>
+<text x="46" y="48" font-size="17" font-weight="400" fill="#4d4d4d" text-anchor="start" >Before</text>
+<rect x="20" y="70" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="34" y="90" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">CROPBENCH</text>
+<text x="150" y="90" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >scenarios, agents, scoring</text>
+<rect x="40" y="102" width="195" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="137.5" y="139.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Scenario</text>
+<text x="137.5" y="160.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Wheat NL 2016/17</text>
+<rect x="272" y="102" width="195" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="369.5" y="129.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Agent</text>
+<text x="369.5" y="150.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Standard practice,</text>
+<text x="369.5" y="171.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >search, LLM</text>
+<rect x="505" y="102" width="195" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="602.5" y="139.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Score</text>
+<text x="602.5" y="160.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Season profit</text>
+<rect x="20" y="225" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="34" y="245" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">WOFOSTGYM</text>
+<text x="150" y="245" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >gym interface to WOFOST</text>
+<rect x="40" y="257" width="195" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="137.5" y="294.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Crop calendars</text>
+<text x="137.5" y="315.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Winter wheat (NL)</text>
+<rect x="272" y="257" width="195" height="84" rx="2" fill="#d9d9d9" stroke="#d9d9d9" stroke-width="1.5"/>
+<text x="369.5" y="284.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Env step</text>
+<text x="369.5" y="305.0" font-size="13" font-weight="400" fill="#1a1a1a" text-anchor="middle" >Weekly actions;</text>
+<text x="369.5" y="326.0" font-size="13" font-weight="400" fill="#1a1a1a" text-anchor="middle" >grows until harvest</text>
+<rect x="505" y="257" width="195" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="602.5" y="284.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Reward</text>
+<text x="602.5" y="305.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Yield × price</text>
+<text x="602.5" y="326.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >− N and water cost</text>
+<rect x="20" y="380" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="34" y="400" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">WOFOST 8.1</text>
+<text x="150" y="400" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >crop and soil model, batched PyTorch</text>
+<rect x="40" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="117.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Weather</text>
+<text x="117.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >NASA POWER</text>
+<rect x="210" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="287.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Crop</text>
+<text x="287.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Phenology, growth</text>
+<rect x="380" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="457.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Soil water</text>
+<text x="457.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Classic balance</text>
+<rect x="550" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="627.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Soil N</text>
+<text x="627.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Mineral N balance</text>
+<path d="M235,144 H268" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<path d="M235,299 H268" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<path d="M369.5,186 V253" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="377.5" y="222" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" font-style="italic">weekly action</text>
+<path d="M369.5,341 V376" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="377.5" y="363" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" font-style="italic">7 days</text>
+<path d="M602.5,380 V345" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="594.5" y="367" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="end" font-style="italic">crop and soil states</text>
+<path d="M602.5,257 V190" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="594.5" y="228" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="end" font-style="italic">weekly reward</text>
+<text x="780" y="48" font-size="26" font-weight="700" fill="#000" text-anchor="start" >b</text>
+<text x="806" y="48" font-size="17" font-weight="400" fill="#4d4d4d" text-anchor="start" >After (our changes in green)</text>
+<rect x="780" y="70" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="794" y="90" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">CROPBENCH</text>
+<text x="910" y="90" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >scenarios, agents, scoring</text>
+<rect x="800" y="102" width="195" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="897.5" y="129.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Scenario</text>
+<text x="897.5" y="150.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ 9 scenarios:</text>
+<text x="897.5" y="171.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >5 crops, 6 sites</text>
+<rect x="1032" y="102" width="195" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="1129.5" y="129.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Agent</text>
+<text x="1129.5" y="150.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ Do nothing, practice</text>
+<text x="1129.5" y="171.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >per crop, LLM prompt</text>
+<rect x="1265" y="102" width="195" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="1362.5" y="129.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Score</text>
+<text x="1362.5" y="150.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Season profit</text>
+<text x="1362.5" y="171.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ vs doing nothing</text>
+<rect x="780" y="225" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="794" y="245" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">WOFOSTGYM</text>
+<text x="910" y="245" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >gym interface to WOFOST</text>
+<rect x="800" y="257" width="195" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="897.5" y="284.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Crop calendars</text>
+<text x="897.5" y="305.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ Maize, soybean, millet,</text>
+<text x="897.5" y="326.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >potato, wheat (KS)</text>
+<rect x="1032" y="257" width="195" height="84" rx="2" fill="#76B900" stroke="#76B900" stroke-width="2.5"/>
+<text x="1129.5" y="284.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Env step</text>
+<text x="1129.5" y="305.0" font-size="13" font-weight="400" fill="#1a1a1a" text-anchor="middle" >Weekly actions;</text>
+<text x="1129.5" y="326.0" font-size="13" font-weight="700" fill="#000" text-anchor="middle" >+ ends at maturity</text>
+<rect x="1265" y="257" width="195" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="1362.5" y="284.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Reward</text>
+<text x="1362.5" y="305.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Yield × price − costs</text>
+<text x="1362.5" y="326.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ N limit, runoff penalty</text>
+<rect x="780" y="380" width="700" height="130" fill="#f5f5f5" stroke="#e0e0e0"/>
+<text x="794" y="400" font-size="12" font-weight="700" fill="#000" text-anchor="start" letter-spacing="0.8">WOFOST 8.1</text>
+<text x="910" y="400" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" >crop and soil model, batched PyTorch</text>
+<rect x="800" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="877.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Weather</text>
+<text x="877.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >NASA POWER</text>
+<rect x="970" y="412" width="155" height="84" rx="2" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1047.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Crop</text>
+<text x="1047.5" y="470.0" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="middle" >Phenology, growth</text>
+<rect x="1140" y="412" width="155" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="1217.5" y="449.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Soil water</text>
+<text x="1217.5" y="470.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ Reports runoff</text>
+<rect x="1310" y="412" width="155" height="84" rx="2" fill="#eef5dc" stroke="#76B900" stroke-width="2.5"/>
+<text x="1387.5" y="439.0" font-size="16" font-weight="700" fill="#000" text-anchor="middle" >Soil N</text>
+<text x="1387.5" y="460.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >+ Surface N pool</text>
+<text x="1387.5" y="481.0" font-size="13" font-weight="700" fill="#3f6a00" text-anchor="middle" >and runoff</text>
+<path d="M995,144 H1028" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<path d="M995,299 H1028" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<path d="M1129.5,186 V253" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="1137.5" y="222" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" font-style="italic">weekly action</text>
+<path d="M1129.5,341 V376" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="1137.5" y="363" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="start" font-style="italic">7 days</text>
+<path d="M1362.5,380 V345" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="1354.5" y="367" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="end" font-style="italic">crop and soil states</text>
+<path d="M1362.5,257 V190" stroke="#4d4d4d" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+<text x="1354.5" y="228" font-size="12" font-weight="400" fill="#6b6b6b" text-anchor="end" font-style="italic">weekly reward</text>
+<text x="20" y="558" font-size="13" font-weight="400" fill="#4d4d4d" text-anchor="start" >Each layer builds on the one below it: WOFOST models the crop and soil, WOFOSTGym wraps it as a gym env, CropBench adds scenarios, agents and scoring.</text>
+</svg>

@@ -114,13 +114,15 @@ penalties:
 |---|---|---|---|
 | do_nothing | 5,141 | 0 | 1,439 |
 | standard_practice | 5,916 | 180 | 1,152 |
+| llm: openai/openai/gpt-6.1-sol | 8,264 | 240 | 1,642 |
+| llm: nvidia/nvidia/nemotron-3.5-super-vl | 8,809 | 240 | 1,795 |
 | best_known | 9,670 | 240 | 2,036 |
 
 Standard practice earns less than doing nothing. It puts down 60 kg at a time, which goes over
 the 50 kg soil ceiling, so part of each dose is lost: its yield drops from 8,257 to 5,916 kg/ha.
 So the ratio to standard practice means nothing on this scenario, and the site leaves it blank.
 The best-known schedule sows on 19 Nov and gets around the ceiling by splitting 240 kg into 30
-and 60 kg doses from mid-April to early June. The LLM agents haven't been run on it yet.
+and 60 kg doses from mid-April to early June. Both LLMs also used 240 kg and stayed under the limit.
 
 `wheat_nl_nopenalty_2016`, the earlier setup without the penalties:
 
@@ -179,9 +181,9 @@ runoff penalty) and the default WOFOST soil:
 |---|---|---|
 | `maize_us_ne_2022` | irrigated grain maize, Clay Center, Nebraska | water |
 | `potato_nl_2018` | ware potato, Lelystad, Flevoland, in a drought year | N and water on a high-value crop |
-| `soybean_us_ia_2023` | rain-fed soybean, Ames, Iowa | not fertilizing: it fixes 80 % of its own N |
+| `soybean_us_ia_2023` | soybean, Ames, Iowa (usually rain-fed; irrigation is allowed) | not fertilizing: it fixes 80 % of its own N |
 | `millet_niger_2023` | rain-fed pearl millet, Sadoré, Niger (no irrigation) | sowing date and low inputs |
-| `wheat_us_ks_2022` | rain-fed winter wheat, Hays, Kansas, in a drought year | the same crop as wheat NL in a dry climate |
+| `wheat_us_ks_2022` | winter wheat, Hays, Kansas, in a drought year (usually rain-fed; irrigation is allowed) | the same crop as wheat NL in a dry climate |
 
 Varieties are the closest European calibrations in the WOFOST crop files (there are no US ones).
 Grain prices for the US scenarios are USDA season averages; the potato and millet prices, the
@@ -200,7 +202,7 @@ What the best-known schedules do:
 - **Sow much earlier than the standard window.** Maize on 19 Feb, potato on 5 Mar, soybean on 12
   Mar. WOFOST doesn't kill a crop with frost (neither does WOFOSTGym), so a longer season only
   helps. Millet goes the other way: it sows a month later, on 16 Jul.
-- **Irrigate the rain-fed Kansas wheat** with 31.5 cm, which turns a failed crop (318 kg/ha with
+- **Irrigate the Kansas wheat** with 31.5 cm, which turns a failed crop (318 kg/ha with
   no inputs in 2022/23) into 6.5 t/ha. Irrigation is cheap there (7.5 USD/cm). Maize gets 29 cm,
   some of it in winter before sowing; potato 23 cm.
 - **Use little N.** Maize 120 kg, potato 60 kg, Kansas wheat 150 kg (its limit), soybean and
@@ -235,9 +237,10 @@ affected; repeated rollouts and autoreset RL training were. Regression test:
 
 ## LLM agent
 
-`agents/llm.py`. The system prompt states the field, the price of grain, N and water, the meaning
-of each observation variable, the nine actions and the rules (one planting per season, harvest
-needs a crop, nothing is lost by not harvesting). Each week the model gets the date, the
+`agents/llm.py`. The system prompt is built from the scenario. It states the crop, place and season,
+the price of grain, N and water, the meaning of each observation variable, the actions and the rules
+(one planting per season, harvest needs a crop, the crop ends at maturity, and the N limit and runoff
+penalty where the scenario has them). Each week the model gets the date, the
 observation and its own past actions, and must answer with one action name; the last valid action
 name in the reply counts, anything else is `noop` and flagged. Prompts, replies, token counts and
 invalid-reply counts are in the result file.
@@ -264,7 +267,25 @@ that are unset. `--base-url` on the command line overrides both. Model ids are w
 endpoint expects (`nvidia/nvidia/nemotron-3.5-super-vl`, `openai/openai/gpt-6.1-sol`, ...). The
 result goes to `results/<scenario>/llm_<model>.json`; it contains prompts and replies, never keys.
 
-On `wheat_nl_nopenalty_2016`, both models planted on day one, fertilized only in spring and never
+Results on the default scenario and the five others, USD/ha, one attempt each at temperature 0:
+
+| scenario | do_nothing | standard practice | nemotron-3.5-super-vl | gpt-6.1-sol | best-known |
+|---|---|---|---|---|---|
+| `wheat_nl_2016` | 1,439 | 1,152 | 1,795 | 1,642 | 2,036 |
+| `maize_us_ne_2022` | 445 | 560 | 450 | 828 | 1,380 |
+| `potato_nl_2018` | 7,842 | 9,300 | 7,991 | 13,933 | 17,181 |
+| `soybean_us_ia_2023` | 1,406 | 1,406 | 1,904 | 1,866 | 1,984 |
+| `millet_niger_2023` | 336 | 262 | 0 | 277 | 858 |
+| `wheat_us_ks_2022` | 94 | -84 | -274 | 609 | 1,255 |
+
+- GPT-6.1-sol beats standard practice on all six, but on millet it earns less than doing nothing.
+- Nemotron is ahead of GPT on both wheat NL and soybean, and well behind on the four others. It hardly
+  irrigates maize (2 cm), potato (3 cm) or Kansas wheat (2.5 cm), and sows millet in March, in the dry
+  season, so the crop fails.
+- Neither went over an N limit or lost N to runoff.
+- One attempt per scenario is too few to rank the models.
+
+On `wheat_nl_nopenalty_2016` (run earlier, with a prompt written for that field), both models planted on day one, fertilized only in spring and never
 irrigated. Nemotron harvested a week before maturity (DVS 1.90) and lost yield to that;
 GPT-6.1-sol let the crop mature and applied more N. Neither found the ceiling's autumn/winter N applications. Nemotron's replies are
 long (68k output tokens for 52 decisions; with a 4,000-token reply cap, 6 of 52 replies came back

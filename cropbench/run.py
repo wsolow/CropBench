@@ -86,7 +86,7 @@ def main(argv=None):
     if a.agent == "llm":
         if not a.model:
             ap.error("--agent llm needs --model")
-        agent, tag = AGENTS["llm"](a.model, base_url=a.base_url), "llm_" + re.sub(r"[^A-Za-z0-9.-]+", "_", a.model)
+        agent, tag = AGENTS["llm"](a.model, scenario, base_url=a.base_url), "llm_" + re.sub(r"[^A-Za-z0-9.-]+", "_", a.model)
     else:
         agent, tag = AGENTS[a.agent](practice_for(scenario)), a.agent
     vs = NoInputsReward(scenario, env.cfg.reward.yield_weight)

@@ -1,4 +1,4 @@
-# CropBench scenario: rain-fed soybean, Ames (US-IA), 2023 season, weekly decisions, profit reward with N penalties.
+# CropBench scenario: soybean, Ames (US-IA), 2023 season, weekly decisions, profit reward with N penalties.
 #
 # Central Iowa, rain-fed. Soybean gets most of its N from fixation (NFIX_FR = 0.8 in the crop
 # file), so fertilizer should barely pay: the test is whether an agent knows not to apply it.

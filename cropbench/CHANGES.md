@@ -164,9 +164,9 @@ only differs from that harvest week on.
 |---|---|---|
 | `maize_us_ne_2022` | irrigated grain maize, Clay Center, Nebraska | water |
 | `potato_nl_2018` | ware potato, Lelystad, Flevoland, drought year | N and water on a high-value crop |
-| `soybean_us_ia_2023` | rain-fed soybean, Ames, Iowa | not fertilizing: it fixes 80 % of its own N |
+| `soybean_us_ia_2023` | soybean, Ames, Iowa (usually rain-fed; irrigation is allowed) | not fertilizing: it fixes 80 % of its own N |
 | `millet_niger_2023` | rain-fed pearl millet, Sadoré, Niger (no irrigation) | sowing date and low inputs |
-| `wheat_us_ks_2022` | rain-fed winter wheat, Hays, Kansas, drought year | wheat in a dry climate |
+| `wheat_us_ks_2022` | winter wheat, Hays, Kansas, drought year (usually rain-fed; irrigation is allowed) | wheat in a dry climate |
 
 - Same N penalties as `wheat_nl_2016`: N at 10 x the grain price, a season N limit, WOFOSTGym's
   soil N model and runoff penalty. Default WOFOST soil.
@@ -179,7 +179,7 @@ only differs from that harvest week on.
   `potato_fontane_NL_FLEVO`, `soybean902_US_IA`, `millet_NE_SADORE`, `ww105_US_KS`).
 
 What the best-known schedules do: they sow maize, potato and soybean in February or March, since
-WOFOST (like WOFOSTGym) doesn't kill a crop with frost; they irrigate the rain-fed Kansas wheat
+WOFOST (like WOFOSTGym) doesn't kill a crop with frost; they irrigate the Kansas wheat
 (31.5 cm at 7.5 USD/cm), which turns a failed crop into 6.5 t/ha; and they use little N.
 
 ## 8. Current results
@@ -203,6 +203,23 @@ WOFOST (like WOFOSTGym) doesn't kill a crop with frost; they irrigate the rain-f
   leaves the ratio blank there.
 - Tests: wofost_gym 39 passed, 2 skipped; engine 169 passed, 11 skipped.
 
+## 9. LLM runs on the default and the five new scenarios
+
+The LLM prompt is now built from the scenario: crop, place, season, prices, action units, the end at
+maturity, and the N limit and runoff penalty. Before, it always described wheat at Wageningen and didn't
+mention the penalties. USD/ha, one attempt each at temperature 0:
+
+| scenario | do_nothing | standard practice | nemotron-3.5-super-vl | gpt-6.1-sol | best-known |
+|---|---|---|---|---|---|
+| `wheat_nl_2016` | 1,439 | 1,152 | 1,795 | 1,642 | 2,036 |
+| `maize_us_ne_2022` | 445 | 560 | 450 | 828 | 1,380 |
+| `potato_nl_2018` | 7,842 | 9,300 | 7,991 | 13,933 | 17,181 |
+| `soybean_us_ia_2023` | 1,406 | 1,406 | 1,904 | 1,866 | 1,984 |
+| `millet_niger_2023` | 336 | 262 | 0 | 277 | 858 |
+| `wheat_us_ks_2022` | 94 | -84 | -274 | 609 | 1,255 |
+
+Neither model went over an N limit or lost N to runoff. See the README for what they did.
+
 ## Open questions
 
 - Kansas 2022/23 is a crop failure (318 kg/ha with no inputs, near the lowest of 42 years). A
@@ -213,6 +230,4 @@ WOFOST (like WOFOSTGym) doesn't kill a crop with frost; they irrigate the rain-f
 - A yield-versus-N curve (0 to 480 kg) compared with Dutch trial data would show how far off
   WOFOST's N response is.
 - We still need to report constraint violations next to profit (Will's ask).
-- The LLM agents have only been run on `wheat_nl_nopenalty_2016`, not the new default or the new
-  scenarios. Their prompt (`cropbench/agents/llm.py`) still says "winter-wheat field at
-  Wageningen" and needs the crop and place from the scenario before it can run on the others.
+- The LLM results are one attempt per scenario. We need repeats and more models before ranking them.
