@@ -1,0 +1,3 @@
+# CropBench scenario: ware potato, Lelystad (NL), 2018 season, weekly decisions, profit reward with N penalties.
+# Any start year of potato_nl_2018.yaml.
+extends: ../potato_nl_2018.yaml

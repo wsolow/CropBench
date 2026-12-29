@@ -89,12 +89,18 @@ PRACTICES: dict[str, Practice] = {
 
 
 def practice_for(scenario: str) -> Practice:
-    """The practice of a scenario, by the longest family name its file name starts with."""
+    """The practice of a scenario (id or file name): the longest family name in PRACTICES it starts
+    with, else its crop x region pair in cropbench/catalog.yaml."""
+    from cropbench import catalog
+
     stem = Path(scenario).stem
-    keys = [k for k in PRACTICES if stem.startswith(k + "_")]
-    if not keys:
-        raise KeyError(f"no standard practice for scenario {stem!r}; add it to PRACTICES")
-    return PRACTICES[max(keys, key=len)]
+    keys = [k for k in PRACTICES if (stem + "_").startswith(k + "_")]
+    if keys:
+        return PRACTICES[max(keys, key=len)]
+    for pair in (stem, stem.rpartition("_")[0]):
+        if pair in catalog.pairs():
+            return catalog.practice(pair)
+    raise KeyError(f"no standard practice for scenario {stem!r}; add it to PRACTICES or catalog.yaml")
 
 
 @register

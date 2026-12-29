@@ -9,3 +9,5 @@ exp/
 # CABO reader cache next to the station files
 **/data/weather/*.cache
 .env
+# weekly no-input crop per pair: rebuilt by cropbench/baseline.py when missing
+results/*/no_inputs_baseline.json

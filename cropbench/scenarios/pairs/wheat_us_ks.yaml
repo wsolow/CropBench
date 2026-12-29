@@ -1,0 +1,3 @@
+# CropBench scenario: winter wheat, Hays (US-KS), 2022/23 season, weekly decisions, profit reward with N penalties.
+# Any start year of wheat_us_ks_2022.yaml.
+extends: ../wheat_us_ks_2022.yaml

@@ -1,0 +1,393 @@
+# Crops and regions behind the scenario set. `python -m cropbench.catalog --write` turns every
+# crop x region pair below into a scenario YAML in cropbench/scenarios/pairs/. A scenario is a pair
+# plus a start year: maize_us_ne_2012.
+#
+# Prices are USD per kg dry matter of the harvested organ (TWSO), 2023 farm prices where available:
+#   price / (kg per unit) / (kg dry matter per kg at standard moisture).
+#   `zone` in a region picks the price; `default` is the US price and also stands in for countries
+#   where we have no local price.
+# Sources:
+#   [NASS]  USDA NASS, Crop Values 2023 Summary (Feb 2024), US average
+#   [AUK]   Defra, Agriculture in the United Kingdom 2023, chapter 7; 1.243 USD/GBP
+#   [MSP]   India's minimum support prices, kharif 2023-24 and rabi 2024-25; 82.6 INR/USD
+#   [INS]   INS Niger, Zinder 2023 annual price bulletin; 606 XOF/USD
+#   [RVO]   Netherlands, N application standards 2023 (table 2, clay)
+#   [NVZ]   England, N-max limits in nitrate vulnerable zones (gov.uk)
+#   [DUV]   Germany, Duengeverordnung annex 4 table 2: N requirement, used as the season limit. Also
+#           stands in for the other EU countries and Ukraine.
+#   placeholder: our estimate, to be checked
+# Fertilizer costs 10 x the crop price per kg N (CropGym's beta = 10) in every scenario.
+#
+# Practice (a crop's default, or a region's own): `n` is a list of [when, kg N/ha]; `water` is
+# [first week, times, every n weeks, cm]. `when` is weeks after sowing or an "mm-dd" date.
+
+crops:
+  wheat:
+    label: winter wheat
+    variety: Winter_wheat_105
+    price: {default: 0.296, eu: 0.28}      # US season average 2023/24, 6.96 USD/bu; NL: FAOSTAT 2023, as wheat_nl_2016
+    max_n: {default: 150, eu: 230, uk: 220}  # placeholder; [DUV]; [NVZ]
+    n: [["02-01", 60], ["03-01", 60], ["04-01", 60]]
+  barley:
+    label: spring barley
+    variety: Spring_barley_301
+    price: {default: 0.253, us: 0.401}     # [AUK] feed barley 175 GBP/t, 14 % moisture; [NASS] 7.50 USD/bu
+    max_n: {default: 140, nl: 80, uk: 150}  # [DUV]; [RVO]; [NVZ]
+    n: [[1, 60], [6, 60]]
+  maize:
+    label: grain maize
+    variety: Grain_maize_203
+    price: {default: 0.212}                # US season average 2023/24, 4.55 USD/bu, 15.5 % moisture
+    max_n: {default: 200, us: 250}         # [DUV]; placeholder
+    n: [[1, 90], [7, 90]]
+  soybean:
+    label: soybean
+    variety: Soybean_902
+    price: {default: 0.524}                # US season average 2023/24, 12.40 USD/bu, 13 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend no N
+    n: []
+  potato:
+    label: ware potato
+    variety: Fontane
+    price: {default: 1.03, us: 1.344}      # placeholder, as potato_nl_2018; [NASS] 12.80 USD/cwt, 21 % dry matter
+    max_n: {default: 180, us: 250}         # [DUV]; placeholder
+    n: [[1, 90], [9, 90]]
+  sugarbeet:
+    label: sugar beet
+    variety: Sugarbeet_601
+    price: {default: 0.254, us: 0.306}     # [AUK] 48 GBP/t, 23.5 % dry matter; [NASS] 65.20 USD/ton (2022)
+    max_n: {default: 170, nl: 150, uk: 120}  # [DUV]; [RVO]; [NVZ]
+    n: [[1, 60], [6, 60]]
+  rapeseed:
+    label: winter oilseed rape
+    variety: Oilseed_rape_1003
+    price: {default: 0.544}                # [AUK] 398 GBP/t, 9 % moisture
+    max_n: {default: 200, nl: 205, uk: 250}  # [DUV]; [RVO]; [NVZ]
+    n: [["02-15", 60], ["03-15", 60], ["04-10", 60]]
+  fababean:
+    label: faba bean
+    variety: Faba_bean_801
+    price: {default: 0.327}                # [AUK] value / volume = 226 GBP/t, 14 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend no N
+    n: []
+  sunflower:
+    label: sunflower
+    variety: Sunflower_1101
+    price: {default: 0.485}                # [NASS] 19.80 USD/cwt, 10 % moisture
+    max_n: {default: 120}                  # [DUV]
+    n: [[1, 60]]
+  rice:
+    label: rice
+    variety: Rice_501                      # the other varieties tried (IR72, IR8, IR64) don't grow in this setup
+    price: {default: 0.466}                # [NASS] 18.40 USD/cwt, 13 % moisture
+    max_n: {default: 150}                  # placeholder
+    n: [[1, 60], [5, 30], [9, 30]]
+  cotton:
+    label: cotton
+    variety: Cotton_VanHeemst_1988
+    price: {default: 0.867}                # [NASS] lint 0.736 USD/lb and seed 225 USD/ton at 40 % lint, 8 % moisture
+    max_n: {default: 200}                  # placeholder
+    n: [[2, 60], [8, 60]]
+  sorghum:
+    label: grain sorghum
+    variety: Sorghum_VanHeemst_1988
+    price: {default: 0.220, in: 0.437}     # [NASS] 8.65 USD/cwt, 13.5 % moisture; [MSP] 3,180 INR per 100 kg
+    max_n: {default: 150}                  # placeholder
+    n: [[1, 60], [5, 30]]
+  millet:
+    label: pearl millet
+    variety: Millet_VanHeemst_1988
+    price: {default: 0.37}                 # placeholder, as millet_niger_2023
+    max_n: {default: 60}                   # placeholder
+    n: [[3, 20]]
+  cowpea:
+    label: cowpea
+    variety: Cowpea_VanHeemst_1988
+    price: {default: 0.56}                 # [INS] 30,550 XOF per 100 kg, 10 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend little or no N
+    n: []
+  groundnut:
+    label: groundnut
+    variety: Groundnut_VanHeemst_1988
+    price: {default: 0.64, in: 0.83}       # [NASS] 0.270 USD/lb in shell, 7 % moisture; [MSP] 6,377 INR per 100 kg
+    max_n: {default: 60}                   # placeholder: guides recommend little or no N
+    n: []
+  chickpea:
+    label: chickpea
+    variety: Chickpea_VanHeemst_1988
+    price: {default: 0.73}                 # [MSP] gram, 5,440 INR per 100 kg, 10 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend little or no N
+    n: []
+  pigeonpea:
+    label: pigeon pea
+    variety: Pigeonpea_VanHeemst_1988
+    price: {default: 0.94}                 # [MSP] tur, 7,000 INR per 100 kg, 10 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend little or no N
+    n: []
+  mungbean:
+    label: mung bean
+    variety: Mungbean_VanHeemst_1988
+    price: {default: 1.15}                 # [MSP] moong, 8,558 INR per 100 kg, 10 % moisture
+    max_n: {default: 60}                   # placeholder: guides recommend little or no N
+    n: []
+
+# Per region: location (NASA POWER weather), water price in USD per cm (all placeholders; 7.5 is
+# about 7.5 USD per acre-inch of pumping), action levels where they differ from the default
+# (irrigation 0.5 / 1 / 2 cm, N 30 / 60 / 90 kg/ha), and per crop the usual sowing date ("mm-dd").
+# `skip_years`: start years with gaps in the NASA POWER data.
+# `same_as`: the pair is one of the hand-written scenarios, which stays the only definition.
+regions:
+  nl:
+    place: Wageningen (NL)
+    at: [51.97, 5.67]
+    zone: eu
+    water_price: 25
+    crops:
+      wheat: {same_as: wheat_nl_2016}
+      potato: {same_as: potato_nl_2018, place: Lelystad (NL), at: [52.52, 5.47]}
+      barley: {sow: "03-15", n: [[1, 60]]}
+      sugarbeet: {sow: "04-05"}
+      rapeseed: {sow: "09-01"}
+  uk:
+    place: Rothamsted (UK)
+    at: [51.81, -0.36]
+    zone: eu
+    water_price: 25
+    crops:
+      wheat: {sow: "10-05"}
+      barley: {sow: "03-10"}
+      rapeseed: {sow: "08-25"}
+      fababean: {sow: "03-05"}
+  fr:
+    place: Chartres (FR)
+    at: [48.10, 1.70]
+    zone: eu
+    water_price: 25
+    crops:
+      wheat: {sow: "10-20"}
+      barley: {sow: "03-01"}
+      maize: {sow: "04-20", water: [9, 5, 2, 2]}
+      rapeseed: {sow: "09-01"}
+  de:
+    place: Magdeburg (DE)
+    at: [52.10, 11.60]
+    zone: eu
+    water_price: 25
+    crops:
+      wheat: {sow: "10-05"}
+      rapeseed: {sow: "08-25"}
+      sugarbeet: {sow: "04-05"}
+  pl:
+    place: Poznan (PL)
+    at: [52.40, 16.90]
+    zone: eu
+    water_price: 25
+    crops:
+      wheat: {sow: "09-25"}
+      rapeseed: {sow: "08-25"}
+      potato: {sow: "04-25"}
+  ua:
+    place: Poltava (UA)
+    skip_years: [1989, 1990, 1993]
+    at: [49.60, 34.50]
+    zone: eu
+    water_price: 7.5
+    crops:
+      wheat: {sow: "09-20", skip_years: [1988, 1989, 1992]}
+      maize: {sow: "05-01"}
+      sunflower: {sow: "05-01"}
+  es:
+    place: Cordoba (ES)
+    at: [37.90, -4.80]
+    zone: eu
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      wheat: {sow: "11-20"}
+      sunflower: {sow: "03-15"}
+      cotton: {sow: "04-20", water: [4, 16, 1, 4]}
+  it:
+    place: Vercelli (IT)
+    at: [45.20, 8.60]
+    zone: eu
+    water_price: 7.5
+    crops:
+      maize: {sow: "04-10", water: [8, 10, 1, 2]}
+      soybean: {sow: "05-01", water: [8, 5, 2, 2]}
+      rice: {sow: "05-01", water: [2, 16, 1, 2]}
+  us_ne:
+    place: Clay Center (US-NE)
+    at: [40.58, -98.13]
+    zone: us
+    water_price: 7.5
+    crops:
+      maize: {same_as: maize_us_ne_2022}
+      soybean: {sow: "05-10", water: [9, 5, 2, 2]}
+      sorghum: {sow: "05-25"}
+  us_ia:
+    place: Ames (US-IA)
+    at: [42.02, -93.77]
+    zone: us
+    water_price: 7.5
+    crops:
+      soybean: {same_as: soybean_us_ia_2023}
+      maize: {sow: "04-25"}
+  us_ks:
+    place: Hays (US-KS)
+    at: [38.85, -99.34]
+    zone: us
+    water_price: 7.5
+    crops:
+      wheat: {same_as: wheat_us_ks_2022}
+      maize: {sow: "04-25", water: [7, 11, 1, 2]}
+      sorghum: {sow: "05-25", n: [[1, 60]]}
+  us_tx:
+    place: Lubbock (US-TX)
+    at: [33.60, -101.90]
+    zone: us
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      cotton: {sow: "05-10", water: [4, 14, 1, 4]}
+      sorghum: {sow: "05-20", water: [1, 10, 1, 4]}
+      wheat: {sow: "09-20", n: [[1, 30], ["03-01", 30]]}
+  us_nd:
+    place: Fargo (US-ND)
+    skip_years: [1988, 1991]
+    at: [46.90, -96.80]
+    zone: us
+    water_price: 7.5
+    crops:
+      sugarbeet: {sow: "05-01"}
+      soybean: {sow: "05-15"}
+      sunflower: {sow: "05-20"}
+  us_id:
+    place: Twin Falls (US-ID)
+    skip_years: [1988]
+    at: [42.60, -114.50]
+    zone: us
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      potato: {sow: "04-20", water: [5, 14, 1, 4]}
+      sugarbeet: {sow: "04-10", water: [6, 18, 1, 4]}
+      barley: {sow: "04-01", water: [5, 9, 1, 4]}
+  br_mt:
+    place: Sorriso (BR-MT)
+    at: [-12.60, -55.70]
+    zone: default
+    water_price: 7.5
+    crops:
+      soybean: {sow: "10-10"}
+      maize: {sow: "02-01", n: [[1, 30], [5, 60]]}
+      cotton: {sow: "01-15"}
+  ar:
+    place: Pergamino (AR)
+    at: [-33.90, -60.60]
+    zone: default
+    water_price: 7.5
+    crops:
+      soybean: {sow: "11-10"}
+      maize: {sow: "10-01"}
+      wheat: {sow: "06-15", n: [[1, 60], [9, 30]]}
+  in_pb:
+    place: Bathinda (IN-PB)
+    at: [30.20, 75.00]
+    zone: in
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      cotton: {sow: "05-05", water: [1, 18, 1, 6]}
+  in_tg:
+    place: Hyderabad (IN-TG)
+    at: [17.50, 78.30]
+    zone: in
+    water_price: 7.5
+    crops:
+      sorghum: {sow: "06-20"}
+      pigeonpea: {sow: "06-20"}
+      chickpea: {sow: "10-20"}
+      groundnut: {sow: "06-25"}
+  cn_hb:
+    place: Hengshui (CN-HB)
+    at: [37.30, 116.60]
+    zone: default
+    water_price: 7.5
+    crops:
+      wheat: {sow: "10-10", n: [[1, 60], ["03-20", 60]], water: [22, 4, 2, 2]}
+      maize: {sow: "06-15"}
+  ph:
+    place: Los Banos (PH)
+    at: [14.20, 121.25]
+    zone: default
+    water_price: 7.5
+    crops:
+      rice: {sow: "01-05", water: [2, 12, 1, 2]}
+      mungbean: {sow: "02-01"}
+  niger:
+    place: Sadore (Niger)
+    at: [13.24, 2.28]
+    zone: default
+    water_price: 0
+    irrigation: []                         # none, as millet_niger_2023
+    fertilizer: [10, 20, 40]
+    crops:
+      millet: {same_as: millet_niger_2023}
+      cowpea: {sow: "06-25"}
+  ng:
+    place: Kano (NG)
+    at: [12.00, 8.50]
+    zone: default
+    water_price: 7.5
+    fertilizer: [10, 20, 40]
+    crops:
+      sorghum: {sow: "06-10", n: [[2, 20], [6, 20]]}
+      groundnut: {sow: "06-10"}
+      millet: {sow: "06-10"}
+      maize: {sow: "06-10", n: [[2, 40], [6, 40]]}
+  ke:
+    place: Kitale (KE)
+    at: [1.00, 35.00]
+    zone: default
+    water_price: 7.5
+    fertilizer: [10, 20, 40]
+    crops:
+      maize: {sow: "03-25", n: [[1, 20], [6, 40]]}
+  za:
+    place: Welkom (ZA)
+    at: [-28.00, 27.00]
+    zone: default
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      maize: {sow: "11-01", n: [[1, 60], [6, 30]]}
+      sunflower: {sow: "11-20", n: [[1, 30]]}
+      wheat: {sow: "06-01", n: [[1, 30]]}
+  au_nsw:
+    place: Narrabri (AU-NSW)
+    at: [-30.30, 149.80]
+    zone: default
+    water_price: 7.5
+    irrigation: [2, 4, 6]
+    crops:
+      cotton: {sow: "10-10", water: [5, 8, 2, 6]}
+      wheat: {sow: "05-25", n: [[1, 60]]}
+      chickpea: {sow: "05-25"}
+      sorghum: {sow: "10-15", n: [[1, 60]]}
+  au_wa:
+    place: Merredin (AU-WA)
+    at: [-31.50, 118.30]
+    zone: default
+    water_price: 7.5
+    crops:
+      wheat: {sow: "05-15", n: [[1, 30], [7, 30]]}
+      barley: {label: barley, sow: "05-20", n: [[1, 30], [7, 30]]}
+
+# Which scenarios are for training and which for testing (cropbench/splits/test.json is drawn from
+# this once and then frozen). Test years are never trained on; 2014 is left out because seasons that
+# start in 2014 run into 2015.
+split:
+  train_years: [1984, 2013]
+  test_years: [2015, 2024]
+  held_out_crops: [rice, chickpea, sunflower]
+  held_out_regions: [ar, pl, us_id, ng]

@@ -33,6 +33,7 @@ from wofost_gym import WofostEnv, load_config  # noqa: E402
 
 from cropbench.agents import Agent  # noqa: E402
 from cropbench.baseline import NoInputsReward  # noqa: E402
+from cropbench.catalog import resolve  # noqa: E402
 from cropbench.run import run_episode  # noqa: E402
 
 HORIZON = 60  # weeks; the season ends by the calendar before this (52/53 weeks)
@@ -184,11 +185,10 @@ def main(argv=None):
     ap.add_argument("--out", default=None, help="default: results/<scenario>/best_known.json")
     a = ap.parse_args(argv)
 
-    scenario = Path(a.scenario)
-    year = a.year if a.year is not None else int(scenario.stem.rsplit("_", 1)[-1])
+    sid, scenario, year = resolve(a.scenario, a.year)
     env = WofostEnv(load_config(scenario, overrides=[f"n_envs={a.pop}", f"device={a.device}"]))
     n_actions = len(env.action_names)
-    print(f"{scenario.stem}: {a.pop} schedules x {a.generations} generations x {len(a.seeds)} seeds on {a.device}, "
+    print(f"{sid}: {a.pop} schedules x {a.generations} generations x {len(a.seeds)} seeds on {a.device}, "
           f"{n_actions} actions/week")
 
     t0 = time.time()
@@ -208,17 +208,17 @@ def main(argv=None):
     assert abs(replay["total_reward"] - best["score"]) < 1.0, (replay["total_reward"], best["score"])
 
     result = {
-        "scenario": scenario.stem, "agent": "best_known", **replay,
+        "scenario": sid, "agent": "best_known", **replay,
         "search": {"method": "cross-entropy over open-loop schedules: planting week, harvest week, one input action per week", "device": a.device, "pop": a.pop,
                    "generations": a.generations, "elite_frac": a.elite_frac, "smoothing": a.smoothing,
                    "seconds": round(search_s, 1), "per_seed": [{k: r[k] for k in ("seed", "score")} for r in runs],
                    "one_opt": polish_steps, "runs": runs},
     }
-    out = Path(a.out) if a.out else ROOT / "results" / scenario.stem / "best_known.json"
+    out = Path(a.out) if a.out else ROOT / "results" / sid / "best_known.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))
 
-    print(f"\nbest known on {scenario.stem}: yield {replay['final_yield_kg_ha']:,.0f} kg/ha, "
+    print(f"\nbest known on {sid}: yield {replay['final_yield_kg_ha']:,.0f} kg/ha, "
           f"reward {replay['total_reward']:,.2f} USD/ha  (seeds: {[r['score'] for r in runs]}, 1-opt steps {len(polish_steps) - 1}, {search_s:.0f}s)")
     for w in replay["weeks"]:
         if w["action"] != "noop":

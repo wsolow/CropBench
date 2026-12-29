@@ -41,7 +41,9 @@ Rules: {rules}
 
 Reply with the action name only, on its own line, nothing else."""
 
-PRODUCT = {"potato": ("tuber", "tubers")}  # TWSO is the storage organs: grain for cereals and soybean, tubers for potato
+# TWSO is the storage organs: grain, unless listed here
+PRODUCT = {"potato": ("tuber", "tubers"), "sugarbeet": ("root", "roots"), "cotton": ("seed cotton", "seed cotton"),
+           "groundnut": ("pod", "pods"), "rapeseed": ("seed", "seeds"), "sunflower": ("seed", "seeds")}
 
 
 def scenario_prompt(scenario: Path, env) -> dict:

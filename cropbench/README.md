@@ -5,8 +5,10 @@ on one scenario for one season.
 
 - `scenarios/`: one YAML per scenario. A scenario is a `wofost_gym` config for a single field with
   weekly decisions and 2023 prices as reward weights, so the season reward is USD per hectare.
-  Nine so far: winter wheat in the Netherlands (the default and three variants that add the N
-  penalties one at a time) and five other crops and regions (see "More crops and regions").
+  Nine are written by hand: winter wheat in the Netherlands (the default and three variants that add
+  the N penalties one at a time) and five other crops and regions (see "More crops and regions").
+- `catalog.yaml`, `catalog.py`: the full set, 3,098 scenarios from 76 crop and region pairs, with a
+  training split and a frozen test set of 100 (see "The scenario set").
 - `agents/`: `do_nothing` (the floor: sows in the scenario's standard window, then leaves the crop
   alone with no N, no water and no harvest, like WOFOSTGym's default envs where the calendar
   sows), `standard_practice` (the region's usual schedule, the reference score of 1.0) and `llm`
@@ -212,6 +214,41 @@ Standard practice doesn't beat doing nothing on soybean (no N, so it's the same 
 (the 20 kg N dose doesn't change the yield), so the site leaves the ratio blank there. On Kansas
 wheat the crop fails either way. The seeds agreed within 1 %, except millet (779 / 858 / 858);
 single-week changes then added up to 115 USD (potato).
+
+## The scenario set
+
+`catalog.yaml` lists 18 crops and 26 regions, combined into 76 pairs such as `maize_fr`. A scenario
+is a pair plus the year its season starts in: `maize_fr_2009`. With weather from 1984 on, that makes
+3,098 scenarios. Every command that takes `--scenario` accepts such an id:
+
+```bash
+python -m cropbench.catalog --list          # the pairs
+python -m cropbench.catalog --ids test      # the 100 test scenarios
+python -m cropbench.run --scenario rice_it_2009 --agent standard_practice
+python -m cropbench.catalog --write         # regenerate the pair files after editing catalog.yaml
+```
+
+| split | scenarios | what is in it |
+|---|---|---|
+| training | 1,640 | start years 1984 to 2013, without the held-out crops and regions |
+| test: seen pairs | 60 | crops and regions from training, in start years 2015 to 2024 |
+| test: held-out regions | 20 | Argentina, Poland, Idaho and Nigeria, in no training scenario |
+| test: held-out crops | 20 | rice, chickpea and sunflower, in no training scenario |
+
+The test set is frozen in `splits/test.json`. It covers all 76 pairs and includes the six hand-written
+scenarios with the full N penalties. The remaining scenarios are in neither split: start year 2014,
+the other test years, and the held-out crops and regions in training years.
+
+- **Rules** are the same as in `wheat_nl_2016`: N costs 10 x the crop price, a season N limit,
+  WOFOSTGym's soil N model and runoff penalty, the default soil, and the crop ends at maturity.
+- **Checked in every year:** each pair was run with standard practice and with no inputs in all its
+  years. The crop reaches maturity in at least 9 years out of 10 in every pair.
+- **Missing years:** NASA POWER has gaps around 1988 to 1993 for Ukraine, North Dakota and Idaho.
+  Those years are left out (`skip_years`).
+- **Still estimates:** all water prices, several N limits and the potato and millet prices.
+  `catalog.yaml` gives the source of each number or marks it as a placeholder.
+- **One variety per crop**, a WOFOST calibration that is not tuned to each region. So compare agents
+  within a scenario, not yields between regions.
 
 ## Best-known schedule
 

@@ -6,8 +6,9 @@ Usage (from the repository root)::
     python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent do_nothing
     python -m cropbench.run --scenario cropbench/scenarios/wheat_nl_2016.yaml --agent llm --model nvidia/nvidia/nemotron-3.5-super-vl
 
-The scenario is a wofost_gym YAML config (one field, weekly steps, prices as reward weights). The
-season's year comes from ``--year`` (default: the scenario's file name suffix, e.g. 2016). The log
+The scenario is an id such as ``rice_it_2009`` (crop, region and start year; see cropbench/catalog.py)
+or a wofost_gym YAML config (one field, weekly steps, prices as reward weights). ``--year`` overrides
+the year in the name. The log
 goes to ``results/<scenario>/<agent>.json`` (``llm_<model>.json`` for LLM runs): one entry per week
 with date, observation, action and reward (plus prompt and reply for LLM runs), and the season
 total, which is the score in USD per hectare. Each week also gets ``reward_vs_no_inputs``, the
@@ -32,6 +33,7 @@ from wofost_gym import WofostEnv, load_config  # noqa: E402
 
 from cropbench.agents import AGENTS, practice_for  # noqa: E402
 from cropbench.baseline import NoInputsReward  # noqa: E402
+from cropbench.catalog import resolve  # noqa: E402
 
 
 def run_episode(env: WofostEnv, agent, year: int, vs: NoInputsReward | None = None) -> dict:
@@ -71,7 +73,7 @@ def run_episode(env: WofostEnv, agent, year: int, vs: NoInputsReward | None = No
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenario", required=True, help="scenario YAML (wofost_gym config)")
+    ap.add_argument("--scenario", required=True, help="scenario id (maize_us_ne_2012, see cropbench.catalog) or YAML path")
     ap.add_argument("--agent", required=True, choices=sorted(AGENTS))
     ap.add_argument("--year", type=int, default=None, help="campaign start year; default: from the scenario name")
     ap.add_argument("--model", default=None, help="llm: model id at the endpoint")
@@ -79,8 +81,7 @@ def main(argv=None):
     ap.add_argument("--out", default=None, help="default: results/<scenario>/<agent>.json")
     a = ap.parse_args(argv)
 
-    scenario = Path(a.scenario)
-    year = a.year if a.year is not None else int(scenario.stem.rsplit("_", 1)[-1])
+    sid, scenario, year = resolve(a.scenario, a.year)
     env = WofostEnv(load_config(scenario))
     assert env.num_envs == 1, "a scenario is one field"
     if a.agent == "llm":
@@ -91,13 +92,13 @@ def main(argv=None):
         agent, tag = AGENTS[a.agent](practice_for(scenario)), a.agent
     vs = NoInputsReward(scenario, env.cfg.reward.yield_weight)
     result = run_episode(env, agent, year, vs)
-    result = {"scenario": scenario.stem, "agent": tag, **({"model": a.model} if a.model else {}), **result}
+    result = {"scenario": sid, "agent": tag, **({"model": a.model} if a.model else {}), **result}
 
-    out = Path(a.out) if a.out else ROOT / "results" / scenario.stem / f"{tag}.json"
+    out = Path(a.out) if a.out else ROOT / "results" / sid / f"{tag}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1))
     acted = [w for w in result["weeks"] if w["action"] != "noop"]
-    print(f"{tag} on {scenario.stem}: {len(result['weeks'])} weeks, yield {result['final_yield_kg_ha']:,.0f} kg/ha, "
+    print(f"{tag} on {sid}: {len(result['weeks'])} weeks, yield {result['final_yield_kg_ha']:,.0f} kg/ha, "
           f"reward {result['total_reward']:,.2f} USD/ha, "
           f"vs no inputs {result['total_reward_vs_no_inputs']:,.2f}")
     for w in acted:

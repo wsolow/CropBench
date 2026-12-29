@@ -1,0 +1,3 @@
+# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, profit reward with N penalties.
+# Any start year of wheat_nl_2016.yaml.
+extends: ../wheat_nl_2016.yaml
