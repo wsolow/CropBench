@@ -35,7 +35,7 @@
     const phaMin = Math.min(...pha, 0), phaMax = Math.max(...LB.order.map(a => (LB.agents[a].profit_per_ha_season || 0) + (LB.agents[a].profit_per_ha_season_sd || 0)), 1);
     const gaps = LB.order.map(a => LB.agents[a].gap_closed).filter(v => v != null);
     const gapMin = Math.max(-1, Math.min(0, ...gaps)), gapMax = Math.max(1.05, ...gaps);
-    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="mean season reward per hectare ± sd across attempt indices">reward / ha (${A.moneyUnit()})</th><th class="num" title="reward / standard-practice reward (do nothing = 0)">ratio</th><th class="num" title="(agent - standard practice) / (best known - standard practice)">gap closed</th><th class="num">total reward</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
+    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="mean season reward per hectare ± sd across attempt indices">reward / ha (${A.moneyUnit()})</th><th class="num" title="(reward - do nothing) / (standard practice - do nothing); blank where standard practice doesn't beat doing nothing">ratio</th><th class="num" title="(agent - standard practice) / (best known - standard practice)">gap closed</th><th class="num">total reward</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
     main.querySelector('tbody').innerHTML = LB.order.map((agent, i) => {
       const a = LB.agents[agent]; const n = Math.max(1, a.n_scenarios);
       const sdNote = a.k > 1 ? `± sd over ${a.k} attempt indices` : 'single attempt';
@@ -108,7 +108,10 @@
       const link = by && A.latestRun(by, d.scenario) ? `<a class="cell-link" href="${A.replayHref(d.scenario, by, by === 'standard_practice' ? 'best_known' : 'standard_practice')}">${A.esc(A.agentName(by))}</a>` : (by ? A.esc(A.agentName(by)) : '–');
       const orc = A.latestRun('best_known', d.scenario);
       const orcCell = d.oracle == null ? '–' : (orc ? `<a class="cell-link" href="${A.replayHref(d.scenario, 'best_known', 'standard_practice')}" title="${A.esc(d.oracle_method || '')}">${A.usd(d.oracle)}</a>` : A.usd(d.oracle)) + ` <small class="muted">(${d.oracle_evals ? d.oracle_evals.toLocaleString('en-US') : '–'})</small>`;
-      const ratio = d.best_known != null && d.standard_practice ? (d.best_known / d.standard_practice).toFixed(2) : '–';
+      // same ratio as the leaderboard: from do nothing, blank if standard practice doesn't beat it
+      const base = d.floor || 0;
+      const ratio = d.best_known != null && d.standard_practice != null && d.standard_practice - base > 1e-6
+        ? ((d.best_known - base) / (d.standard_practice - base)).toFixed(2) : '–';
       return `<tr><td><a href="#card-${d.scenario}" class="mono">${d.scenario}</a></td><td class="num">${money(d.floor)}</td><td class="num">${money(d.standard_practice)}</td><td class="num">${orcCell}</td><td class="num headline">${money(d.best_known)}</td><td>${link}</td><td class="num">${ratio}</td></tr>`;
     }).join('');
   }

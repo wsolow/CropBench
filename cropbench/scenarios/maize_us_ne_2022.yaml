@@ -1,0 +1,42 @@
+# CropBench scenario: irrigated grain maize, Clay Center (US-NE), 2022 season, weekly decisions, profit reward with N penalties.
+#
+# Central Nebraska: hot, dry summers, most maize is irrigated from groundwater (center pivots),
+# so the main decision is water. 2022 was a dry year there. Season 1 Jan .. 31 Dec 2022.
+# Variety Grain_maize_203 (calibrated for central France / northern Italy; there's no US one).
+# Standard practice and the sowing window are in cropbench/agents PRACTICES. Soil is WOFOST's
+# default (medium fine), not the local soil.
+extends: ../../_config/_env_config/default.yaml
+
+n_envs: 1
+device: cpu
+intervention_interval: 7            # one decision per simulated week
+agromanagement: maize203_US_NE.yaml
+weather:
+  latitude: 40.58
+  longitude: -98.13
+
+action:
+  calendar:
+    finish_at_maturity: true        # the crop ends at maturity if not harvested before (grain kept)
+  fertilization:
+    levels: [30.0, 60.0, 90.0]      # kg N/ha
+
+# Reward = USD per hectare. Prices are 2023 values where we have them; placeholders are marked.
+#   maize   0.212 USD/kg DM: USDA NASS season-average farm price 2023/24, 4.55 USD/bu
+#           (25.4 kg at 15.5 % moisture) -> 0.179 USD/kg / 0.845 kg DM per kg. Check.
+#   water   7.5 USD/cm (about 7.5 USD per acre-inch of pumping; placeholder)
+#   N limit 250 kg/ha: upper end of University of Nebraska N recommendations for irrigated
+#           maize (placeholder; Nebraska has no legal cap outside groundwater areas)
+# N penalties as in wheat_nl_2016.yaml: CropGym's beta = 10 (fertilizer_cost = 10 x yield_weight),
+# a season N limit (WOFOSTGym's threshold wrapper, -10,000 USD/kg above it), WOFOSTGym's soil N
+# surface pool and 50 kg/ha soil N ceiling, and its runoff penalty (-100,000 USD/kg).
+reward:
+  yield_var: TWSO
+  yield_weight: 0.212
+  irrigation_cost: 7.5
+  fertilizer_cost: 2.12           # beta 10 x yield_weight
+  max_n: 250.0
+  runoff_penalty: 100000.0
+
+site_overrides:
+  N_SURFACE: 1

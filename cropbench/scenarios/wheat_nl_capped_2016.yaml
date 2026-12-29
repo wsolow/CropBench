@@ -1,0 +1,11 @@
+# CropBench scenario: winter wheat, Wageningen (NL), 2016/17 season, weekly decisions, CropGym N penalty and an N cap.
+#
+# Same as wheat_nl_beta10_2016.yaml (N at 2.80 USD/kg, CropGym's beta = 10) plus a hard season
+# limit on N, as in WOFOSTGym's RewardFertilizationThresholdWrapper: any N applied once the
+# season's total is above 245 kg/ha scores -10,000 USD per kg instead of the week's reward.
+# 245 kg N/ha is the Dutch application standard (gebruiksnorm) for winter wheat on clay.
+# wheat_nl_2016.yaml adds WOFOSTGym's soil N surface pool and runoff penalty on top of this.
+extends: wheat_nl_beta10_2016.yaml
+
+reward:
+  max_n: 245.0

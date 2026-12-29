@@ -106,10 +106,16 @@ class CropCalendarActionConfig:
       only while a crop is in the field. The calendar's ``max_duration`` still ends the crop.
 
     Disabled kinds keep the agromanagement behaviour (sowing on ``crop_start_date``; harvest on
-    ``crop_end_date`` or removal at maturity)."""
+    ``crop_end_date`` or removal at maturity).
+
+    * ``finish_at_maturity`` (with ``harvesting``): the agromanagement still ends the crop (at
+      maturity for ``crop_end_type: maturity``), and the "harvest" action can end it earlier. The
+      grain at that point is kept. Without it a crop left standing keeps growing after maturity
+      for as long as it has green leaves, until ``max_duration``."""
 
     planting: bool = True
     harvesting: bool = True
+    finish_at_maturity: bool = False
 
 
 @dataclass
@@ -131,6 +137,16 @@ class RewardConfig:
     yield_weight: float = 1.0
     irrigation_cost: float = 0.0  # ... minus cost per cm water applied
     fertilizer_cost: float = 0.0  # ... minus cost per kg N (or material) applied
+    # Hard limits, as in WOFOSTGym's RewardFertilizationThresholdWrapper: a step that applies N
+    # (water) once the season's total is above max_n kg/ha (max_irrigation cm) gets
+    # -threshold_penalty * amount instead of its reward. inf = no limit.
+    max_n: float = float("inf")
+    max_irrigation: float = float("inf")
+    threshold_penalty: float = 1e4
+    # As in WOFOSTGym's RewardLimitedRunoffWrapper: a step in which N washes off the surface
+    # gets -runoff_penalty * kg N lost instead of its reward. 0 = off. Needs the surface N pool
+    # (site parameter N_SURFACE: 1), which tracks TOTN_RUNOFF.
+    runoff_penalty: float = 0.0
 
 
 @dataclass

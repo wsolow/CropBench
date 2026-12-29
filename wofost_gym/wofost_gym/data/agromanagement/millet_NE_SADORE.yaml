@@ -1,0 +1,8 @@
+# millet / Millet_VanHeemst_1988, western Niger (CropBench): crop calendar only, 1 Jan .. 31 Dec.
+AgroManagement:
+- 2000-01-01:
+    CropCalendar: {crop_name: millet, variety_name: Millet_VanHeemst_1988, crop_start_date: 2000-06-20, crop_start_type: sowing,
+      crop_end_date: null, crop_end_type: maturity, max_duration: 180}
+    TimedEvents: null
+    StateEvents: null
+- {2000-12-31: null}

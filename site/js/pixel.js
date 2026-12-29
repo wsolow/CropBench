@@ -35,6 +35,7 @@
     soybean: { leaf: [80, 150, 70], flower: [230, 220, 240], ripe: [170, 140, 80], kind: 'bush' },
     rapeseed: { leaf: [70, 140, 70], flower: [250, 220, 50], ripe: [150, 130, 70], kind: 'bush' },
     sunflower: { leaf: [60, 140, 60], flower: [250, 200, 40], ripe: [120, 90, 40], kind: 'tall' },
+    millet: { leaf: [80, 150, 60], flower: [200, 190, 120], ripe: [196, 160, 90], kind: 'tall' },
   };
   const GENERIC = { leaf: [70, 150, 70], flower: [240, 230, 120], ripe: [190, 160, 80], kind: 'bush' };
   A.CROP_COLORS = CROP;

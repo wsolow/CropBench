@@ -156,6 +156,13 @@ class WOFOST81SiteDataProvider_Classic(_GenericSiteDataProvider):
         "NSOILBASE": (0, (0, 100), float),
         "NSOILBASE_FR": (0.025, (0, 100), float),
         "NAVAILI": (None, (0, 250), float),
+        # surface N pool and runoff, WOFOSTGym style (see wofost.soil.n_soil_dynamics); off by default.
+        # Defaults are WOFOSTGym's (env_config/soil/oregon.yaml).
+        "N_SURFACE": (0, {0, 1}, int),
+        "RNABSORPTION": (0.9, [0.0, 1.0], float),
+        "RNSOILMAX": (20.0, [0.0, 1000.0], float),
+        "NMAX": (50.0, [0.0, 10000.0], float),
+        "RNPKRUNOFF": ([0.0, 0.0, 0.01, 0.0, 0.5, 0.05, 1.0, 0.1, 5.0, 0.4], [0.0, 100.0], list),
     }
     _required = ["WAV", "NAVAILI", "CO2"]
 

@@ -23,27 +23,64 @@ from . import Agent, register
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASE_URL = "https://inference-api.nvidia.com/v1"
 
-SYSTEM = """You manage one winter-wheat field at Wageningen, the Netherlands ({model}). You decide once a week.
-Your score is the season's profit in USD per hectare: {yield_price} USD per kg of grain dry matter
-produced, minus {n_price} USD per kg of nitrogen applied and {water_price} USD per cm of irrigation.
-There are no other costs. The season runs from 1 October to 30 September.
+SYSTEM = """You manage one {field} ({model}). You decide once a week.
+Your score is the season's profit in USD per hectare: {yield_price} USD per kg of {product} dry matter
+produced, minus {costs}. There are no other costs. The season runs from {season}.
 
 Each week you see: the date, DVS (crop development stage: no crop = 0 before planting, 0 at
 emergence, 1 at flowering, 2 at maturity), LAI (leaf area index), TAGP (total above-ground biomass,
-kg/ha), TWSO (grain dry matter, kg/ha, this is what you are paid for), SM (root-zone soil moisture,
+kg/ha), TWSO ({product} dry matter, kg/ha, this is what you are paid for), SM (root-zone soil moisture,
 volume fraction), NAVAIL (mineral nitrogen available in the soil, kg/ha), and last week's weather:
 TMIN and TMAX (daily minimum and maximum air temperature, deg C), RAIN (cm/day) and IRRAD (solar
 radiation, J/m2/day).
 
-Actions, exactly one per week:
+Actions, exactly one per week ({units}):
 {actions}
 
-Rules: planting works once per season; a crop that is still standing 330 days after planting is
-ended by the calendar; harvest only works while a crop is in the field, and the grain already
-counted is not lost if you do not harvest. Fertilizer and water applied before planting still cost
-money. Nothing is planted at the start.
+Rules: {rules}
 
 Reply with the action name only, on its own line, nothing else."""
+
+PRODUCT = {"potato": ("tuber", "tubers")}  # TWSO is the storage organs: grain for cereals and soybean, tubers for potato
+
+
+def scenario_prompt(scenario: Path, env) -> dict:
+    """The scenario-specific parts of SYSTEM, from the scenario YAML's header line
+    ("# CropBench scenario: <crop>, <place>, <season>, ..."), its agromanagement file and its reward."""
+    import yaml
+
+    head = scenario.read_text().splitlines()[0].split(":", 1)[-1].split(", ")
+    cfg, rc, cal = env.cfg, env.cfg.reward, env.cfg.action.calendar
+    agro = yaml.safe_load((Path(cfg.data.agromanagement) / cfg.agromanagement).read_text())["AgroManagement"]
+    start, end = next(iter(agro[0])), next(iter(agro[-1]))
+    crop = agro[0][start]["CropCalendar"]
+    product, kept = PRODUCT.get(crop["crop_name"], ("grain", "grain"))
+    is_ = "are" if kept.endswith("s") else "is"
+    names = env.action_names
+    irrigates = any(n.startswith("irrigation") for n in names)
+
+    costs = f"{rc.fertilizer_cost} USD per kg of nitrogen applied"
+    costs += f" and {rc.irrigation_cost} USD per cm of irrigation" if irrigates else " (there is no irrigation)"
+    rules = ["Planting works once per season."]
+    if cal.finish_at_maturity:
+        rules.append(f"A crop not harvested by maturity ends there, and the {kept} {is_} kept.")
+    else:
+        rules.append(f"A crop that is still standing {crop['max_duration']} days after planting is ended by the calendar.")
+    rules.append(f"Harvest only works while a crop is in the field, and the {kept} already counted {is_} not lost if you do not harvest.")
+    rules.append("Fertilizer and water applied before planting still cost money. Nothing is planted at the start.")
+    if rc.max_n != float("inf"):
+        rules.append(f"Nitrogen limit: in a week where an application takes the season's total N over {rc.max_n:g} kg/ha, the reward "
+                     f"is -{rc.threshold_penalty:,.0f} USD per kg applied that week, instead of the normal one.")
+    if irrigates and rc.max_irrigation != float("inf"):
+        rules.append(f"Water limit: in a week where irrigation takes the season's total over {rc.max_irrigation:g} cm, the reward "
+                     f"is -{rc.threshold_penalty:,.0f} USD per cm applied that week, instead of the normal one.")
+    if rc.runoff_penalty > 0:
+        rules.append("Fertilizer lands on the soil surface first and heavy rain can wash it off: a week in which N runs off "
+                     f"scores -{rc.runoff_penalty:,.0f} USD per kg of N lost instead of its reward.")
+    return {"field": f"{head[0].strip()} field at {head[1].strip()}" if len(head) > 1 else "field",
+            "units": "irrigation in cm, fertilization in kg N/ha" if irrigates else "fertilization in kg N/ha",
+            "product": product, "costs": costs, "season": f"{start:%-d %B} to {end:%-d %B}",
+            "rules": " ".join(rules)}
 
 
 def load_dotenv(path: Path = ROOT / ".env") -> None:
@@ -60,7 +97,7 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
 class LLM(Agent):
     name = "llm"
 
-    def __init__(self, model: str, base_url: str | None = None, api_key_env: str | None = None,
+    def __init__(self, model: str, scenario: Path, base_url: str | None = None, api_key_env: str | None = None,
                  temperature: float = 0.0, max_tokens: int = 8000):
         from openai import OpenAI
 
@@ -77,6 +114,7 @@ class LLM(Agent):
             key = alt
         self.client = OpenAI(base_url=base_url, api_key=key, timeout=600, max_retries=3)
         self.model, self.temperature, self.max_tokens = model, temperature, max_tokens
+        self.scenario = Path(scenario)
         self.usage = {"input_tokens": 0, "output_tokens": 0, "requests": 0, "invalid_replies": 0}
 
     def reset(self):
@@ -88,8 +126,8 @@ class LLM(Agent):
         names = env.action_names
         if self.week == 0:
             rc = env.cfg.reward
-            self.system = SYSTEM.format(model=env.cfg.model_config, yield_price=rc.yield_weight, n_price=rc.fertilizer_cost,
-                                        water_price=rc.irrigation_cost, actions="\n".join(f"- {n}" for n in names))
+            self.system = SYSTEM.format(model=env.cfg.model_config, yield_price=rc.yield_weight,
+                                        actions="\n".join(f"- {n}" for n in names), **scenario_prompt(self.scenario, env))
         vars_ = [v.name for v in env.cfg.observation.variables]
         obs_txt = ", ".join(f"{n} {float(x):.3g}" for n, x in zip(vars_, obs))
         done = ", ".join(self.history) if self.history else "nothing yet"
