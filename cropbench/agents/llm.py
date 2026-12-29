@@ -41,7 +41,9 @@ Rules: {rules}
 
 Reply with the action name only, on its own line, nothing else."""
 
-PRODUCT = {"potato": ("tuber", "tubers")}  # TWSO is the storage organs: grain for cereals and soybean, tubers for potato
+# TWSO is the storage organs: grain, unless listed here
+PRODUCT = {"potato": ("tuber", "tubers"), "sugarbeet": ("root", "roots"), "cotton": ("seed cotton", "seed cotton"),
+           "groundnut": ("pod", "pods"), "rapeseed": ("seed", "seeds"), "sunflower": ("seed", "seeds")}
 
 
 def scenario_prompt(scenario: Path, env) -> dict:
@@ -98,7 +100,7 @@ class LLM(Agent):
     name = "llm"
 
     def __init__(self, model: str, scenario: Path, base_url: str | None = None, api_key_env: str | None = None,
-                 temperature: float = 0.0, max_tokens: int = 8000):
+                 temperature: float | None = 0.0, max_tokens: int = 8000):
         from openai import OpenAI
 
         load_dotenv()
@@ -132,9 +134,7 @@ class LLM(Agent):
         obs_txt = ", ".join(f"{n} {float(x):.3g}" for n, x in zip(vars_, obs))
         done = ", ".join(self.history) if self.history else "nothing yet"
         user = f"Week {self.week}, {date.isoformat()} ({date.strftime('%A')}).\nObservation: {obs_txt}.\nActions so far: {done}.\nYour action for this week?"
-        r = self.client.chat.completions.create(
-            model=self.model, temperature=self.temperature, max_tokens=self.max_tokens,
-            messages=[{"role": "system", "content": self.system}, {"role": "user", "content": user}])
+        r = self.complete([{"role": "system", "content": self.system}, {"role": "user", "content": user}])
         reply = (r.choices[0].message.content or "").strip()
         if r.usage:
             self.usage["input_tokens"] += r.usage.prompt_tokens or 0
@@ -149,6 +149,19 @@ class LLM(Agent):
         self.last_info = {"prompt": user, "reply": reply, "valid": valid}
         self.week += 1
         return a
+
+    def complete(self, messages: list[dict]):
+        """One chat completion. Some models (Claude Opus 5.5) reject a temperature: they run at their default."""
+        from openai import BadRequestError
+
+        kw = {} if self.temperature is None else {"temperature": self.temperature}
+        try:
+            return self.client.chat.completions.create(model=self.model, max_tokens=self.max_tokens, messages=messages, **kw)
+        except BadRequestError as e:
+            if not kw or "temperature" not in str(e):
+                raise
+            self.temperature = None
+            return self.complete(messages)
 
     @staticmethod
     def parse(reply: str, names: list[str]) -> tuple[int, bool]:

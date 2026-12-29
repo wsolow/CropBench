@@ -1,0 +1,3 @@
+# CropBench scenario: irrigated grain maize, Clay Center (US-NE), 2022 season, weekly decisions, profit reward with N penalties.
+# Any start year of maize_us_ne_2022.yaml.
+extends: ../maize_us_ne_2022.yaml

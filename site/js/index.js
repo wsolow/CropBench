@@ -7,7 +7,7 @@
   const IDX = A.index();
   const LB = IDX.leaderboard;
   const SC = Object.fromEntries(IDX.scenarios.map(s => [s.id, s]));
-  document.getElementById('formula').textContent = `${IDX.formula.headline}. ${IDX.formula.sp}.`;
+  document.getElementById('formula').textContent = `${IDX.formula.headline}. ${IDX.formula.score}.`;
   document.getElementById('generated').textContent = (IDX.generated || '').replace('T', ' ');
   const ranked = LB.order.filter(a => !LB.agents[a].is_baseline).concat(LB.order.filter(a => LB.agents[a].is_baseline));
   const modelHref = a => `model.html?agent=${encodeURIComponent(a)}`;
@@ -30,21 +30,16 @@
   }
   function renderMain() {
     const main = document.getElementById('lb-main');
-    const sp = LB.order.map(a => LB.agents[a].sp_score).filter(v => v != null), pha = LB.order.map(a => LB.agents[a].profit_per_ha_season).filter(v => v != null);
-    const spMin = Math.min(...sp, 0), spMax = Math.max(...LB.order.map(a => (LB.agents[a].sp_score || 0) + (LB.agents[a].sp_score_sd || 0)), 1.2);
-    const phaMin = Math.min(...pha, 0), phaMax = Math.max(...LB.order.map(a => (LB.agents[a].profit_per_ha_season || 0) + (LB.agents[a].profit_per_ha_season_sd || 0)), 1);
-    const gaps = LB.order.map(a => LB.agents[a].gap_closed).filter(v => v != null);
-    const gapMin = Math.max(-1, Math.min(0, ...gaps)), gapMax = Math.max(1.05, ...gaps);
-    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="mean season reward per hectare ± sd across attempt indices">reward / ha (${A.moneyUnit()})</th><th class="num" title="(reward - do nothing) / (standard practice - do nothing); blank where standard practice doesn't beat doing nothing">ratio</th><th class="num" title="(agent - standard practice) / (best known - standard practice)">gap closed</th><th class="num">total reward</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
+    const sp = LB.order.map(a => LB.agents[a].score).filter(v => v != null);
+    const spMin = Math.min(...sp, 0), spMax = Math.max(...LB.order.map(a => (LB.agents[a].score || 0) + (LB.agents[a].score_sd || 0)), 1.2);
+    main.querySelector('thead').innerHTML = `<tr><th class="rank-col">#</th><th class="agent-col">agent</th><th class="num" title="(reward - do nothing) / (best known - do nothing), at least 0">score</th><th class="num" title="scenarios where the agent earned more than a crop with no inputs">beats doing nothing</th><th class="num" title="scenarios where the run went over the season N limit or lost N to runoff">broke N limit / runoff</th><th class="num">scenarios</th><th class="num">attempts</th><th class="num">requests / ep</th><th class="num">tokens in / out per ep</th></tr>`;
     main.querySelector('tbody').innerHTML = LB.order.map((agent, i) => {
       const a = LB.agents[agent]; const n = Math.max(1, a.n_scenarios);
       const sdNote = a.k > 1 ? `± sd over ${a.k} attempt indices` : 'single attempt';
       return `<tr class="${a.is_baseline ? 'baseline' : 'me'}"><td class="rank-col"><span class="rank">${i + 1}</span></td>
         <td class="agent-col"><a class="agent-name" href="${modelHref(agent)}" title="${A.esc(agent)} · model page">${A.esc(A.agentName(agent))}</a>${a.is_baseline ? '<span class="badge">baseline</span>' : `<span class="agent-kind">${A.agentKind(agent)}</span>`}</td>
-        ${barCell(a.profit_per_ha_season, a.profit_per_ha_season_sd, phaMin, phaMax, v => A.usd(v), null, `${A.usd(a.profit_per_ha_season)} per ha, ${sdNote}`)}
-        ${barCell(a.sp_score, a.sp_score_sd, spMin, spMax, v => v.toFixed(2), 1, `ratio ${a.sp_score == null ? '–' : a.sp_score.toFixed(2)}, ${sdNote}; tick = standard practice`)}
-        ${barCell(a.gap_closed == null ? null : Math.max(-1, a.gap_closed), null, gapMin, gapMax, v => v.toFixed(2), 1, `gap closed ${a.gap_closed == null ? '–' : a.gap_closed.toFixed(2)}; tick = best known`)}
-        <td class="num">${money(a.total_profit)}</td><td class="num">${a.n_scenarios}</td><td class="num">${a.attempts}</td>
+        ${barCell(a.score, a.score_sd, spMin, spMax, v => v.toFixed(2), 1, `score ${a.score == null ? '–' : a.score.toFixed(2)}, ${sdNote}; tick = best known`)}
+        <td class="num">${a.beats_nothing}</td><td class="num">${a.n_over_limit} / ${a.n_runoff}</td><td class="num">${a.n_scenarios}</td><td class="num">${a.attempts}</td>
         <td class="num">${Math.round(a.cost.tool_calls / n)}</td><td class="num">${A.fmtTokens(a.cost.input_tokens / n)} / ${A.fmtTokens(a.cost.output_tokens / n)}</td></tr>`;
     }).join('');
   }
@@ -61,8 +56,8 @@
     return `background: rgba(${side > 0 ? '47,143,58' : '217,72,52'},${alpha.toFixed(2)});`;
   }
   function columnShades(sid) {
-    const spRow = LB.agents.standard_practice && LB.agents.standard_practice.rows[sid]; const mid = spRow && spRow.sp_score != null ? spRow.sp_score : 1;
-    const vals = ranked.filter(a => a !== 'do_nothing').map(a => ({ a, v: (LB.agents[a].rows[sid] || {}).sp_score })).filter(x => x.v != null);
+    const spRow = LB.agents.standard_practice && LB.agents.standard_practice.rows[sid]; const mid = spRow && spRow.score != null ? spRow.score : 1;
+    const vals = ranked.filter(a => a !== 'do_nothing').map(a => ({ a, v: (LB.agents[a].rows[sid] || {}).score })).filter(x => x.v != null);
     const above = [...new Set(vals.filter(x => x.v > mid + 1e-9).map(x => x.v))].sort((p, q) => q - p); // dense ranks: ties share
     const below = [...new Set(vals.filter(x => x.v < mid - 1e-9).map(x => x.v))].sort((p, q) => p - q);
     const style = {};
@@ -81,7 +76,7 @@
     const abbrev = id => id.replace(/_/g, ' ');
     const colStats = {};
     for (const s of IDX.scenarios) {
-      const vals = ranked.map(a => ({ a, v: (LB.agents[a].rows[s.id] || {}).sp_score })).filter(x => x.v != null).sort((x, y) => y.v - x.v);
+      const vals = ranked.map(a => ({ a, v: (LB.agents[a].rows[s.id] || {}).score })).filter(x => x.v != null).sort((x, y) => y.v - x.v);
       colStats[s.id] = { rank: Object.fromEntries(vals.map((x, i) => [x.a, i + 1])), n: vals.length, shade: columnShades(s.id) };
     }
     scn.querySelector('thead').innerHTML =
@@ -92,8 +87,8 @@
         const r = a.rows[s.id]; const cs = colStats[s.id];
         if (!r) return '<td class="none">–</td>';
         const other = agent === 'standard_practice' ? 'best_known' : 'standard_practice';
-        const title = `${A.esc(A.agentName(agent))} · ${A.esc(s.title)}\nrank ${cs.rank[agent] || '–'} of ${cs.n} on this scenario\n${A.usd(r.profit)} mean of ${r.n} attempt${r.n > 1 ? 's' : ''}${r.n > 1 ? ` (min ${A.usd(r.min)}, max ${A.usd(r.max)}, sd ${A.usd(r.std || 0)})` : ''}\nratio ${r.sp_score == null ? '–' : r.sp_score.toFixed(2)} · gap closed ${r.gap_closed == null ? '–' : r.gap_closed.toFixed(2)}${r.yield_kg_ha != null ? ` · ${Math.round(r.yield_kg_ha).toLocaleString('en-US')} kg/ha` : ''}${r.sp_score_sd != null && r.n > 1 ? ` ± ${r.sp_score_sd.toFixed(2)}` : ''}`;
-        return `<td class="heat" style="${cs.shade[agent] || ''}" title="${title}"><a class="cell-link" href="${A.replayHref(s.id, agent, other)}">${A.usd(r.profit, true)}${r.sp_score != null ? ` <small>(${r.sp_score.toFixed(2)})</small>` : ''}</a>${r.n > 1 ? `<br><small class="muted">± ${A.usd(r.std || 0, true)}${r.sp_score_sd != null ? ` / ${r.sp_score_sd.toFixed(2)}` : ''}</small>` : ''}</td>`;
+        const title = `${A.esc(A.agentName(agent))} · ${A.esc(s.title)}\nrank ${cs.rank[agent] || '–'} of ${cs.n} on this scenario\n${A.usd(r.profit)} mean of ${r.n} attempt${r.n > 1 ? 's' : ''}${r.n > 1 ? ` (min ${A.usd(r.min)}, max ${A.usd(r.max)}, sd ${A.usd(r.std || 0)})` : ''}\nscore ${r.score == null ? '–' : r.score.toFixed(2)}${r.yield_kg_ha != null ? ` · ${Math.round(r.yield_kg_ha).toLocaleString('en-US')} kg/ha` : ''}${r.score_sd != null && r.n > 1 ? ` ± ${r.score_sd.toFixed(2)}` : ''}`;
+        return `<td class="heat" style="${cs.shade[agent] || ''}" title="${title}"><a class="cell-link" href="${A.replayHref(s.id, agent, other)}">${A.usd(r.profit, true)}${r.score != null ? ` <small>(${r.score.toFixed(2)})</small>` : ''}</a>${r.n > 1 ? `<br><small class="muted">± ${A.usd(r.std || 0, true)}${r.score_sd != null ? ` / ${r.score_sd.toFixed(2)}` : ''}</small>` : ''}</td>`;
       }).join('')).join('');
       return `<tr class="${a.is_baseline ? 'baseline' : ''}"><td><a class="agent-name" href="${modelHref(agent)}" title="${A.esc(agent)}">${A.esc(A.agentName(agent))}</a>${a.is_baseline ? '<span class="badge">baseline</span>' : ''}</td>${cells}</tr>`;
     }).join('');
@@ -102,17 +97,14 @@
   // ------------------------------------------------------------ diagnostics: headroom
   function renderDiag() {
     const diag = document.getElementById('lb-diag');
-    diag.querySelector('thead').innerHTML = '<tr><th>scenario</th><th class="num">do nothing</th><th class="num">standard practice</th><th class="num">search (schedules scored)</th><th class="num">best known</th><th>by</th><th class="num">best / standard</th></tr>';
+    diag.querySelector('thead').innerHTML = '<tr><th>scenario</th><th class="num">do nothing</th><th class="num">standard practice</th><th class="num">search (schedules scored)</th><th class="num">best known</th><th>by</th><th class="num">score of standard practice</th></tr>';
     diag.querySelector('tbody').innerHTML = IDX.diagnostics.map(d => {
       const by = d.best_known_agent;
       const link = by && A.latestRun(by, d.scenario) ? `<a class="cell-link" href="${A.replayHref(d.scenario, by, by === 'standard_practice' ? 'best_known' : 'standard_practice')}">${A.esc(A.agentName(by))}</a>` : (by ? A.esc(A.agentName(by)) : '–');
       const orc = A.latestRun('best_known', d.scenario);
       const orcCell = d.oracle == null ? '–' : (orc ? `<a class="cell-link" href="${A.replayHref(d.scenario, 'best_known', 'standard_practice')}" title="${A.esc(d.oracle_method || '')}">${A.usd(d.oracle)}</a>` : A.usd(d.oracle)) + ` <small class="muted">(${d.oracle_evals ? d.oracle_evals.toLocaleString('en-US') : '–'})</small>`;
-      // same ratio as the leaderboard: from do nothing, blank if standard practice doesn't beat it
-      const base = d.floor || 0;
-      const ratio = d.best_known != null && d.standard_practice != null && d.standard_practice - base > 1e-6
-        ? ((d.best_known - base) / (d.standard_practice - base)).toFixed(2) : '–';
-      return `<tr><td><a href="#card-${d.scenario}" class="mono">${d.scenario}</a></td><td class="num">${money(d.floor)}</td><td class="num">${money(d.standard_practice)}</td><td class="num">${orcCell}</td><td class="num headline">${money(d.best_known)}</td><td>${link}</td><td class="num">${ratio}</td></tr>`;
+      const sp = (LB.agents.standard_practice && LB.agents.standard_practice.rows[d.scenario] || {}).score;
+      return `<tr><td><a href="#card-${d.scenario}" class="mono">${d.scenario}</a></td><td class="num">${money(d.floor)}</td><td class="num">${money(d.standard_practice)}</td><td class="num">${orcCell}</td><td class="num headline">${money(d.best_known)}</td><td>${link}</td><td class="num">${sp == null ? '–' : sp.toFixed(2)}</td></tr>`;
     }).join('');
   }
 

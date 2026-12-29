@@ -1,0 +1,3 @@
+# CropBench scenario: rain-fed pearl millet, Sadore (Niger), 2023 season, weekly decisions, profit reward with N penalties.
+# Any start year of millet_niger_2023.yaml.
+extends: ../millet_niger_2023.yaml

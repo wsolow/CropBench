@@ -1,0 +1,3 @@
+# CropBench scenario: soybean, Ames (US-IA), 2023 season, weekly decisions, profit reward with N penalties.
+# Any start year of soybean_us_ia_2023.yaml.
+extends: ../soybean_us_ia_2023.yaml

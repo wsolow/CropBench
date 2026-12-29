@@ -2014,6 +2014,12 @@
      }
     ]
    }
-  ]
+  ],
+  "start": "uniform",
+  "best_per_start": {
+   "idle": 857.98,
+   "wet": 857.98,
+   "uniform": 857.98
+  }
  }
 }

@@ -220,6 +220,23 @@ mention the penalties. USD/ha, one attempt each at temperature 0:
 
 Neither model went over an N limit or lost N to runoff. See the README for what they did.
 
+## 10. Scenario set, score and four LLMs (branch `jwilber/scenario-set`)
+
+- **Scenario set:** 76 crop and region pairs, 3,098 scenarios, 1,640 of them for training, and a frozen
+  test set of 100 (`catalog.yaml`, `catalog.py`, `splits/test.json`). See "The scenario set" in the README.
+- **Score:** (agent - do nothing) / (best known - do nothing), at least 0. It replaces the ratio to
+  standard practice, which beats doing nothing on only 22 of the 100 test scenarios (`score.py`).
+- **Why standard practice does poorly.** On the 80 test scenarios where it uses N, it beats doing nothing on
+  21. With N at the market price instead of 10 x the crop price, 41. Without the 50 kg/ha soil N ceiling
+  and the runoff penalty, 44. Without all of these, 63.
+- **Best-known search:** starts from two points instead of one, and both start with little N (`search.py`).
+  The five new scenarios and `wheat_nl_2016` in sections 8 and 9 gained up to 1.2 %; the README has the
+  current numbers.
+- **LLM runs:** gpt-6.1-sol 0.28, claude-opus-5-5 0.20, glm-5.3 0.16 and nemotron-3.5-super-vl 0.16 on the test
+  set. `agents/llm.py` now also runs models that don't accept a temperature.
+- **Site:** the leaderboard covers the 100 test scenarios; tables and replays per scenario are for the
+  hand-written ones.
+
 ## Open questions
 
 - Kansas 2022/23 is a crop failure (318 kg/ha with no inputs, near the lowest of 42 years). A
@@ -229,5 +246,4 @@ Neither model went over an N limit or lost N to runoff. See the README for what 
   give a more realistic N response without a hard cap.
 - A yield-versus-N curve (0 to 480 kg) compared with Dutch trial data would show how far off
   WOFOST's N response is.
-- We still need to report constraint violations next to profit (Will's ask).
-- The LLM results are one attempt per scenario. We need repeats and more models before ranking them.
+- The LLM results are one attempt per scenario, so we don't know how much a model varies between runs.

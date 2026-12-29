@@ -44,7 +44,7 @@
   <section class="hero">
     <div class="px">
       <h1>Can a language model run a farm?</h1>
-      <p>CropBench puts an agent in charge of one field for one season inside WOFOST 8.1, run as a batched PyTorch simulator. Once a week it picks one action: do nothing, irrigate, apply nitrogen, plant or harvest. The reward is verifiable: grain revenue minus nitrogen and water at 2023 prices, in dollars per hectare. Each run is reported against a standard-practice farmer (ratio 1.0) and against the best-known schedule found by search with the weather known (gap closed 1.0).</p>
+      <p>CropBench puts an agent in charge of one field for one season inside WOFOST 8.1, run as a batched PyTorch simulator. Once a week it picks one action: do nothing, irrigate, apply nitrogen, plant or harvest. The reward is verifiable: grain revenue minus nitrogen and water at 2023 prices, in dollars per hectare. Each run is scored from 0, a crop that gets no inputs, to 1, the best schedule a search found with the weather known. A standard-practice farmer is shown for comparison.</p>
       <p class="small muted">Scores are against a crop model, not real fields. The price layer is a benchmark construct; <code>cropbench/README.md</code> lists what the score leaves out.</p>
       <p><a class="btn" id="hero-link" href="replay.html">▶ Watch a replay</a></p>
     </div>
@@ -58,7 +58,7 @@
     <div class="sec-head"><h2>Leaderboard</h2><span class="muted small" id="formula"></span></div>
     <div class="px table-wrap"><table class="lb" id="lb-main"><thead></thead><tbody></tbody></table></div>
     <p class="small muted" style="margin-top:8px">Ranked by mean season reward per hectare (USD) over the scenarios each agent ran. Attempts are averaged per scenario. Baselines are scripted policies; the best-known schedule is a search result with the weather known, a ceiling rather than a contestant.</p>
-    <div class="sec-head" style="margin-top:18px"><h3>Per scenario</h3><span class="muted small">reward in USD per hectare (ratio to standard practice); ± sd and n when there are several attempts. Click a cell to replay that run against standard practice.</span></div>
+    <div class="sec-head" style="margin-top:18px"><h3>Per scenario</h3><span class="muted small">the nine hand-written scenarios, of which six are in the test set; reward in USD per hectare (score in brackets); ± sd and n when there are several attempts. Click a cell to replay that run against standard practice.</span></div>
     <div class="px table-wrap"><table class="lb" id="lb-scn"><thead></thead><tbody></tbody></table></div>
     <details class="diag" id="diagnostics" style="margin-top:18px">
       <summary><h3 style="display:inline">Diagnostics: headroom</h3> <span class="muted small">not part of the ranking</span></summary>
