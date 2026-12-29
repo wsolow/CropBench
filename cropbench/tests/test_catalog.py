@@ -1,18 +1,24 @@
 """The scenario set: generated files are up to date, ids resolve, train and test don't overlap.
-Run from this folder: ``python -m pytest`` (the repository root would shadow the packages)."""
+Also the score. Run: ``python -m pytest cropbench/tests``."""
 
 import sys
 from pathlib import Path
 
 import pytest
 
+# cropbench is not installed: find it from the repository root, then take the root off the path again,
+# because its ./wofost and ./wofost_gym folders would shadow the installed packages
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import cropbench  # noqa: E402, F401
+
 sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != ROOT]
 
 from wofost_gym import load_config  # noqa: E402
 
 from cropbench import catalog  # noqa: E402
 from cropbench.agents import practice_for  # noqa: E402
+from cropbench.score import score, violations  # noqa: E402
 
 
 def test_generated_files_are_up_to_date():
@@ -57,3 +63,17 @@ def test_split():
     for i in test + train:
         pair, _, year = i.rpartition("_")
         assert int(year) in catalog.years(pair)
+
+
+def test_score():
+    assert [score(r, 100, 300) for r in (100, 200, 300, 400, -1e6)] == [0, 0.5, 1, 1.5, 0]
+    assert score(100, 100, 100) is None
+
+
+def test_violations():
+    rc = load_config(catalog.SCENARIOS / "wheat_nl_2016.yaml").reward  # limit 245 kg, N 2.8 USD/kg
+    weeks = [("fertilization:90", -252.0), ("fertilization:90", 10.0), ("noop", 50.0), ("fertilization:60", -168.0)]
+    run = {"weeks": [{"action": a, "reward": r} for a, r in weeks]}
+    assert violations(run, rc) == {"n_over_limit": 0, "n_runoff": 0}
+    run["weeks"] += [{"action": "fertilization:30", "reward": -300000.0}, {"action": "noop", "reward": -20000.0}]
+    assert violations(run, rc) == {"n_over_limit": 30, "n_runoff": 0.2}

@@ -11,7 +11,7 @@ on one scenario for one season.
   training split and a frozen test set of 100 (see "The scenario set").
 - `agents/`: `do_nothing` (the floor: sows in the scenario's standard window, then leaves the crop
   alone with no N, no water and no harvest, like WOFOSTGym's default envs where the calendar
-  sows), `standard_practice` (the region's usual schedule, the reference score of 1.0) and `llm`
+  sows), `standard_practice` (the region's usual schedule, for comparison) and `llm`
   (one chat completion per week through any OpenAI-compatible endpoint, reply = one action name).
   Sowing windows and standard schedules are in `PRACTICES` in `agents/__init__.py`, one per crop
   and region. An agent is a class with `reset()` and `act(obs, date, env) -> action index`.
@@ -107,6 +107,26 @@ schedule and the agent ranking are the same as with profit. What changes is the 
 which now says whether that week's inputs paid off. That should help RL training. We still report
 profit as the score.
 
+## Score
+
+```
+score = (agent - do_nothing) / (best_known - do_nothing), at least 0
+```
+
+per scenario, in USD per hectare, then averaged over the scenarios. Doing nothing scores 0 and the
+best-known schedule 1.
+
+- **Why not standard practice as the 1.0?** It beats doing nothing on only 22 of the 100 test
+  scenarios, so it can't set the scale. It is still listed for comparison.
+- **Why at least 0?** One kg of N lost to runoff costs 100,000 USD, so a single bad week would swamp
+  any average. Such a run scores 0 instead.
+- **Broken rules are counted next to the score:** scenarios where the agent went over the season N
+  limit, and where N ran off. So is the number of scenarios where it did worse than doing nothing.
+- **Above 1 is possible.** The best-known schedule comes from a search, so it is a lower bound. An
+  agent that beats it has found a better one.
+- **Same scenarios for everyone.** `python -m cropbench.score` prints the test set; agents that ran
+  only part of it are listed last. The site averages over the test scenarios that every agent ran.
+
 ## Results
 
 `wheat_nl_2016` (winter wheat, Wageningen, Oct 2016 to Sep 2017, NWLP_CWB_CNB), with the N
@@ -122,22 +142,20 @@ penalties:
 
 Standard practice earns less than doing nothing. It puts down 60 kg at a time, which goes over
 the 50 kg soil ceiling, so part of each dose is lost: its yield drops from 8,257 to 5,916 kg/ha.
-So the ratio to standard practice means nothing on this scenario, and the site leaves it blank.
 The best-known schedule sows on 19 Nov and gets around the ceiling by splitting 240 kg into 30
 and 60 kg doses from mid-April to early June. Both LLMs also used 240 kg and stayed under the limit.
 
 `wheat_nl_nopenalty_2016`, the earlier setup without the penalties:
 
-| agent | yield kg DM/ha | N kg/ha | reward USD/ha | ratio | gap closed |
-|---|---|---|---|---|---|
-| do_nothing | 5,141 | 0 | 1,439 | 0.00 | |
-| standard_practice | 8,257 | 180 | 2,171 | 1.00 | 0.00 |
-| llm: nvidia/nvidia/nemotron-3.5-super-vl | 9,473 | 300 | 2,418 | 1.34 | 0.35 |
-| llm: openai/openai/gpt-6.1-sol | 10,154 | 360 | 2,562 | 1.53 | 0.56 |
-| best_known | 11,502 | 450 | 2,870 | 1.95 | 1.00 |
+| agent | yield kg DM/ha | N kg/ha | reward USD/ha | score |
+|---|---|---|---|---|
+| do_nothing | 5,141 | 0 | 1,439 | 0.00 |
+| standard_practice | 8,257 | 180 | 2,171 | 0.51 |
+| llm: nvidia/nvidia/nemotron-3.5-super-vl | 9,473 | 300 | 2,418 | 0.68 |
+| llm: openai/openai/gpt-6.1-sol | 10,154 | 360 | 2,562 | 0.79 |
+| best_known | 11,502 | 450 | 2,870 | 1.00 |
 
-Ratio = (reward - do_nothing) / (standard_practice - do_nothing), the same as the site. Gap
-closed = (reward - standard_practice) / (best_known - standard_practice). LLM runs are one attempt
+LLM runs are one attempt
 each at temperature 0, direct mode (no tools, no memory beyond the list of its own past actions),
 via NVIDIA Inference. They were run before the crop ended at maturity; their rewards were
 recomputed by replaying their actions (each file says so). Nemotron harvested before maturity, so
@@ -211,7 +229,7 @@ What the best-known schedules do:
   millet none.
 
 Standard practice doesn't beat doing nothing on soybean (no N, so it's the same crop) or millet
-(the 20 kg N dose doesn't change the yield), so the site leaves the ratio blank there. On Kansas
+(the 20 kg N dose doesn't change the yield). On Kansas
 wheat the crop fails either way. The seeds agreed within 1 %, except millet (779 / 858 / 858);
 single-week changes then added up to 115 USD (potato).
 
@@ -330,7 +348,7 @@ empty and it scored 2,072); GPT-6.1-sol answered in 1.6k tokens total.
 
 ## Site
 
-`site/` is a static site over the results: a leaderboard with ratio and gap closed, a scenario
+`site/` is a static site over the results: a leaderboard (see "Score"), a scenario
 card per YAML, a day-by-day replay of any run on a pixel farm next to a second run (with the
 LLM's weekly replies), a steps page (swimlanes, decision graphs, deviation from a reference run)
 and a page per agent. It reads `site/data/*.js`, which `scripts/export_site_data.py` builds from

@@ -44,7 +44,7 @@
   <section class="model-head px" id="head"></section>
 
   <section class="px view">
-    <div class="sec-head"><h2>Per scenario</h2><span class="muted small">Ratio to standard practice per scenario (bars = mean of attempts, dots = attempts, line = standard practice at 1.0). Click a bar to open the replay.</span></div>
+    <div class="sec-head"><h2>Per scenario</h2><span class="muted small">Score per scenario (bars = mean of attempts, dots = attempts, line = best known at 1.0). Click a bar to open the replay.</span></div>
     <div class="chart-wrap" id="scn-chart"></div>
   </section>
 
@@ -71,7 +71,7 @@
     <div class="table-wrap"><table class="lb attempts" id="attempts"><thead></thead><tbody></tbody></table></div>
   </section>
 
-  <footer>Ratio = (agent − do nothing) / (standard practice − do nothing). Uncertainty is the standard deviation of the overall metric recomputed per attempt index. Inputs and notes are derived client-side from the exported runs. <span data-rate-note></span></footer>
+  <footer>Score = (agent − do nothing) / (best known − do nothing), at least 0. Uncertainty is the standard deviation of the overall metric recomputed per attempt index. Inputs and notes are derived client-side from the exported runs. <span data-rate-note></span></footer>
 </div>
 <div id="tip" class="tip" hidden></div>
 <script src="data/index.js"></script>

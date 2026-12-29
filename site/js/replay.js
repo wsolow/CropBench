@@ -158,7 +158,7 @@
     render();
   }
 
-  function scoreOf(run) { const ag = IDX.leaderboard.agents[run.agent]; const row = ag && ag.rows[run.scenario]; return row ? row.sp_score : null; }
+  function scoreOf(run) { const ag = IDX.leaderboard.agents[run.agent]; const row = ag && ag.rows[run.scenario]; return row ? row.score : null; }
 
   function buildRunPanels(card, runs) {
     const wrap = $('runs'); wrap.innerHTML = ''; wrap.classList.toggle('two', runs.length === 2);
@@ -169,7 +169,7 @@
       el.innerHTML = `
         <div class="head">
           <div class="line1"><span class="name" title="${A.esc(run.agent)} (${A.esc(A.agentName(run.agent))})">${A.esc(A.agentName(run.agent))}</span><span class="agent-kind">${A.agentKind(run.agent)}</span></div>
-          <div class="line2"><span class="cash" data-cash title="reward so far (running ledger)">—</span><span class="profit" title="season reward ${A.usd(run.profit_usd)} per ha${score != null ? ` · ratio ${score.toFixed(2)}` : ''}">final ${A.usd(run.profit_usd)}/ha${score != null ? ` · ratio ${score.toFixed(2)}` : ''}</span></div>
+          <div class="line2"><span class="cash" data-cash title="reward so far (running ledger)">—</span><span class="profit" title="season reward ${A.usd(run.profit_usd)} per ha${score != null ? ` · score ${score.toFixed(2)}` : ''}">final ${A.usd(run.profit_usd)}/ha${score != null ? ` · score ${score.toFixed(2)}` : ''}</span></div>
         </div>
         <div class="farm"><canvas aria-label="Pixel farm for ${A.esc(run.agent)}"></canvas><div class="labels"></div><div class="chips-layer" data-chips></div></div>
         <canvas class="swim" data-swim aria-label="Decision steps of ${A.esc(run.agent)} over the episode"></canvas>

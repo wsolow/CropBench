@@ -6,8 +6,7 @@ Usage (from the repository root)::
     .venv/bin/python scripts/export_site_data.py
 
 * ``site/data/index.js``: scenario cards (from the scenario YAMLs), the leaderboard (reward per
-  hectare, ratio to standard practice, gap closed to the best-known schedule), headroom per
-  scenario and the run index.
+  hectare and score, see cropbench/score.py), headroom per scenario and the run index.
 * ``site/data/runs/<agent>__<scenario>.js``: one file per run, in the columnar daily form the
   replay and steps pages read. Runs are weekly; the weekly observations are interpolated to days
   for the animation and the daily rain and temperature come from the scenario's weather provider.
@@ -25,10 +24,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # CropBench
+sys.path.insert(0, str(ROOT))
+import cropbench  # noqa: E402, F401  (not installed; found from ROOT, which is then taken off the path again)
+
 sys.path[:] = [p for p in sys.path if Path(p or os.getcwd()).resolve() != ROOT]
 
 import yaml  # noqa: E402
 from wofost_gym import WofostEnv, load_config  # noqa: E402
+
+from cropbench.catalog import test_ids  # noqa: E402
+from cropbench.score import score as to_score, violations  # noqa: E402
 
 SCENARIOS = ROOT / "cropbench" / "scenarios"
 RESULTS = ROOT / "results"
@@ -140,7 +145,7 @@ class Scenario:
             f"One field of 1 ha at {coords}; weather from {w.source.upper()} for the season's own year.",
             f"WOFOST 8.1 ({self.cfg.model_config}): water- and nitrogen-limited growth with the classic soil water and N balances.",
             f"One decision per week from {len(actions)} actions: {', '.join(actions)}.",
-            f"Score = {rc.yield_weight} USD per kg of grain dry matter grown, minus {rc.fertilizer_cost} USD per kg N applied and {price_mm:.2f} USD per mm of irrigation. No other costs.",
+            f"Reward = {rc.yield_weight} USD per kg of grain dry matter grown, minus {rc.fertilizer_cost} USD per kg N applied and {price_mm:.2f} USD per mm of irrigation. No other costs.",
         ]
         if rc.max_n != float("inf"):
             rules.append(f"N applied once the season total is over {rc.max_n:g} kg/ha scores -{rc.threshold_penalty:,.0f} USD per kg instead of that week's reward.")
@@ -151,8 +156,7 @@ class Scenario:
         else:
             rules.append("Planting works once per season; harvest needs a standing crop. A crop still standing "
                          f"{self.max_duration} days after planting is ended by the calendar; grain already counted is not lost.")
-        rules.append("Ratio = (agent - do nothing) / (standard practice - do nothing), blank if standard practice doesn't beat doing nothing. "
-                     "Gap closed = (agent - standard practice) / (best known - standard practice).")
+        rules.append("Score = (agent - do nothing) / (best known - do nothing), at least 0.")
         return {
             "id": self.id, "title": self.title, "description": self.description, "year": self.year,
             "start": start, "end": end, "location": f"{self.place} ({coords})",
@@ -282,11 +286,15 @@ def export_run(run: dict, sc: Scenario) -> dict:
 
 
 # ----------------------------------------------------------------------------- leaderboard
-def leaderboard(runs: list[dict], cards: dict) -> tuple[dict, list[dict]]:
+def leaderboard(runs: list[dict], cards: dict, cfgs: dict) -> tuple[dict, list[dict]]:
+    """Averages cover only the test scenarios that every agent ran, so all agents are compared on the same ones."""
     by = {}
     for r in runs:
         by.setdefault(site_agent(r), {}).setdefault(r["scenario"], []).append(r)
     score = lambda agent, sid: (sum(x["total_reward"] for x in by[agent][sid]) / len(by[agent][sid])) if agent in by and sid in by[agent] else None
+    common = set(test_ids()) & set(cards)
+    for per in by.values():
+        common &= set(per)
     agents = {}
     for agent, per in by.items():
         rows, cost = {}, {"tool_calls": 0, "input_tokens": 0, "output_tokens": 0, "attempts": 0}
@@ -294,34 +302,34 @@ def leaderboard(runs: list[dict], cards: dict) -> tuple[dict, list[dict]]:
             vals = [x["total_reward"] for x in rs]
             mean = sum(vals) / len(vals)
             std = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
-            dn, sp, best = score("do_nothing", sid) or 0.0, score("standard_practice", sid), score("best_known", sid)
-            # no ratio when standard practice doesn't beat doing nothing: the scale would flip sign
-            ratio = (mean - dn) / (sp - dn) if sp is not None and sp - dn > 1e-6 else None
-            gap = (mean - sp) / (best - sp) if sp is not None and best is not None and abs(best - sp) > 1e-6 else None
+            dn, best = score("do_nothing", sid), score("best_known", sid)
+            s = [to_score(v, dn, best) for v in vals] if dn is not None and best is not None else [None]
+            s = None if None in s else sum(s) / len(s)
+            broken = [violations(x, cfgs[sid].reward) for x in rs]
             ha = cards[sid]["ha_seasons"]
             rows[sid] = {"profit": round(mean, 2), "min": round(min(vals), 2), "max": round(max(vals), 2), "n": len(vals),
                          "std": round(std, 2), "per_ha_season": round(mean / ha, 2),
-                         "sp_score": None if ratio is None else round(ratio, 3), "sp_score_sd": None,
-                         "gap_closed": None if gap is None else round(gap, 3),
+                         "score": None if s is None else round(s, 3), "score_sd": None,
+                         "n_over_limit": sum(b["n_over_limit"] > 0 for b in broken), "n_runoff": sum(b["n_runoff"] > 0 for b in broken),
                          "yield_kg_ha": rs[-1].get("final_yield_kg_ha")}
-            for x in rs:
+            for x in rs if sid in common else []:
                 u = x.get("usage") or {}
                 cost["tool_calls"] += u.get("requests", 0)
                 cost["input_tokens"] += u.get("input_tokens", 0)
                 cost["output_tokens"] += u.get("output_tokens", 0)
                 cost["attempts"] += 1
-        sp_scores = [r["sp_score"] for r in rows.values() if r["sp_score"] is not None]
-        gaps = [r["gap_closed"] for r in rows.values() if r["gap_closed"] is not None]
+        same = [r for sid, r in rows.items() if sid in common]
+        scores = [r["score"] for r in same if r["score"] is not None]
         agents[agent] = {
-            "n_scenarios": len(rows), "attempts": cost["attempts"],
-            "profit_per_ha_season": round(sum(r["per_ha_season"] for r in rows.values()) / len(rows), 2),
-            "total_profit": round(sum(r["profit"] for r in rows.values()), 2),
-            "sp_score": round(sum(sp_scores) / len(sp_scores), 3) if sp_scores else None,
-            "gap_closed": round(sum(gaps) / len(gaps), 3) if gaps else None,
-            "tiers": {}, "k": 1, "sp_score_sd": None, "profit_per_ha_season_sd": None, "per_attempt": None,
+            "n_scenarios": len(same), "attempts": cost["attempts"],
+            "profit_per_ha_season": round(sum(r["per_ha_season"] for r in same) / max(1, len(same)), 2),
+            "total_profit": round(sum(r["profit"] for r in same), 2),
+            "score": round(sum(scores) / len(scores), 3) if scores else None,
+            "n_over_limit": sum(r["n_over_limit"] for r in same), "n_runoff": sum(r["n_runoff"] for r in same),
+            "tiers": {}, "k": 1, "score_sd": None, "profit_per_ha_season_sd": None, "per_attempt": None,
             "cost": cost, "rows": rows, "is_baseline": agent in BASELINES,
         }
-    order = sorted(agents, key=lambda a: -agents[a]["profit_per_ha_season"])
+    order = sorted(agents, key=lambda a: (-(agents[a]["score"] or 0), -agents[a]["profit_per_ha_season"]))
     diag = []
     for sid in cards:
         best_agent, best_val = None, None
@@ -368,11 +376,11 @@ def main():
                           "error": False, "latest": True, "file": f"data/runs/{key}.js"})
     for sid, sc in scenarios.items():  # scenarios without runs still get a card
         cards.setdefault(sid, sc.card(f"{sc.year}-10-01", f"{sc.year + 1}-09-30"))
-    lb, diag = leaderboard(runs, cards)
+    lb, diag = leaderboard(runs, cards, {sid: sc.cfg for sid, sc in scenarios.items()})
     index = {
         "generated": dt.datetime.now().isoformat(timespec="seconds"), "currency": "USD", "version": None,
-        "formula": {"headline": "season reward in USD per hectare: grain revenue minus nitrogen and water, averaged over the scenarios an agent ran",
-                    "sp": "ratio = (agent - do nothing) / (standard practice - do nothing), so 1.0 farms like standard practice; gap closed = (agent - standard practice) / (best known - standard practice)"},
+        "formula": {"headline": "season reward in USD per hectare: grain revenue minus nitrogen and water, averaged over the test scenarios that every agent ran",
+                    "score": "Score = (agent - do nothing) / (best known - do nothing), at least 0: doing nothing scores 0, the best-known schedule 1"},
         "scenarios": list(cards.values()), "leaderboard": lb, "diagnostics": diag, "runs": run_index, "v0": [],
     }
     write_js(SITE_DATA / "index.js", "AGRI_INDEX", index)
@@ -380,7 +388,7 @@ def main():
     print(f"exported {len(run_index)} runs over {len(cards)} scenario(s), {total / 1e6:.2f} MB -> {SITE_DATA.relative_to(ROOT)}/")
     for a in lb["order"]:
         ag = lb["agents"][a]
-        print(f"  {a:<45} {ag['profit_per_ha_season']:>9,.2f} USD/ha  ratio {ag['sp_score']}  gap closed {ag['gap_closed']}")
+        print(f"  {a:<45} {ag['profit_per_ha_season']:>9,.2f} USD/ha  score {ag['score']}")
 
 
 if __name__ == "__main__":
